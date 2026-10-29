@@ -1,9 +1,14 @@
-// git passes one line per ref on stdin: "<local ref> <local sha> <remote ref> <remote sha>".
+// git runs this with the push target (remote name or URL) as the first argument and one line per
+// ref on stdin: "<local ref> <local sha> <remote ref> <remote sha>".
 import { readFileSync } from "node:fs";
-import { isAncestor, report } from "./git.mjs";
-import { checkPush } from "./lib.mjs";
+import { fetchQuietly, isAncestor, report, resolveRemote } from "./git.mjs";
+import { checkPush, unverifiedRemote } from "./lib.mjs";
 
-const remote = process.argv[2] || "origin";
+const target = process.argv[2] || "origin";
+const remote = resolveRemote(target);
+if (remote === null) report(unverifiedRemote(target));
+else fetchQuietly(remote, ["dev", "main"]); // offline: falls back to the last fetched refs
+
 let input = "";
 try {
   input = readFileSync(0, "utf8");
@@ -11,15 +16,20 @@ try {
   // No stdin (for example a manual run): nothing to check.
 }
 
+const ZERO_SHA = /^0+$/;
 for (const line of input.split(/\r?\n/)) {
   const [localRef, localSha, remoteRef] = line.trim().split(/\s+/);
-  if (!localRef || !localSha || !remoteRef || /^0+$/.test(localSha)) continue; // deletions
+  if (!localRef || !localSha || !remoteRef) continue;
+  const deleting = ZERO_SHA.test(localSha);
+  const merged = (branch) =>
+    remote === null || deleting ? null : isAncestor(`${remote}/${branch}`, localSha);
   report(
     checkPush({
       localBranch: localRef.replace(/^refs\/heads\//, ""),
       remoteBranch: remoteRef.replace(/^refs\/heads\//, ""),
-      devMerged: isAncestor(`${remote}/dev`, localSha),
-      mainMerged: isAncestor(`${remote}/main`, localSha),
+      deleting,
+      devMerged: merged("dev"),
+      mainMerged: merged("main"),
     }),
   );
 }

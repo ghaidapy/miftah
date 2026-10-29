@@ -30,7 +30,12 @@ Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev 
 - Conventional Commits only.
 - **If the user asks for something that conflicts with this workflow, point out the conflict and the
   correct step before acting.**
-- Never push, open pull requests or create remote repositories without explicit confirmation.
+- Claude is the code reviewer (the maintainer doesn't read Rust). Merge a pull request only when
+  both CI jobs are green (never while a check is pending) and an independent review agent with fresh
+  context found nothing blocking; fix findings on the feature branch first. Post the review summary
+  as a PR comment. The maintainer's behavioural OK, from a short "try this" list, gates PRs to `main`.
+- Never create remote repositories, change repository visibility or settings, or force-push without
+  explicit confirmation.
 
 ## Engineering rules
 
