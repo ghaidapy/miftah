@@ -13,12 +13,23 @@ function tryGit(...args) {
   }
 }
 
-export const currentBranch = () => tryGit("rev-parse", "--abbrev-ref", "HEAD") ?? "HEAD";
+/** The branch name, also on an unborn branch; "HEAD" only when HEAD is detached. */
+export const currentBranch = () => tryGit("symbolic-ref", "--short", "-q", "HEAD") ?? "HEAD";
 
 export function isMergeInProgress() {
   const mergeHead = tryGit("rev-parse", "--git-path", "MERGE_HEAD");
   return mergeHead !== null && existsSync(mergeHead);
 }
+
+/** Maps git's push target (a remote name or a URL) to a configured remote name, or null. */
+export function resolveRemote(target) {
+  const remotes = (tryGit("remote") ?? "").split(/\r?\n/).filter(Boolean);
+  if (remotes.includes(target)) return target;
+  return remotes.find((name) => tryGit("remote", "get-url", name) === target) ?? null;
+}
+
+/** Refreshes the remote's dev and main refs so checks don't run against stale copies. */
+export const fetchQuietly = (remote, branches) => tryGit("fetch", "--quiet", remote, ...branches);
 
 /** True/false when `ancestor` exists, null when it doesn't (for example no remote yet). */
 export function isAncestor(ancestor, commit) {

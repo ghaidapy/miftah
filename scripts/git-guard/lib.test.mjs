@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { checkCommit, checkCommitMessage, checkPush, featureOf, isDevBranch } from "./lib.mjs";
+import {
+  checkCommit,
+  checkCommitMessage,
+  checkPush,
+  featureOf,
+  isDevBranch,
+  unverifiedRemote,
+} from "./lib.mjs";
 
 describe("branch names", () => {
   it("recognises -dev branches and their feature branch", () => {
     expect(isDevBranch("feature/FR-5-manual-convert-dev")).toBe(true);
     expect(isDevBranch("feature/FR-5-manual-convert")).toBe(false);
     expect(featureOf("feature/FR-5-manual-convert-dev")).toBe("feature/FR-5-manual-convert");
+  });
+
+  it("only treats -dev as the suffix when the rest is a valid feature branch", () => {
+    // "feature/FR-9" is not a valid feature branch, so "feature/FR-9-dev" is a feature named "dev".
+    expect(isDevBranch("feature/FR-9-dev")).toBe(false);
+    expect(checkCommit({ branch: "feature/FR-9-dev", isMerge: false }).level).toBe("ok");
   });
 });
 
@@ -42,7 +55,10 @@ describe("checkCommitMessage", () => {
       "feat(convert): resolve lam-alef with the word packs",
       "fix: keep the old shortcut",
       "refactor(core)!: rename keymap types",
+      "Merge branch 'feature/FR-5-manual-convert' into feature/FR-5-manual-convert-dev",
       "Merge remote-tracking branch 'origin/dev' into feature/FR-5-manual-convert-dev",
+      "Merge pull request #12 from ghaidapy/feature/FR-5-manual-convert",
+      'Revert "feat: add tray"',
       "# comment line\n\nchore: initial commit\n\nbody",
     ]) {
       expect(checkCommitMessage(message).level, message).toBe("ok");
@@ -53,6 +69,16 @@ describe("checkCommitMessage", () => {
     expect(checkCommitMessage("stuff").level).toBe("block");
     expect(checkCommitMessage("Feat: capitalised type").level).toBe("block");
   });
+
+  it("blocks hand-written subjects that merely start with Merge", () => {
+    expect(checkCommitMessage("Merge the hotkey and tray menus").level).toBe("block");
+  });
+
+  it("explains the length limit instead of blaming the format", () => {
+    const tooLong = checkCommitMessage(`feat(convert): ${"x".repeat(100)}`);
+    expect(tooLong.level).toBe("block");
+    expect(tooLong.message).toContain("or fewer");
+  });
 });
 
 describe("checkPush", () => {
@@ -61,6 +87,17 @@ describe("checkPush", () => {
   it("blocks pushing straight to main or dev", () => {
     expect(checkPush({ ...base, remoteBranch: "main" }).level).toBe("block");
     expect(checkPush({ ...base, remoteBranch: "dev" }).level).toBe("block");
+  });
+
+  it("blocks deleting main or dev, allows deleting other branches", () => {
+    const deletion = { localBranch: "(delete)", deleting: true, devMerged: null, mainMerged: null };
+    const blocked = checkPush({ ...deletion, remoteBranch: "dev" });
+    expect(blocked.level).toBe("block");
+    expect(blocked.message).toContain("can't be deleted");
+    expect(checkPush({ ...deletion, remoteBranch: "main" }).level).toBe("block");
+    expect(checkPush({ ...deletion, remoteBranch: "feature/FR-5-manual-convert-dev" }).level).toBe(
+      "ok",
+    );
   });
 
   it("blocks a -dev branch that is missing the latest dev (step 3)", () => {
@@ -78,5 +115,11 @@ describe("checkPush", () => {
       "warn",
     );
     expect(checkPush({ ...base, remoteBranch: base.localBranch }).level).toBe("ok");
+  });
+
+  it("warns when the push target can't be checked", () => {
+    const warning = unverifiedRemote("git@github.com:ghaidapy/miftah.git");
+    expect(warning.level).toBe("warn");
+    expect(warning.message).toContain("git push origin");
   });
 });
