@@ -41,6 +41,9 @@ describe("updateUi", () => {
     await Promise.all([updateUi({ language: "ar" }), updateUi({ theme: "dark" })]);
     expect(app.ui.language).toBe("system");
     expect(app.ui.theme).toBe("dark");
+    expect(app.saveError, "the failure stays visible after the later save").toContain(
+      "file locked",
+    );
     expect(ipc.setUiSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({ language: "system", theme: "dark" }),
     );

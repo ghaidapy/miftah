@@ -47,6 +47,8 @@ export async function loadApp(): Promise<void> {
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */
 export function updateUi(patch: Partial<UiSettings>): Promise<void> {
+  // A new change clears an old error; a later successful save must not hide a fresh failure.
+  app.saveError = "";
   app.ui = { ...app.ui, ...patch };
   applyTheme(app.ui.theme);
   if (app.loadError) {
@@ -62,7 +64,6 @@ async function persist(patch: Partial<UiSettings>): Promise<void> {
   try {
     confirmedLang = await setUiSettings(ui);
     confirmed = ui;
-    app.saveError = "";
   } catch (error) {
     // Revert only the settings this change touched, and only if nothing newer replaced them.
     const reverted = { ...app.ui };
