@@ -176,9 +176,10 @@ pub struct ConvertView {
 }
 
 /// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). Word packs
-/// (FR-4) will settle ambiguous keys; until then the one-key reading wins.
+/// (FR-4) will settle ambiguous keys; until then the one-key reading wins. Async, so it runs off
+/// the main thread and a long paste can't stall the window.
 #[tauri::command]
-pub fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
+pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
     let settings = state.settings();
     let keymaps =
         keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)

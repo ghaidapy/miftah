@@ -28,7 +28,10 @@
       output = result.text;
       error = "";
     } catch (failure) {
-      if (id === latest) error = errorText(String(failure));
+      if (id !== latest) return;
+      // Never leave an older result on screen (or for Copy) next to the error.
+      output = "";
+      error = errorText(String(failure));
     }
   }
 
