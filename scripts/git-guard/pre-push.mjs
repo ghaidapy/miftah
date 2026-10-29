@@ -2,12 +2,7 @@
 // ref on stdin: "<local ref> <local sha> <remote ref> <remote sha>".
 import { readFileSync } from "node:fs";
 import { fetchQuietly, isAncestor, report, resolveRemote } from "./git.mjs";
-import { checkPush, unverifiedRemote } from "./lib.mjs";
-
-const target = process.argv[2] || "origin";
-const remote = resolveRemote(target);
-if (remote === null) report(unverifiedRemote(target));
-else fetchQuietly(remote, ["dev", "main"]); // offline: falls back to the last fetched refs
+import { checkPush, needsAncestryCheck, unverifiedRemote } from "./lib.mjs";
 
 let input = "";
 try {
@@ -17,17 +12,32 @@ try {
 }
 
 const ZERO_SHA = /^0+$/;
-for (const line of input.split(/\r?\n/)) {
-  const [localRef, localSha, remoteRef] = line.trim().split(/\s+/);
-  if (!localRef || !localSha || !remoteRef) continue;
-  const deleting = ZERO_SHA.test(localSha);
+const pushes = input
+  .split(/\r?\n/)
+  .map((line) => line.trim().split(/\s+/))
+  .filter(([localRef, localSha, remoteRef]) => localRef && localSha && remoteRef)
+  .map(([localRef, localSha, remoteRef]) => ({
+    localSha,
+    localBranch: localRef.replace(/^refs\/heads\//, ""),
+    remoteBranch: remoteRef.replace(/^refs\/heads\//, ""),
+    deleting: ZERO_SHA.test(localSha),
+  }));
+
+const target = process.argv[2] || "origin";
+const remote = resolveRemote(target);
+const needsCheck = pushes.some(needsAncestryCheck);
+if (needsCheck && remote === null) report(unverifiedRemote(target));
+if (needsCheck && remote !== null) fetchQuietly(remote);
+
+for (const push of pushes) {
   const merged = (branch) =>
-    remote === null || deleting ? null : isAncestor(`${remote}/${branch}`, localSha);
+    remote === null || !needsAncestryCheck(push)
+      ? null
+      : isAncestor(`${remote}/${branch}`, push.localSha);
   report(
     checkPush({
-      localBranch: localRef.replace(/^refs\/heads\//, ""),
-      remoteBranch: remoteRef.replace(/^refs\/heads\//, ""),
-      deleting,
+      ...push,
+      remote: remote ?? "origin",
       devMerged: merged("dev"),
       mainMerged: merged("main"),
     }),

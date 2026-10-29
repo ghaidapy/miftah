@@ -8,10 +8,11 @@ on:
 permissions:
   contents: read
 
-# Only superseded pull-request runs are cancelled: every commit on main and dev keeps its result.
+# Pull requests share a group per branch, so a newer push cancels the superseded run.
+# Pushes to main and dev get a group per commit, so every commit there keeps its own result.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   ui:
@@ -24,23 +25,25 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
+      # Build and hand dist/ to the Rust job first, so Rust checks still run if a UI check fails.
       - run: npm run build
-      # The Tauri crate embeds the built UI; hand it to the Rust job instead of building it twice.
       - uses: actions/upload-artifact@v6
         with:
           name: dist
           path: dist
           retention-days: 1
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
 
   rust:
     name: Rust (fmt, clippy, tests)
     needs: ui
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+      # The Tauri crate embeds the built UI; reuse the UI job's build instead of building twice.
       - uses: actions/download-artifact@v7
         with:
           name: dist
