@@ -1,0 +1,25 @@
+# Git hooks: guardrails for the branch workflow (docs/git-workflow.md) plus fast format checks.
+# Installed automatically by `npm install` (the "prepare" script).
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: branch guard
+      run: node scripts/git-guard/pre-commit.mjs
+    - name: prettier
+      glob: "*.{js,mjs,ts,svelte,json,css,md,yml,yaml}"
+      run: npx prettier --check {staged_files}
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all -- --check
+
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: node scripts/git-guard/commit-msg.mjs {1}
+
+pre-push:
+  jobs:
+    - name: push guard
+      run: node scripts/git-guard/pre-push.mjs {1}
+      use_stdin: true

@@ -1,0 +1,70 @@
+# Manual test checklist
+
+Run before every release, on a clean Windows user profile with **US** and **Arabic (101)** keyboards.
+Test apps: Notepad, Word, Edge or Chrome, VS Code, Teams or WhatsApp Desktop. Do the interface items
+in English and Arabic, and in Light, Dark and a Windows contrast theme. Details for each ID are in
+[scenarios.md](scenarios.md).
+
+## A · Install and first run
+
+- [ ] S01 Installer runs with no admin prompt, adds a Start menu entry, shows the tray icon
+- [ ] S02 First launch opens Home with "Check your keys"; Keyboard tab shows English (US) ⇄ Arabic (101)
+- [ ] S03 With only one layout, the Keyboard tab explains how to add one and opens Windows settings
+- [ ] S04 A second launch brings the window forward; no second process
+
+## B · Manual conversion
+
+- [ ] S10 `lvpfh` → `مرحبا`, keyboard switches to Arabic (every test app)
+- [ ] S11 `اثممخ` → `hello`, keyboard switches to English (every test app)
+- [ ] S19 Converting twice returns the original text
+- [ ] S20 Shortcut with nothing selected: no change, one-time hint
+- [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
+- [ ] S22 Over 200 characters: one paste, one Ctrl+Z undoes it, nothing new in Win+V history
+- [ ] S23 Holding Ctrl+Alt: Miftah waits for release, no stray shortcut
+- [ ] S24 Admin app: message shown, nothing typed
+
+## C · Custom shortcut
+
+- [ ] S30 Change to Ctrl+Shift+K: works immediately, old shortcut freed
+- [ ] S31 Shortcut used by another app: message shown, old shortcut keeps working
+- [ ] S33 Esc while recording cancels
+- [ ] S34 Reset to default restores Ctrl+Alt+Space
+
+## D · Auto mode
+
+- [ ] S40 `lvpfh` + Space → `مرحبا`, keyboard switches
+- [ ] S42 Shortcut after an auto-fix restores the word and adds it to My words
+- [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
+- [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
+- [ ] S46 Switching to Manual removes the hook
+
+## E · Interface
+
+- [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri
+- [ ] S51 Keyboard tab keeps physical key order in Arabic
+- [ ] S52 Language = System follows the Windows display language
+- [ ] S53 Light, Dark and System themes switch instantly
+- [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus
+- [ ] S55 Every control reachable by keyboard, focus ring visible
+- [ ] S56 Narrator reads tab and control names in the current language
+- [ ] S58 Closing the window keeps Miftah in the tray; reopening returns to the last tab
+
+## F · Performance and privacy
+
+- [ ] S60 Idle in Manual mode with the window closed: under 15 MB, 0% CPU (Task Manager)
+- [ ] S61 WebView2 processes exit after closing the window
+- [ ] S62 Process Monitor: writes only to `settings.json`, `my-words.json` and WebView2's profile
+- [ ] S63 With update checks off: no network activity
+
+## G · Updates and delivery
+
+- [ ] S70 Update from the previous release keeps settings
+- [ ] S71 A tampered update is rejected
+- [ ] S72 `winget install Miftah.Miftah` installs the latest release
+- [ ] S73 Start with Windows on/off works after signing in again
+- [ ] S74 Uninstall removes the app; settings only when the box is ticked
+
+## H · Errors and recovery
+
+- [ ] S80 Damaged `settings.json`: backup kept, defaults loaded, notice on Home
+- [ ] S81 Removing a paired layout from Windows: Keyboard tab warns and asks for a new pair

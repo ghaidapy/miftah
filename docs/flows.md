@@ -1,0 +1,339 @@
+# Flows
+
+Every behaviour of Miftah, as diagrams. Scenario IDs (S10, S42, …) in
+[scenarios.md](scenarios.md) refer back to these flows. GitHub renders the Mermaid diagrams.
+
+- [Architecture](#architecture)
+- [F1 Startup](#f1-startup)
+- [F2 Window and tray](#f2-window-and-tray)
+- [F3 Manual conversion](#f3-manual-conversion)
+- [F4 Manual conversion, step by step](#f4-manual-conversion-step-by-step)
+- [F5 Convert algorithm](#f5-convert-algorithm)
+- [F6 Shortcut recorder](#f6-shortcut-recorder)
+- [F7 Auto mode: every key](#f7-auto-mode-every-key)
+- [F8 Auto mode: the word decision](#f8-auto-mode-the-word-decision)
+- [F9 Auto mode: shortcut with nothing selected](#f9-auto-mode-shortcut-with-nothing-selected)
+- [Auto engine states](#auto-engine-states)
+- [F10 Language and theme](#f10-language-and-theme)
+- [F11 Updates](#f11-updates)
+- [F12 Errors and recovery](#f12-errors-and-recovery)
+- [F13 Git workflow](git-workflow.md)
+- [F14 Release pipeline](#f14-release-pipeline)
+
+## Architecture
+
+One small process. The conversion logic is pure Rust with no Windows calls. Windows-specific code
+lives in one platform layer, and the UI exists only while the window is open.
+
+```mermaid
+flowchart LR
+  subgraph WIN["Windows"]
+    HK["RegisterHotKey"]
+    UIA["UI Automation"]
+    CB["Clipboard"]
+    SI["SendInput"]
+    KL["Keyboard layouts"]
+    LL["Low-level hook (Auto mode only)"]
+  end
+  subgraph APP["miftah.exe (Tauri 2)"]
+    PL["platform/windows (Rust): hotkey, selection, input, layouts, hook, focus"]
+    CORE["miftah-core (pure Rust): keymap, convert, score, auto engine, digits"]
+    SET["settings + commands + tray + updater"]
+    UI["UI (Svelte), loaded only while the window is open"]
+  end
+  PACKS[("packs/en, packs/ar: manifest.json + words.fst")]
+  CFG[("%APPDATA%/Miftah: settings.json, my-words.json")]
+  HK --> PL
+  UIA --> PL
+  CB --> PL
+  PL --> SI
+  KL --> PL
+  LL --> PL
+  PL --> CORE
+  CORE --> PACKS
+  SET --> CFG
+  UI --> SET
+  SET --> PL
+```
+
+## F1 Startup
+
+```mermaid
+flowchart TD
+  ST(["Launch Miftah"]) --> SI{"Already running?"}
+  SI -->|yes| FOCUS["Bring the existing window to the front"] --> X(["This copy exits"])
+  SI -->|no| CFG{"settings.json valid?"}
+  CFG -->|missing| DEF["Create defaults: Manual mode, Ctrl+Alt+Space"] --> PACKS
+  CFG -->|corrupt| BAK["Keep a copy as settings.bak.json, load defaults, show a notice"] --> PACKS
+  CFG -->|valid| PACKS["Memory-map the word packs"]
+  PACKS --> HK["Register the shortcut"]
+  HK --> HKOK{"Registered?"}
+  HKOK -->|no| HKWARN["Tray badge + Home message: shortcut taken, pick another"] --> MODE
+  HKOK -->|yes| MODE{"Mode = Auto?"}
+  MODE -->|yes| HOOK["Start keyboard hook + focus watcher"] --> TRAY
+  MODE -->|no| TRAY["Show tray icon"]
+  TRAY --> FIRST{"First run?"}
+  FIRST -->|yes| WINO[["F2 Open window on Home: Check your keys"]] --> IDLE
+  FIRST -->|no| IDLE(["Idle in tray: no hook in Manual mode, no timers"])
+```
+
+## F2 Window and tray
+
+```mermaid
+flowchart LR
+  T(("Tray icon")) -->|"left-click or Open Miftah"| OPEN["Create window, load UI"]
+  L2(["Second launch"]) --> OPEN
+  OPEN --> TAB["Show last tab, apply language + theme"]
+  TAB --> USE{"You"}
+  USE -->|"change a setting"| SAVE["Apply instantly + save settings.json"] --> USE
+  USE -->|"close the window"| CLOSE["Destroy window, WebView2 exits, memory freed"] --> T
+  T -->|"menu: Mode, Pause or Resume"| QUICK["Apply without opening the window"]
+  T -->|"menu: Quit"| QUIT(["Unregister shortcut, remove hook, exit"])
+```
+
+## F3 Manual conversion
+
+```mermaid
+flowchart TD
+  HK(["Shortcut pressed"]) --> EN{"Miftah on?"}
+  EN -->|no| NOP(["Nothing happens"])
+  EN -->|yes| REL["Wait until the shortcut keys are released (max 400 ms)"]
+  REL --> ADM{"Target app runs as administrator?"}
+  ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
+  ADM -->|no| UIA{"Read the selection with UI Automation"}
+  UIA -->|"got text"| CORE[["F5 Convert the text"]]
+  UIA -->|"empty selection"| EMPTY
+  UIA -->|"not supported by this app"| CB["Save clipboard, send Ctrl+C, wait for the copy (max 300 ms)"]
+  CB --> CBT{"Got text?"}
+  CBT -->|yes| CORE
+  CBT -->|no| EMPTY{"Auto mode with a last word?"}
+  EMPTY -->|yes| F9[["F9 Undo or convert the last word"]]
+  EMPTY -->|no| HINT["First time only: hint to select text first"] --> RESTORE
+  CORE --> DIFF{"Anything to change?"}
+  DIFF -->|no| RESTORE
+  DIFF -->|yes| LEN{"More than 200 characters?"}
+  LEN -->|no| TYPE["Type the result over the selection (one SendInput)"] --> SW
+  LEN -->|yes| PASTE["Paste the result (kept out of clipboard history)"] --> SW
+  SW{"Switch keyboard after converting?"}
+  SW -->|yes| LANG["Switch the app's keyboard to the result's language"] --> RESTORE
+  SW -->|no| RESTORE["Put your original clipboard back if it was used"] --> DONE(["Done"])
+```
+
+## F4 Manual conversion, step by step
+
+```mermaid
+sequenceDiagram
+  actor U as You
+  participant A as App (e.g. Teams)
+  participant M as Miftah
+  participant W as Windows
+  U->>A: select "lvpfh"
+  U->>W: Ctrl+Alt+Space
+  W->>M: WM_HOTKEY
+  M->>W: wait for Ctrl and Alt to be released
+  M->>A: UI Automation, read the selected text
+  A-->>M: "lvpfh"
+  M->>M: convert with your key map + word packs
+  M->>W: SendInput, unicode "مرحبا"
+  W->>A: the selection is replaced
+  M->>W: switch this app's keyboard to Arabic
+  Note over U,A: About a tenth of a second. Keep typing in Arabic.
+```
+
+## F5 Convert algorithm
+
+```mermaid
+flowchart TD
+  IN(["Text"]) --> TOK["Split into words and spaces"]
+  TOK --> DIR["Each word: Arabic letters go to English, Latin letters go to Arabic. Words without letters follow the majority"]
+  DIR --> W{"Next word"}
+  W --> REV["Find the key behind each character (source layout's reverse map)"]
+  REV --> AMB{"Ambiguous part, e.g. لا = B or G+H?"}
+  AMB -->|no| ONE["One key sequence"]
+  AMB -->|yes| MANY["Every reading (max 64)"]
+  ONE --> RENDER["Type those keys in the target layout"]
+  MANY --> RENDER
+  RENDER --> PICK{"More than one candidate?"}
+  PICK -->|no| DIG
+  PICK -->|yes| SCORE["Keep the known word with the best rank. None known: fewest keys"]
+  SCORE --> DIG{"Convert numbers on?"}
+  DIG -->|yes| NUM["0-9 to ٠-٩ toward Arabic, ٠-٩ and ۰-۹ to 0-9 toward English"] --> NEXT
+  DIG -->|no| NEXT{"More words?"}
+  NEXT -->|yes| W
+  NEXT -->|no| OUT(["Join. Characters on neither keyboard stay unchanged"])
+```
+
+## F6 Shortcut recorder
+
+```mermaid
+flowchart TD
+  C(["Home: Change"]) --> REC["Recording: press the new shortcut, Esc cancels"]
+  REC --> K{"Keys pressed"}
+  K -->|Esc| CANCEL(["Cancelled, old shortcut kept"])
+  K -->|"no Ctrl, Alt, Shift or Win"| R1["Message: add a modifier key"] --> REC
+  K -->|"reserved by Windows, e.g. Win+L"| R2["Message: Windows reserves this one"] --> REC
+  K -->|valid| TRY["Release the old shortcut, register the new one"]
+  TRY --> OK{"Registered?"}
+  OK -->|no| R3["Message: another app uses it. Old one restored"] --> REC
+  OK -->|yes| SAVED(["Saved, works immediately"])
+  RESET(["Reset to default"]) --> TRY2["Register Ctrl+Alt+Space"] --> SAVED
+```
+
+## F7 Auto mode: every key
+
+Runs only when Auto mode is on. A mouse click also resets the word buffer.
+
+```mermaid
+flowchart TD
+  K(["Key event from the hook"]) --> INJ{"Sent by Miftah itself?"}
+  INJ -->|yes| PASS(["Let it through"])
+  INJ -->|no| PW{"Password field focused? (checked on focus change)"}
+  PW -->|yes| PASS
+  PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
+  MOD -->|yes| TRK["Track modifier state"] --> PASS
+  MOD -->|no| UP{"Key released?"}
+  UP -->|yes| PASS
+  UP -->|no| HKC{"Part of the Miftah shortcut?"}
+  HKC -->|yes| PASS
+  HKC -->|no| FG{"Different window than the last key?"}
+  FG -->|yes| R1["Reset word buffer + last word"] --> CLS
+  FG -->|no| CLS{"Which key?"}
+  CLS -->|"other shortcut (Ctrl, Alt or Win held)"| RST["Reset word buffer + last word"] --> PASS
+  CLS -->|"a key in your key map"| ADD["Add it to the word buffer"] --> PASS
+  CLS -->|Backspace| BS{"Buffer empty?"}
+  BS -->|no| POP["Remove the last key"] --> PASS
+  BS -->|yes| RST
+  CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
+  CLS -->|"Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
+```
+
+## F8 Auto mode: the word decision
+
+```mermaid
+flowchart TD
+  S(["Space pressed, buffer has keys"]) --> L{"Current keyboard is one of your two?"}
+  L -->|no| KEEP
+  L -->|yes| R["typed = keys in the current layout, other = keys in the other layout"]
+  R --> LEN{"other is at least the shortest-word setting (default 2)?"}
+  LEN -->|no| KEEP
+  LEN -->|yes| MY{"typed is in My words?"}
+  MY -->|yes| KEEP
+  MY -->|no| C1{"typed is a known word?"}
+  C1 -->|yes| KEEP
+  C1 -->|no| SC{"other is only letters of its own script?"}
+  SC -->|no| KEEP
+  SC -->|yes| C2{"other is a known word?"}
+  C2 -->|no| KEEP
+  C2 -->|yes| FIX["One SendInput: Backspace x typed+1, type other + space. Switch keyboard"]
+  FIX --> REC1["Remember last word: auto-fixed"]
+  KEEP["Remember last word: unchanged"]
+```
+
+## F9 Auto mode: shortcut with nothing selected
+
+```mermaid
+flowchart TD
+  HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Last word still next to the cursor?"}
+  LW -->|no| NOP(["Nothing happens"])
+  LW -->|yes| WAS{"How was it last changed?"}
+  WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
+  WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
+  WAS -->|"by this shortcut"| FLIP["Flip back, and remove the My words entry if one was added"]
+  UNDO --> T["Remember: changed by shortcut"]
+  CONV --> T
+  FLIP --> T
+```
+
+## Auto engine states
+
+The exact spec `miftah-core::auto` implements. A reset is a mouse click, a window change, a
+navigation key, Enter, Tab, Esc, or another shortcut. Leaving Auto mode removes the hook entirely.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Empty
+  Empty --> Typing: key in key map
+  Typing --> Typing: key, or Backspace with more than 1 key
+  Typing --> Empty: Backspace on the last key
+  Typing --> AfterWord: Space, kept
+  Typing --> AfterFix: Space, auto-fixed
+  AfterWord --> Toggled: shortcut, convert
+  AfterFix --> Toggled: shortcut, undo + My words
+  Toggled --> Toggled: shortcut, flip back
+  AfterWord --> Typing: key
+  AfterFix --> Typing: key
+  Toggled --> Typing: key
+  AfterWord --> Empty: Backspace or reset
+  AfterFix --> Empty: Backspace or reset
+  Toggled --> Empty: Backspace or reset
+  Typing --> Empty: reset
+```
+
+## F10 Language and theme
+
+```mermaid
+flowchart TD
+  CH(["Setting changed, or Windows changed"]) --> LQ{"Language setting"}
+  LQ -->|System| SYS["Windows display language: Arabic if ar, else English"]
+  LQ -->|"English or العربية"| PICK["Use that language"]
+  SYS --> APPLY
+  PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings, update tray menu"]
+  APPLY --> TQ{"Windows contrast theme on?"}
+  TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color"]
+  TQ -->|no| TH{"Theme setting"}
+  TH -->|System| FOLLOW["Follow Windows light or dark"]
+  TH -->|"Light or Dark"| FIXED["Use that theme"]
+  FOLLOW --> ACC["Accent color from Windows"]
+  FIXED --> ACC
+  HC --> DONE(["Applied"])
+  ACC --> DONE
+```
+
+## F11 Updates
+
+```mermaid
+flowchart TD
+  T(["Startup, then every 24 h"]) --> ON{"Check automatically on?"}
+  ON -->|no| MAN(["Only when you press Check now"])
+  ON -->|yes| GET["One HTTPS request: latest.json on GitHub Releases"]
+  MAN -.-> GET
+  GET --> NEW{"Newer version?"}
+  NEW -->|no| OK(["Up to date"])
+  NEW -->|yes| DL["Download the update in the background"]
+  DL --> SIG{"Signature valid?"}
+  SIG -->|no| REJ(["Discard it, keep the current version"])
+  SIG -->|yes| READY["General tab + tray: Restart to update"]
+  READY --> RS{"Restart now?"}
+  RS -->|later| REM(["Reminder stays in the General tab"])
+  RS -->|yes| INST["Quiet per-user install, settings kept"] --> RUN(["New version running"])
+```
+
+## F12 Errors and recovery
+
+None of these crash Miftah or block typing.
+
+| Situation                                        | What Miftah does                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                               |
+| A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                  |
+| Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why. |
+| Shortcut taken by another app                    | Tray badge and a Home message, with a prompt to pick another (F6).                                         |
+| Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is typed.                            |
+| Clipboard busy (another app holds it)            | Retries briefly. If it still fails, nothing changes and your clipboard is left untouched.                  |
+| Internal error in a shortcut or key handler      | Caught, nothing typed, and Miftah keeps running. Logged only if you turned the error log on.               |
+
+## F14 Release pipeline
+
+```mermaid
+flowchart LR
+  FB["feature/FR-n-name"] --> DEVB["feature/FR-n-name-dev"] --> PRD{"PR to dev, CI: tests, lint, benchmarks"}
+  PRD -->|pass| DEV["dev"] --> DB["CI builds a dev installer to test"]
+  DB --> QA{"You approve on dev?"}
+  QA -->|"no, fix on the feature branch"| FB
+  QA -->|yes| PRM{"PR feature to main, CI"}
+  PRM -->|pass| MAIN["main"] --> RP["release-please opens a version + changelog PR"]
+  RP --> TAG["Merge it: tag vX.Y.Z + GitHub Release"]
+  TAG --> TA["tauri-action: build, sign, upload installer + latest.json + SHA256"]
+  TA --> WG["winget-releaser: PR to winget-pkgs"]
+  TA --> APPS["Installed copies update (F11)"]
+```
