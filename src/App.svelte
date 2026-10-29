@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { app, loadApp, updateUi } from "./lib/app.svelte";
+  import { app, loadApp, selectTab } from "./lib/app.svelte";
   import { currentLang, t } from "./lib/i18n.svelte";
   import { nextTabIndex } from "./lib/tabs";
   import { tabs } from "./tabs/registry";
@@ -26,8 +26,8 @@
 
   function select(index: number, focus = false) {
     const tab = tabs[index];
-    if (!tab) return;
-    void updateUi({ lastTab: tab.id });
+    if (!ready || !tab) return;
+    selectTab(tab.id);
     if (focus) tabButtons[index]?.focus();
   }
 
@@ -38,9 +38,10 @@
     select(next, true);
   }
 
-  // Ctrl+Tab / Ctrl+Shift+Tab move between tabs from anywhere in the window (S55).
+  // Ctrl+Tab / Ctrl+Shift+Tab move between tabs from anywhere in the window (S55). Ignored until
+  // settings have loaded, so an early key press can't act on the defaults.
   function onWindowKeydown(event: KeyboardEvent) {
-    if (!event.ctrlKey || event.key !== "Tab") return;
+    if (!ready || !event.ctrlKey || event.key !== "Tab") return;
     event.preventDefault();
     const step = event.shiftKey ? -1 : 1;
     select((activeIndex + step + tabs.length) % tabs.length, true);
@@ -82,6 +83,11 @@
           aria-labelledby="tab-{active.id}"
           tabindex="-1"
         >
+          {#if app.loadError}
+            <p class="notice" role="alert">{t("notice.loadFailed", { reason: app.loadError })}</p>
+          {:else if app.readOnly}
+            <p class="notice" role="status">{t("notice.unavailable")}</p>
+          {/if}
           {#if app.outcome === "recovered"}
             <p class="notice" role="status">{t("notice.recovered")}</p>
           {/if}

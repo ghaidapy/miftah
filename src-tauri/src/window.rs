@@ -16,7 +16,10 @@ pub fn show(app: &AppHandle) {
         let _ = window.set_focus();
         return;
     }
-    let lang = app.state::<AppState>().lang();
+    // A second launch can call this before setup has stored the state; fall back to English.
+    let lang = app
+        .try_state::<AppState>()
+        .map_or(i18n::Lang::En, |state| state.lang());
     let built = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
         .title(i18n::text(lang, "app.name"))
         .inner_size(600.0, 520.0)
