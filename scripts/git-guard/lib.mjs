@@ -7,9 +7,9 @@ export const MAX_SUBJECT_LENGTH = 100;
 
 const CONVENTIONAL =
   /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: \S/;
-// Only the subjects git itself writes, so "Merge the tray menus" can't slip through.
-const GIT_GENERATED =
-  /^(Merge (branch|branches|remote-tracking branch|pull request #\d+|tag|commit) |Revert "|fixup! |squash! |amend! )/;
+// Merge commits are recognised from git's state (MERGE_HEAD), not their wording; these are the
+// other subjects git writes itself.
+const GIT_GENERATED = /^(Revert "|Reapply "|fixup! |squash! |amend! )/;
 
 /** @typedef {{ level: "ok" | "warn" | "block", message?: string }} Verdict */
 
@@ -63,9 +63,11 @@ export function checkCommit({ branch, isMerge }) {
 
 /**
  * @param {string} message full commit message, as git writes it to COMMIT_EDITMSG
+ * @param {{ isMerge?: boolean }} [state] isMerge: a merge is in progress (git wrote the message)
  * @returns {Verdict}
  */
-export function checkCommitMessage(message) {
+export function checkCommitMessage(message, { isMerge = false } = {}) {
+  if (isMerge) return OK;
   const subject =
     message
       .split(/\r?\n/)
@@ -93,13 +95,24 @@ export function checkCommitMessage(message) {
   return OK;
 }
 
+/** Whether a pushed ref needs the dev/main ancestry checks (and so a fresh fetch). */
+export const needsAncestryCheck = ({ localBranch, deleting = false }) =>
+  !deleting && FEATURE_BRANCH.test(localBranch);
+
 /**
  * `devMerged` / `mainMerged` are null when they couldn't be checked (no such remote branch yet).
- * @param {{ localBranch: string, remoteBranch: string, deleting?: boolean,
+ * @param {{ localBranch: string, remoteBranch: string, deleting?: boolean, remote?: string,
  *           devMerged: boolean | null, mainMerged: boolean | null }} push
  * @returns {Verdict}
  */
-export function checkPush({ localBranch, remoteBranch, deleting = false, devMerged, mainMerged }) {
+export function checkPush({
+  localBranch,
+  remoteBranch,
+  deleting = false,
+  remote = "origin",
+  devMerged,
+  mainMerged,
+}) {
   if (PROTECTED_BRANCHES.includes(remoteBranch)) {
     return deleting
       ? verdict("block", 1, `"${remoteBranch}" is a permanent branch and can't be deleted.`)
@@ -114,7 +127,8 @@ export function checkPush({ localBranch, remoteBranch, deleting = false, devMerg
     return verdict(
       "block",
       3,
-      `"${localBranch}" is missing the latest dev. Run:\n  git merge origin/dev`,
+      `"${localBranch}" is missing the latest dev. Run:\n` +
+        `  git fetch ${remote} && git merge ${remote}/dev`,
     );
   }
   if (FEATURE_BRANCH.test(localBranch) && !isDevBranch(localBranch) && mainMerged === false) {
@@ -122,7 +136,7 @@ export function checkPush({ localBranch, remoteBranch, deleting = false, devMerg
       "warn",
       6,
       `"${localBranch}" is behind main. Before the pull request to main, run:\n` +
-        "  git merge origin/main",
+        `  git fetch ${remote} && git merge ${remote}/main`,
     );
   }
   return OK;

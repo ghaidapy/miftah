@@ -5,6 +5,7 @@ import {
   checkPush,
   featureOf,
   isDevBranch,
+  needsAncestryCheck,
   unverifiedRemote,
 } from "./lib.mjs";
 
@@ -50,18 +51,27 @@ describe("checkCommit", () => {
 });
 
 describe("checkCommitMessage", () => {
-  it("accepts Conventional Commits and git-generated subjects", () => {
+  it("accepts Conventional Commits and the subjects git writes itself", () => {
     for (const message of [
       "feat(convert): resolve lam-alef with the word packs",
       "fix: keep the old shortcut",
       "refactor(core)!: rename keymap types",
-      "Merge branch 'feature/FR-5-manual-convert' into feature/FR-5-manual-convert-dev",
-      "Merge remote-tracking branch 'origin/dev' into feature/FR-5-manual-convert-dev",
-      "Merge pull request #12 from ghaidapy/feature/FR-5-manual-convert",
       'Revert "feat: add tray"',
+      'Reapply "feat: add tray"',
+      "fixup! feat: add tray",
       "# comment line\n\nchore: initial commit\n\nbody",
     ]) {
       expect(checkCommitMessage(message).level, message).toBe("ok");
+    }
+  });
+
+  it("accepts any merge commit while a merge is in progress, whatever git wrote", () => {
+    for (const message of [
+      "Merge remote-tracking branch 'origin/dev' into feature/FR-5-manual-convert-dev",
+      "Merge remote-tracking branches 'origin/a' and 'origin/b'",
+      "Merge tags 'v1' and 'v2'",
+    ]) {
+      expect(checkCommitMessage(message, { isMerge: true }).level, message).toBe("ok");
     }
   });
 
@@ -72,6 +82,7 @@ describe("checkCommitMessage", () => {
 
   it("blocks hand-written subjects that merely start with Merge", () => {
     expect(checkCommitMessage("Merge the hotkey and tray menus").level).toBe("block");
+    expect(checkCommitMessage("Merge branch cleanup work").level).toBe("block");
   });
 
   it("explains the length limit instead of blaming the format", () => {
@@ -115,6 +126,25 @@ describe("checkPush", () => {
       "warn",
     );
     expect(checkPush({ ...base, remoteBranch: base.localBranch }).level).toBe("ok");
+  });
+
+  it("names the actual remote in its fix hints", () => {
+    const localBranch = "feature/FR-5-manual-convert-dev";
+    const verdict = checkPush({
+      ...base,
+      localBranch,
+      remoteBranch: localBranch,
+      remote: "upstream",
+      devMerged: false,
+    });
+    expect(verdict.message).toContain("git fetch upstream && git merge upstream/dev");
+  });
+
+  it("only fetches for non-deleting pushes of feature branches", () => {
+    expect(needsAncestryCheck({ localBranch: "feature/FR-5-manual-convert" })).toBe(true);
+    expect(needsAncestryCheck({ localBranch: "feature/FR-5-manual-convert-dev" })).toBe(true);
+    expect(needsAncestryCheck({ localBranch: "(delete)", deleting: true })).toBe(false);
+    expect(needsAncestryCheck({ localBranch: "refs/tags/v1.0.0" })).toBe(false);
   });
 
   it("warns when the push target can't be checked", () => {
