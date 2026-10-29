@@ -80,7 +80,7 @@ Flows are in [flows.md](flows.md).
 
 | ID  | Given → When                     | Then                                                                                      | By  |
 | --- | -------------------------------- | ----------------------------------------------------------------------------------------- | --- |
-| S60 | Manual mode, window closed, idle | Under 15 MB of RAM, 0% CPU, no keyboard hook.                                             | M   |
+| S60 | Manual mode, window closed, idle | Under 15 MB of private memory (Task Manager's Memory column), 0% CPU, no keyboard hook.   | M   |
 | S61 | Close the window                 | WebView2 processes exit within seconds.                                                   | M   |
 | S62 | A week of normal use             | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile. | M   |
 | S63 | Update checks off                | Miftah makes no network requests at all.                                                  | M   |
