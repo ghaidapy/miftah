@@ -39,24 +39,27 @@
     return text === key ? t("notice.saveFailed", { reason: code }) : text;
   }
 
-  let request = 0;
+  let started = 0; // the last action started
+  let shown = 0; // the action whose result is on screen
 
   /**
-   * Runs a keyboard action. Only the newest response is shown, so a slow older one can't
-   * overwrite it; a new action clears the old error. If the action fails, `restore` puts the
-   * control back to the stored value, so the screen never shows an unsaved edit.
+   * Runs a keyboard action. Each response is a full snapshot, so any response newer than the one
+   * on screen is shown and an older one is ignored; a new action clears the old error. If the
+   * action fails, `restore` puts the control back to the stored value, so the screen never shows
+   * an unsaved edit.
    */
   async function run(action: () => Promise<KeyboardView>, restore?: () => void): Promise<void> {
-    const id = ++request;
+    const id = ++started;
     error = "";
     try {
       const next = await action();
-      if (id !== request) return;
+      if (id < shown) return;
+      shown = id;
       view = next;
       app.keyboardStatus = next.status;
     } catch (failure) {
       restore?.();
-      if (id === request) error = errorText(String(failure));
+      if (id === started) error = errorText(String(failure));
     }
   }
 
@@ -69,7 +72,9 @@
   }
 
   function choose(select: HTMLSelectElement, slot: 0 | 1) {
-    const saved = view?.chosen?.[slot] ?? "";
+    // Same rule as the select's value: a removed layout shows the "Choose a keyboard" placeholder.
+    const chosen = view?.chosen?.[slot] ?? "";
+    const saved = view?.installed.some((layout) => layout.id === chosen) ? chosen : "";
     void run(
       () => chooseLayout(slot, select.value),
       () => (select.value = saved),
