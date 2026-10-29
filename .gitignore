@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+target/
+src-tauri/gen/schemas/
+
+# Raw word-list downloads (packs are rebuilt from these; only the built packs are committed)
+packs/.cache/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
