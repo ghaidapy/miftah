@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
+use miftah_core::keymap::Overrides;
 use serde::{Deserialize, Serialize};
 
 pub const FILE_NAME: &str = "settings.json";
@@ -47,12 +48,42 @@ impl Default for UiSettings {
     }
 }
 
+/// One of the two layouts Miftah converts between, and the user's edits to it. What the layout
+/// types is read from Windows at every start; only the edits are stored (FR-2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutChoice {
+    /// `InstalledLayout::id`, for example `00000401:0c01`.
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Overrides::is_empty")]
+    pub overrides: Overrides,
+}
+
+impl LayoutChoice {
+    pub fn new(id: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            overrides: Overrides::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct KeyboardSettings {
+    /// Unset until two layouts are installed.
+    pub pair: Option<[LayoutChoice; 2]>,
+    /// The user has looked at the Keyboard tab, so Home stops asking them to check their keys.
+    pub reviewed: bool,
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub version: u32,
     pub ui: UiSettings,
+    pub keyboard: KeyboardSettings,
 }
 
 impl Default for Settings {
@@ -60,6 +91,7 @@ impl Default for Settings {
         Self {
             version: CURRENT_VERSION,
             ui: UiSettings::default(),
+            keyboard: KeyboardSettings::default(),
         }
     }
 }
