@@ -1,5 +1,92 @@
-//! Miftah desktop app: wires the Windows platform layer, settings, tray and UI
-//! around the pure logic in `miftah-core`.
+//! Miftah desktop app: wires the Windows platform layer, settings, tray and UI around the pure
+//! logic in `miftah-core`.
+
+mod commands;
+mod i18n;
+mod settings;
+mod tray;
+mod window;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+
+use settings::{LoadOutcome, Settings};
+
+/// Where settings live, their current value and how they were loaded.
+pub struct AppState {
+    dir: PathBuf,
+    settings: Mutex<Settings>,
+    /// Reported to the UI once: a recovery notice shouldn't repeat every time the window opens.
+    outcome: Mutex<LoadOutcome>,
+    /// The file existed but couldn't be read, so it must never be overwritten this session.
+    read_only: bool,
+    /// The remembered tab changed in memory and still needs writing (done once, on close).
+    tab_dirty: AtomicBool,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl AppState {
+    fn new(dir: PathBuf, settings: Settings, outcome: LoadOutcome) -> Self {
+        Self {
+            dir,
+            settings: Mutex::new(settings),
+            outcome: Mutex::new(outcome),
+            read_only: outcome == LoadOutcome::Unavailable,
+            tab_dirty: AtomicBool::new(false),
+        }
+    }
+
+    fn settings(&self) -> Settings {
+        lock(&self.settings).clone()
+    }
+
+    fn replace(&self, settings: Settings) {
+        *lock(&self.settings) = settings;
+    }
+
+    fn lang(&self) -> i18n::Lang {
+        i18n::current(lock(&self.settings).ui.language)
+    }
+
+    /// The load outcome for the UI. A recovery is reported only once.
+    fn take_outcome(&self) -> LoadOutcome {
+        let mut outcome = lock(&self.outcome);
+        let current = *outcome;
+        if current == LoadOutcome::Recovered {
+            *outcome = LoadOutcome::Loaded;
+        }
+        current
+    }
+
+    /// Writes the remembered tab if it changed. Called when the window closes and on exit, so
+    /// switching tabs never touches the disk.
+    fn persist_tab(&self) {
+        if self.read_only || !self.tab_dirty.swap(false, Ordering::Relaxed) {
+            return;
+        }
+        let _ = settings::save(&self.dir, &self.settings());
+    }
+}
+
+/// `%APPDATA%\Miftah`, or `MIFTAH_CONFIG_DIR` when set (tests and manual QA use a scratch folder).
+fn config_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("MIFTAH_CONFIG_DIR") {
+        return Ok(PathBuf::from(dir));
+    }
+    Ok(app.path().config_dir()?.join("Miftah"))
+}
+
+fn persist_tab(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.persist_tab();
+    }
+}
 
 /// Starts Miftah and blocks until it exits.
 ///
@@ -7,7 +94,46 @@
 ///
 /// Panics if the Tauri runtime cannot start, for example when the `WebView2` runtime is missing.
 pub fn run() {
-    tauri::Builder::default()
-        .run(tauri::generate_context!())
+    let app = tauri::Builder::default()
+        // Registered first: a second launch brings this copy's window forward instead (S04).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::show(app);
+        }))
+        .invoke_handler(tauri::generate_handler![
+            commands::get_settings,
+            commands::set_ui_settings,
+            commands::remember_tab
+        ])
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                persist_tab(window.app_handle());
+            }
+        })
+        .setup(|app| {
+            let dir = config_dir(app)?;
+            let (settings, outcome) = settings::load(&dir);
+            if outcome == LoadOutcome::FirstRun {
+                // Marks the first run as done. If it fails, the window just opens again next time.
+                let _ = settings::save(&dir, &settings);
+            }
+            let lang = i18n::current(settings.ui.language);
+            app.manage(AppState::new(dir, settings, outcome));
+            tray::create(app.handle(), lang)?;
+            // Open on first run, and after a recovery or read failure so the notice is seen (F1).
+            if outcome != LoadOutcome::Loaded {
+                window::show(app.handle());
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
         .expect("Miftah failed to start");
+
+    app.run(|app, event| match event {
+        // Closing the window keeps Miftah in the tray; only Quit (an explicit exit code) ends it.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        RunEvent::Exit => persist_tab(app),
+        _ => {}
+    });
 }

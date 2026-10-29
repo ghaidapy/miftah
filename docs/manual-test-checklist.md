@@ -51,7 +51,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 ## F · Performance and privacy
 
-- [ ] S60 Idle in Manual mode with the window closed: under 15 MB, 0% CPU (Task Manager)
+- [ ] S60 Idle in Manual mode with the window closed: under 15 MB in Task Manager's Memory column
+      (private memory), 0% CPU
 - [ ] S61 WebView2 processes exit after closing the window
 - [ ] S62 Process Monitor: writes only to `settings.json`, `my-words.json` and WebView2's profile
 - [ ] S63 With update checks off: no network activity

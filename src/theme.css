@@ -1,0 +1,68 @@
+/* Design tokens (F10). Light by default, dark from the OS or the Theme setting, and Windows
+   contrast themes through forced-colors. Components use these tokens only, never raw colors. */
+
+:root {
+  --bg: #f3f3f3;
+  --surface: #fbfbfb;
+  --surface-hover: #f0f0f0;
+  --border: #e5e5e5;
+  --text: #1a1a1a;
+  --text-muted: #5d5d5d;
+  --accent: #005fb8;
+  --on-accent: #fff;
+  --focus: #1a1a1a;
+  --notice-bg: #fff4ce;
+  --radius: 6px;
+  --font-latin: "Segoe UI Variable Text", "Segoe UI", calibri, system-ui, sans-serif;
+  --font-arabic: calibri, "Segoe UI", tahoma, sans-serif;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #202020;
+    --surface: #2b2b2b;
+    --surface-hover: #323232;
+    --border: #3a3a3a;
+    --text: #fff;
+    --text-muted: #c5c5c5;
+    --accent: #60cdff;
+    --on-accent: #000;
+    --focus: #fff;
+    --notice-bg: #433519;
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #202020;
+  --surface: #2b2b2b;
+  --surface-hover: #323232;
+  --border: #3a3a3a;
+  --text: #fff;
+  --text-muted: #c5c5c5;
+  --accent: #60cdff;
+  --on-accent: #000;
+  --focus: #fff;
+  --notice-bg: #433519;
+
+  color-scheme: dark;
+}
+
+/* A Windows contrast theme wins over everything: use its system colors (S54). */
+@media (forced-colors: active) {
+  :root {
+    --bg: Canvas;
+    --surface: Canvas;
+    --surface-hover: Canvas;
+    --border: CanvasText;
+    --text: CanvasText;
+    --text-muted: CanvasText;
+    --accent: Highlight;
+    --on-accent: HighlightText;
+    --focus: Highlight;
+    --notice-bg: Canvas;
+  }
+}
