@@ -14,6 +14,8 @@ export const app = $state({
   ui: { ...DEFAULT_UI } as UiSettings,
   outcome: "loaded" as SettingsView["outcome"],
   version: "",
+  /** Home asks the user to check their keys until they've opened the Keyboard tab (S02). */
+  keyboardReviewed: true,
   /** The settings file couldn't be read: changes last for this session but aren't saved. */
   readOnly: false,
   loadError: "",
@@ -32,6 +34,7 @@ export async function loadApp(): Promise<void> {
     app.ui = view.ui;
     app.outcome = view.outcome;
     app.version = view.version;
+    app.keyboardReviewed = view.keyboardReviewed;
     app.readOnly = view.outcome === "unavailable";
     confirmed = { ...view.ui };
     confirmedLang = view.resolvedLanguage;

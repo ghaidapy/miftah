@@ -8,6 +8,7 @@ import sliders from "pixelarticons/svg/sliders.svg?raw";
 import type { Component } from "svelte";
 import General from "./General.svelte";
 import Home from "./Home.svelte";
+import Keyboard from "./Keyboard.svelte";
 import Placeholder from "./Placeholder.svelte";
 
 export interface TabDefinition {
@@ -19,7 +20,7 @@ export interface TabDefinition {
 
 export const tabs: TabDefinition[] = [
   { id: "home", labelKey: "tabs.home", icon: home, component: Home },
-  { id: "keyboard", labelKey: "tabs.keyboard", icon: keyboard, component: Placeholder },
+  { id: "keyboard", labelKey: "tabs.keyboard", icon: keyboard, component: Keyboard },
   { id: "convert", labelKey: "tabs.convert", icon: arrowsHorizontal, component: Placeholder },
   { id: "words", labelKey: "tabs.words", icon: bookOpen, component: Placeholder },
   { id: "general", labelKey: "tabs.general", icon: sliders, component: General },
