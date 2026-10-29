@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/miftah-core", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.90"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+# Small, fast release binary. Panics stay unwinding so handlers can catch them (F12).
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true

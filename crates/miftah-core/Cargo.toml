@@ -1,0 +1,13 @@
+[package]
+name = "miftah-core"
+description = "Pure conversion logic for Miftah: key maps, text conversion, scoring and the Auto-mode engine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

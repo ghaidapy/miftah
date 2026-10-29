@@ -1,0 +1,8 @@
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+packs/
+package-lock.json
+CHANGELOG.md
