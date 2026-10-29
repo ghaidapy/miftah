@@ -101,7 +101,18 @@ something conflicts with these steps. The rules live in
 | Commit a fix on a `-dev` branch                         | **Blocked**: fix on the feature branch, then merge it again | 5    |
 | Push a `-dev` branch without the latest dev merged in   | **Blocked**: `git merge origin/dev` first                   | 3    |
 | Push a feature branch that is behind main               | **Warning**: merge `origin/main` before the pull request    | 6    |
-| Push straight to `main` or `dev`                        | **Blocked** here and by GitHub branch protection (PR + CI)  | 3, 6 |
+| Push straight to `main` or `dev`                        | **Blocked**: open a pull request instead                    | 3, 6 |
 
-In a real emergency, `git commit --no-verify` skips the hooks. Branch protection on GitHub still
-applies.
+In a real emergency, `git commit --no-verify` skips the hooks.
+
+## Branch protection on GitHub
+
+The server-side rule for `main` and `dev` (pull request required, both CI jobs green, no force-push
+or deletion) is saved in [.github/rulesets/protect-main-dev.json](../.github/rulesets/protect-main-dev.json).
+GitHub enforces rulesets on private repositories only with GitHub Pro, so while the repository is
+private on the free plan, the git hooks above are the only guardrail. Once it is public (or on Pro),
+enable the rule with:
+
+```sh
+gh api --method POST repos/ghaidapy/miftah/rulesets --input .github/rulesets/protect-main-dev.json
+```
