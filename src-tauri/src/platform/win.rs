@@ -196,11 +196,13 @@ fn type_key(hkl: HKL, scan_code: ScanCode, shift: bool) -> String {
             Some(hkl),
         )
     };
-    // A negative result is a dead key: left empty for the user to fill in if they want.
-    let Ok(written) = usize::try_from(written) else {
-        return String::new();
+    // A negative result is a dead key (an accent key, as on US-International). Windows still
+    // writes its standalone character first: what typing it then Space produces.
+    let length = match usize::try_from(written) {
+        Ok(length) => length.min(buffer.len()),
+        Err(_) => usize::from(buffer[0] != 0),
     };
-    let text = String::from_utf16_lossy(&buffer[..written.min(buffer.len())]);
+    let text = String::from_utf16_lossy(&buffer[..length]);
     if text.chars().any(char::is_control) {
         String::new()
     } else {

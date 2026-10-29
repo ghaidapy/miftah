@@ -3,9 +3,17 @@
 //! Each word is turned back into the key strokes that typed it on one keyboard, then retyped on
 //! the other. Which keyboard typed a word is read from the word itself: characters only one of the
 //! two keyboards can type decide it, so this works for any pair of layouts, not just English and
-//! Arabic. Keys that type several characters make some words ambiguous (Arabic 101's لا is B, but
-//! also G then H), so every reading is tried and a [`Lexicon`] picks the real word; when no
-//! reading is a known word, the one with the fewest strokes wins.
+//! Arabic. A word with nothing telling (numbers, or symbols both keyboards type) follows the
+//! nearest word that has something telling.
+//!
+//! Keys that type several characters make some words ambiguous: Arabic 101's لا is B, but also G
+//! then H (likewise لأ, لإ, لآ: G then Shift+H, Y or N). Readings are tried from the most likely
+//! (the fewest strokes) outward, and a [`Lexicon`] picks the one that is a real word; when none
+//! is, the fewest strokes win.
+//!
+//! Two things can't be converted back exactly: text made only of characters both keyboards type
+//! has nothing to tell which keyboard typed it, and a G then H that became لا reads back as B
+//! unless the word list knows the longer reading.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -14,6 +22,10 @@ use crate::keymap::{Keymap, Layer, ScanCode};
 
 /// At most this many readings of one word are compared, so even a pathological word stays fast.
 pub const MAX_READINGS: usize = 64;
+
+/// The longest key output considered, in characters. Windows layouts type at most four (لا is
+/// two) and user edits are limited to four; longer outputs are only matched up to this length.
+const MAX_KEY_OUTPUT: usize = 8;
 
 /// Knows which words are real and how common they are (the word packs of FR-4).
 pub trait Lexicon {
@@ -79,6 +91,23 @@ impl Layout {
             .get(&stroke.key)
             .map_or("", |output| output.get(stroke.layer))
     }
+
+    /// The longest output of at most `max` characters that `rest` starts with: its stroke and
+    /// its length in bytes.
+    fn longest_key(&self, rest: &str, max: usize) -> Option<(Stroke, usize)> {
+        // Keys type at most a few characters, so the candidate ends fit on the stack: this runs
+        // once per character and must not allocate.
+        let mut ends = [0usize; MAX_KEY_OUTPUT];
+        let mut count = 0;
+        for (index, c) in rest.char_indices().take(max.min(MAX_KEY_OUTPUT)) {
+            ends[count] = index + c.len_utf8();
+            count += 1;
+        }
+        ends[..count]
+            .iter()
+            .rev()
+            .find_map(|&end| self.reverse.get(&rest[..end]).map(|&stroke| (stroke, end)))
+    }
 }
 
 /// What converting a text produced.
@@ -94,20 +123,25 @@ pub struct Conversion {
 ///
 /// `lexicons[i]` holds the words of `layouts[i]`'s language; it's used to pick between readings
 /// of an ambiguous word converted into that layout. Spacing, and characters neither keyboard
-/// types (emoji, symbols), are kept exactly.
+/// types (emoji, symbols), are kept exactly. Work is linear in the text's length.
 pub fn convert(text: &str, layouts: &[Layout; 2], lexicons: [&dyn Lexicon; 2]) -> Conversion {
     let tokens = split_words(text);
-    let sources: Vec<Option<usize>> = tokens
+    let telling: Vec<Option<usize>> = tokens
         .iter()
-        .map(|token| source_of(token, layouts))
+        .map(|token| {
+            if is_space(token) {
+                None
+            } else {
+                source_of(token, layouts)
+            }
+        })
         .collect();
-    // Words with no telling characters (numbers, punctuation) follow the rest of the text.
-    let majority = majority(sources.iter().flatten().copied());
+    let sources = with_neighbours(&tokens, &telling);
 
     let mut converted = String::with_capacity(text.len());
     let mut into = [0usize; 2];
     for (token, source) in tokens.iter().zip(sources) {
-        let Some(source) = source.or(majority).filter(|_| !is_space(token)) else {
+        let Some(source) = source else {
             converted.push_str(token);
             continue;
         };
@@ -166,12 +200,25 @@ fn source_of(word: &str, layouts: &[Layout; 2]) -> Option<usize> {
     majority_of_counts([first, second])
 }
 
-fn majority(sources: impl Iterator<Item = usize>) -> Option<usize> {
-    let mut counts = [0usize; 2];
-    for source in sources {
-        counts[source] += 1;
-    }
-    majority_of_counts(counts)
+/// Gives each word with nothing telling the keyboard of the nearest telling word before it, or
+/// after it when there's none before. Whitespace stays unconverted (`None`), and so does text
+/// with nothing telling at all.
+fn with_neighbours(tokens: &[&str], telling: &[Option<usize>]) -> Vec<Option<usize>> {
+    let first = telling.iter().flatten().next().copied();
+    let mut previous = None;
+    tokens
+        .iter()
+        .zip(telling)
+        .map(|(token, &source)| {
+            if is_space(token) {
+                return None;
+            }
+            if source.is_some() {
+                previous = source;
+            }
+            source.or(previous).or(first)
+        })
+        .collect()
 }
 
 fn majority_of_counts([first, second]: [usize; 2]) -> Option<usize> {
@@ -189,88 +236,128 @@ enum Piece<'w> {
     Literal(&'w str),
 }
 
+/// A word read as key strokes: the reading with the fewest strokes (longest outputs first), and
+/// the places where a several-character output could also have been typed as shorter keys.
+struct Reading<'w> {
+    pieces: Vec<Piece<'w>>,
+    /// Index into `pieces`, and the shorter pieces that type the same text.
+    choices: Vec<(usize, Vec<Piece<'w>>)>,
+}
+
+fn read<'w>(word: &'w str, layout: &Layout) -> Reading<'w> {
+    let mut pieces = Vec::new();
+    let mut choices = Vec::new();
+    let mut rest = word;
+    while !rest.is_empty() {
+        if let Some((stroke, end)) = layout.longest_key(rest, layout.longest) {
+            let text = &rest[..end];
+            if let Some(shorter) = shorter_keys(text, layout) {
+                choices.push((pieces.len(), shorter));
+            }
+            pieces.push(Piece::Key { stroke, text });
+            rest = &rest[end..];
+        } else {
+            let end = rest.chars().next().map_or(rest.len(), char::len_utf8);
+            pieces.push(Piece::Literal(&rest[..end]));
+            rest = &rest[end..];
+        }
+    }
+    Reading { pieces, choices }
+}
+
+/// The same text typed with keys that each type fewer characters (لا as G then H), if possible.
+fn shorter_keys<'w>(text: &'w str, layout: &Layout) -> Option<Vec<Piece<'w>>> {
+    let length = text.chars().count();
+    if length < 2 {
+        return None;
+    }
+    let mut pieces = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (stroke, end) = layout.longest_key(rest, length - 1)?;
+        pieces.push(Piece::Key {
+            stroke,
+            text: &rest[..end],
+        });
+        rest = &rest[end..];
+    }
+    Some(pieces)
+}
+
+/// Every reading to compare, most likely first: none of the choices taken, then each one alone,
+/// then every pair, and so on, up to [`MAX_READINGS`]. Each is a set of choice indices.
+fn choice_sets(count: usize) -> Vec<Vec<usize>> {
+    let mut sets = Vec::new();
+    for size in 0..=count {
+        let mut set: Vec<usize> = (0..size).collect();
+        loop {
+            if sets.len() == MAX_READINGS {
+                return sets;
+            }
+            sets.push(set.clone());
+            // The next set of this size, in order; stop when there is none.
+            let Some(position) = (0..size).rev().find(|&i| set[i] < count - size + i) else {
+                break;
+            };
+            set[position] += 1;
+            for i in position + 1..size {
+                set[i] = set[i - 1] + 1;
+            }
+        }
+    }
+    sets
+}
+
 fn convert_word(word: &str, from: &Layout, to: &Layout, lexicon: &dyn Lexicon) -> String {
-    let readings = readings(word, from);
-    let render = |reading: &[Piece<'_>]| -> String {
-        reading
-            .iter()
-            .map(|piece| match *piece {
+    let reading = read(word, from);
+    let retype = |pieces: &mut dyn Iterator<Item = &Piece<'_>>| -> (String, usize) {
+        let mut text = String::with_capacity(word.len());
+        let mut strokes = 0;
+        for piece in pieces {
+            match *piece {
                 // A key that types nothing on the other keyboard keeps its original text.
-                Piece::Key { stroke, text } => match to.types(stroke) {
-                    "" => text,
-                    typed => typed,
-                },
-                Piece::Literal(text) => text,
-            })
-            .collect()
-    };
-    let strokes = |reading: &[Piece<'_>]| {
-        reading
-            .iter()
-            .filter(|piece| matches!(piece, Piece::Key { .. }))
-            .count()
+                Piece::Key {
+                    stroke,
+                    text: typed,
+                } => {
+                    strokes += 1;
+                    text.push_str(match to.types(stroke) {
+                        "" => typed,
+                        other => other,
+                    });
+                }
+                Piece::Literal(literal) => text.push_str(literal),
+            }
+        }
+        (text, strokes)
     };
 
-    if let [only] = readings.as_slice() {
-        return render(only);
+    if reading.choices.is_empty() {
+        return retype(&mut reading.pieces.iter()).0;
     }
-    // A known word wins (the most common first); otherwise the fewest strokes. Readings are
-    // generated longest-output-first, so on a full tie the first is also the fewest strokes.
-    readings
-        .iter()
-        .map(|reading| {
-            let text = render(reading);
-            let rank = lexicon.rank(&text).unwrap_or(u32::MAX);
-            (rank, strokes(reading), text)
+    choice_sets(reading.choices.len())
+        .into_iter()
+        .map(|set| {
+            let mut taken = set
+                .iter()
+                .map(|&choice| &reading.choices[choice])
+                .peekable();
+            let mut pieces = Vec::with_capacity(reading.pieces.len() + set.len());
+            for (index, piece) in reading.pieces.iter().enumerate() {
+                if let Some((_, shorter)) = taken.next_if(|(at, _)| *at == index) {
+                    pieces.extend(shorter);
+                } else {
+                    pieces.push(*piece);
+                }
+            }
+            let (text, strokes) = retype(&mut pieces.iter());
+            (lexicon.rank(&text).unwrap_or(u32::MAX), strokes, text)
         })
+        // A known word wins (the most common first), otherwise the fewest strokes; on a full tie
+        // the earlier, more likely reading.
         .min_by_key(|(rank, strokes, _)| (*rank, *strokes))
         .map(|(_, _, text)| text)
         .unwrap_or_default()
-}
-
-/// Every way the word could have been typed on `layout`, longest outputs first, up to
-/// [`MAX_READINGS`]. Characters no key types become literals, so every reading covers the word.
-fn readings<'w>(word: &'w str, layout: &Layout) -> Vec<Vec<Piece<'w>>> {
-    let mut found = Vec::new();
-    walk(word, layout, &mut Vec::new(), &mut found);
-    found
-}
-
-fn walk<'w>(
-    rest: &'w str,
-    layout: &Layout,
-    current: &mut Vec<Piece<'w>>,
-    found: &mut Vec<Vec<Piece<'w>>>,
-) {
-    if found.len() >= MAX_READINGS {
-        return;
-    }
-    if rest.is_empty() {
-        found.push(current.clone());
-        return;
-    }
-    let mut matched = false;
-    for length in (1..=layout.longest).rev() {
-        let Some(end) = rest.char_indices().nth(length).map_or(
-            (rest.chars().count() == length).then_some(rest.len()),
-            |(index, _)| Some(index),
-        ) else {
-            continue;
-        };
-        let text = &rest[..end];
-        if let Some(&stroke) = layout.reverse.get(text) {
-            matched = true;
-            current.push(Piece::Key { stroke, text });
-            walk(&rest[end..], layout, current, found);
-            current.pop();
-        }
-    }
-    if !matched {
-        let end = rest.chars().next().map_or(rest.len(), char::len_utf8);
-        current.push(Piece::Literal(&rest[..end]));
-        walk(&rest[end..], layout, current, found);
-        current.pop();
-    }
 }
 
 #[cfg(test)]
@@ -381,8 +468,8 @@ mod tests {
     #[test]
     fn spacing_and_line_breaks_are_kept_exactly() {
         assert_eq!(
-            convert_plain("  lvpfh\n\thgsghl ").text,
-            "  مرحبا\n\tالسلام "
+            convert_plain("  lvpfh\r\n\thgsghl ").text,
+            "  مرحبا\r\n\tالسلام "
         );
     }
 
@@ -394,16 +481,62 @@ mod tests {
     }
 
     #[test]
-    fn words_without_telling_characters_follow_the_rest() {
-        // "[" is typed by both keyboards (Arabic needs Shift); in an English-looking text it's
-        // the US key, so it becomes the Arabic letter on that key.
+    fn words_without_telling_characters_follow_their_neighbour() {
+        // "[" is typed by both keyboards (Arabic needs Shift); after an English word it's the
+        // US key, so it becomes the Arabic letter on that key.
         assert_eq!(convert_plain("lvpfh [").text, "مرحبا ج");
+        // Before any telling word, it follows the first one after it.
+        assert_eq!(convert_plain("[ lvpfh").text, "ج مرحبا");
     }
 
     #[test]
-    fn many_ambiguous_parts_stay_bounded() {
-        let word = "لا".repeat(20);
-        assert_eq!(convert_plain(&word).text, "b".repeat(20));
+    fn s19_mixed_text_with_shared_symbols_converts_back() {
+        let original = "hello D اثممخ";
+        let once = convert_plain(original).text;
+        assert_eq!(once, "اثممخ ] hello");
+        assert_eq!(convert_plain(&once).text, original);
+    }
+
+    #[test]
+    fn a_word_of_only_shared_symbols_cant_be_told_apart() {
+        // Shift+D twice on Arabic 101 types "]]", which the US keyboard types too: on its own
+        // there's nothing to say which keyboard typed it, so it stays (documented above).
+        assert_eq!(convert_plain("]]").text, "]]");
+    }
+
+    #[test]
+    fn the_most_likely_readings_are_compared_first() {
+        // Seven لا: the word list knows the reading with only the first one as G then H.
+        let english = Words(&["ghbbbbbb"]);
+        let result = convert(&"لا".repeat(7), &us_and_arabic(), [&english, &NoLexicon]);
+        assert_eq!(result.text, "ghbbbbbb");
+    }
+
+    #[test]
+    fn a_very_long_word_converts_without_running_out_of_stack() {
+        let long = "a".repeat(10_000);
+        assert_eq!(convert_plain(&long).text, "ش".repeat(10_000));
+        let ambiguous = "لا".repeat(5_000);
+        assert_eq!(convert_plain(&ambiguous).text, "b".repeat(5_000));
+    }
+
+    #[test]
+    fn choice_sets_go_from_fewest_changes_and_stop_at_the_limit() {
+        assert_eq!(choice_sets(0), vec![Vec::<usize>::new()]);
+        assert_eq!(
+            choice_sets(3),
+            vec![
+                vec![],
+                vec![0],
+                vec![1],
+                vec![2],
+                vec![0, 1],
+                vec![0, 2],
+                vec![1, 2],
+                vec![0, 1, 2]
+            ]
+        );
+        assert_eq!(choice_sets(40).len(), MAX_READINGS);
     }
 
     mod properties {
@@ -411,45 +544,56 @@ mod tests {
 
         use super::*;
 
-        /// Letter keys typed without Shift: they type letters on both keyboards.
+        /// The letter keys, typed with or without Shift.
         const LETTER_KEYS: &[ScanCode] = &[
             0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1E, 0x1F, 0x20, 0x21,
             0x22, 0x23, 0x24, 0x25, 0x26, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32,
         ];
 
-        fn typed(layout: &Layout, keys: &[ScanCode]) -> String {
-            keys.iter()
-                .map(|&key| {
-                    layout.types(Stroke {
+        fn strokes() -> impl Strategy<Value = Vec<Stroke>> {
+            prop::collection::vec(
+                (prop::sample::select(LETTER_KEYS), any::<bool>()).prop_map(|(key, shift)| {
+                    Stroke {
                         key,
-                        layer: Layer::Normal,
-                    })
-                })
-                .collect()
+                        layer: if shift { Layer::Shift } else { Layer::Normal },
+                    }
+                }),
+                1..12,
+            )
+        }
+
+        fn typed(layout: &Layout, strokes: &[Stroke]) -> String {
+            strokes.iter().map(|&stroke| layout.types(stroke)).collect()
+        }
+
+        /// Two strokes whose texts together read as one longer key (G then H typing لا).
+        fn merge_into_one_key(layout: &Layout, strokes: &[Stroke]) -> bool {
+            strokes.windows(2).any(|pair| {
+                let joined = typed(layout, pair);
+                joined.chars().count() > 1 && layout.reverse.contains_key(&joined)
+            })
         }
 
         proptest! {
             /// Converting what the English keyboard typed gives exactly what the same keys type
-            /// on the Arabic keyboard.
+            /// on the Arabic keyboard, Shift included.
             #[test]
-            fn converting_english_gives_the_arabic_of_the_same_keys(
-                keys in prop::collection::vec(prop::sample::select(LETTER_KEYS), 1..12)
-            ) {
+            fn converting_english_gives_the_arabic_of_the_same_keys(strokes in strokes()) {
                 let layouts = us_and_arabic();
-                let english = typed(&layouts[0], &keys);
+                let english = typed(&layouts[0], &strokes);
                 let result = convert(&english, &layouts, [&NoLexicon, &NoLexicon]);
-                prop_assert_eq!(result.text, typed(&layouts[1], &keys));
+                prop_assert_eq!(result.text, typed(&layouts[1], &strokes));
             }
 
-            /// S19: converting twice gives the original back, except where G then H made a
-            /// لا that, with no word list, reads back as B.
+            /// S19: converting twice gives the original back, apart from the two documented
+            /// exceptions (G then H-like pairs, and text with nothing telling).
             #[test]
-            fn s19_converting_twice_gives_the_original(
-                keys in prop::collection::vec(prop::sample::select(LETTER_KEYS), 1..12)
-            ) {
-                prop_assume!(!keys.windows(2).any(|pair| pair == [0x22, 0x23]));
+            fn s19_converting_twice_gives_the_original(strokes in strokes()) {
                 let layouts = us_and_arabic();
-                let english = typed(&layouts[0], &keys);
+                let arabic = typed(&layouts[1], &strokes);
+                prop_assume!(!merge_into_one_key(&layouts[1], &strokes));
+                prop_assume!(arabic.chars().any(|c| !layouts[0].typeable.contains(&c)));
+                let english = typed(&layouts[0], &strokes);
                 let once = convert(&english, &layouts, [&NoLexicon, &NoLexicon]).text;
                 let twice = convert(&once, &layouts, [&NoLexicon, &NoLexicon]).text;
                 prop_assert_eq!(twice, english);

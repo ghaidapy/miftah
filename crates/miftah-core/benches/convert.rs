@@ -43,6 +43,11 @@ fn convert_a_thousand_characters(criterion: &mut Criterion) {
     criterion.bench_function("convert 1,000 characters typed in Arabic", |bench| {
         bench.iter(|| convert::convert(black_box(&arabic), &layouts, [&NoLexicon, &NoLexicon]));
     });
+    // One 10,000-character "word" (a long link or pasted code): must stay linear.
+    let long_word = "لا".repeat(5_000);
+    criterion.bench_function("convert one 10,000-character word", |bench| {
+        bench.iter(|| convert::convert(black_box(&long_word), &layouts, [&NoLexicon, &NoLexicon]));
+    });
 }
 
 criterion_group!(benches, convert_a_thousand_characters);
