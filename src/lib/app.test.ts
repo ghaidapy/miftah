@@ -12,6 +12,8 @@ vi.mock("./ipc", () => ({
     outcome: "loaded",
     resolvedLanguage: "en",
     version: "test",
+    keyboardReviewed: true,
+    keyboardStatus: "ready",
   }),
   setUiSettings: ipc.setUiSettings,
   rememberTab: ipc.rememberTab,

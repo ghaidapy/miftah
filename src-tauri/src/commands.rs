@@ -26,8 +26,10 @@ pub struct SettingsView {
     outcome: LoadOutcome,
     resolved_language: Lang,
     version: String,
-    /// Home asks the user to check their keys until they've opened the Keyboard tab (S02).
+    /// Home asks the user to check their keys until they've opened the Keyboard tab (S02), and
+    /// whenever the keyboards need attention (S03, S81).
     keyboard_reviewed: bool,
+    keyboard_status: keyboard::Status,
 }
 
 #[tauri::command]
@@ -36,6 +38,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
     SettingsView {
         resolved_language: i18n::current(settings.ui.language),
         keyboard_reviewed: settings.keyboard.reviewed,
+        keyboard_status: keyboard::status(&settings.keyboard, &platform::installed_layouts()),
         ui: settings.ui,
         outcome: state.take_outcome(),
         version: app.package_info().version.to_string(),
@@ -85,13 +88,20 @@ fn keyboard_view(state: &AppState) -> KeyboardView {
 }
 
 #[tauri::command]
-pub fn get_keyboard(state: State<'_, AppState>) -> Result<KeyboardView, String> {
-    // Layouts may have been added since startup (S03 → Retry).
+pub fn get_keyboard(state: State<'_, AppState>) -> KeyboardView {
+    // Layouts may have been added (S03 → Check again) or re-numbered since startup.
     let installed = platform::installed_layouts();
-    state.update(|settings| {
+    let saved = state.update(|settings| {
         Ok::<_, Infallible>(keyboard::ensure_pair(&mut settings.keyboard, &installed))
-    })?;
-    Ok(keyboard_view(&state))
+    });
+    if saved.is_err() {
+        // The pair couldn't be written (for example the file is locked): use it for this session
+        // anyway, so the tab still works; the next successful save stores it.
+        let mut settings = state.settings();
+        keyboard::ensure_pair(&mut settings.keyboard, &installed);
+        state.replace(settings);
+    }
+    keyboard_view(&state)
 }
 
 #[tauri::command]
@@ -113,13 +123,15 @@ pub fn set_key(
     layer: Layer,
     text: String,
 ) -> Result<KeyboardView, String> {
-    let installed = platform::installed_layouts();
-    let layout = state
+    let choice = state
         .settings()
         .keyboard
         .pair
         .and_then(|pair| pair.into_iter().nth(slot))
-        .and_then(|choice| installed.into_iter().find(|layout| layout.id == choice.id))
+        .ok_or_else(|| KeyboardError::NoPair.to_string())?;
+    let layout = platform::installed_layouts()
+        .into_iter()
+        .find(|layout| layout.id == choice.id)
         .ok_or_else(|| KeyboardError::NotInstalled.to_string())?;
     let detected = detect(&layout);
     state.update(|settings| {

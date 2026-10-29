@@ -121,16 +121,19 @@ pub fn load(dir: &Path) -> (Settings, LoadOutcome) {
         }
         Err(_) => return (Settings::default(), LoadOutcome::Unavailable),
     };
-    let parsed = String::from_utf8(bytes)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok());
+    // Some editors (Windows PowerShell 5.1, older Notepad) start UTF-8 files with a byte-order
+    // mark; a hand-edited file must still load rather than count as damaged.
+    let parsed = String::from_utf8(bytes).ok().and_then(|text| {
+        serde_json::from_str::<Settings>(text.strip_prefix('\u{feff}').unwrap_or(&text)).ok()
+    });
     match parsed {
         Some(settings) if settings.version <= CURRENT_VERSION => (settings, LoadOutcome::Loaded),
-        _ => {
-            // Best effort: if even the rename fails, the next save overwrites the damaged file.
-            let _ = fs::rename(&path, dir.join(BACKUP_NAME));
-            (Settings::default(), LoadOutcome::Recovered)
-        }
+        _ => match fs::rename(&path, dir.join(BACKUP_NAME)) {
+            Ok(()) => (Settings::default(), LoadOutcome::Recovered),
+            // Without a backup the damaged (or newer) file must never be overwritten, so it's
+            // treated like an unreadable one: defaults in memory, nothing saved this session.
+            Err(_) => (Settings::default(), LoadOutcome::Unavailable),
+        },
     }
 }
 
@@ -208,6 +211,41 @@ mod tests {
         fs::write(dir.path().join(FILE_NAME), [0xff, 0xfe, 0x00]).expect("write");
         assert_eq!(load(dir.path()).1, LoadOutcome::Recovered);
         assert!(dir.path().join(BACKUP_NAME).exists());
+    }
+
+    #[test]
+    #[allow(
+        clippy::permissions_set_readonly_false,
+        reason = "the test makes its backup writable again so the temp dir can be removed"
+    )]
+    fn s80_a_damaged_file_that_cant_be_backed_up_is_never_overwritten() {
+        let dir = temp_dir();
+        let path = dir.path().join(FILE_NAME);
+        let backup = dir.path().join(BACKUP_NAME);
+        fs::write(&path, "{ damaged").expect("write");
+        // A read-only backup from an earlier recovery makes the rename fail.
+        fs::write(&backup, "older backup").expect("write backup");
+        let mut permissions = fs::metadata(&backup).expect("metadata").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&backup, permissions.clone()).expect("read-only");
+
+        assert_eq!(load(dir.path()).1, LoadOutcome::Unavailable);
+        assert_eq!(fs::read_to_string(&path).expect("kept"), "{ damaged");
+
+        permissions.set_readonly(false);
+        fs::set_permissions(&backup, permissions).expect("writable again for cleanup");
+    }
+
+    #[test]
+    fn a_file_saved_with_a_utf8_byte_order_mark_loads() {
+        let dir = temp_dir();
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(br#"{ "version": 1, "ui": { "language": "ar" } }"#);
+        fs::write(dir.path().join(FILE_NAME), bytes).expect("write");
+        let (settings, outcome) = load(dir.path());
+        assert_eq!(outcome, LoadOutcome::Loaded);
+        assert_eq!(settings.ui.language, Language::Ar);
+        assert!(!dir.path().join(BACKUP_NAME).exists());
     }
 
     #[test]

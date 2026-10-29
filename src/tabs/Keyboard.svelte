@@ -10,6 +10,7 @@
     isEdited,
     type KeyboardView,
     keyText,
+    klidOf,
     type Layer,
     layoutLabel,
     markKeyboardReviewed,
@@ -38,13 +39,41 @@
     return text === key ? t("notice.saveFailed", { reason: code }) : text;
   }
 
-  async function run(action: () => Promise<KeyboardView>): Promise<void> {
+  let request = 0;
+
+  /**
+   * Runs a keyboard action. Only the newest response is shown, so a slow older one can't
+   * overwrite it; a new action clears the old error. If the action fails, `restore` puts the
+   * control back to the stored value, so the screen never shows an unsaved edit.
+   */
+  async function run(action: () => Promise<KeyboardView>, restore?: () => void): Promise<void> {
+    const id = ++request;
+    error = "";
     try {
-      view = await action();
-      error = "";
+      const next = await action();
+      if (id !== request) return;
+      view = next;
+      app.keyboardStatus = next.status;
     } catch (failure) {
-      error = errorText(String(failure));
+      restore?.();
+      if (id === request) error = errorText(String(failure));
     }
+  }
+
+  function editKey(input: HTMLInputElement, slot: 0 | 1, key: number) {
+    const saved = keyText(view?.layouts?.[slot].keys[key], layer);
+    void run(
+      () => setKey(slot, key, layer, input.value),
+      () => (input.value = saved),
+    );
+  }
+
+  function choose(select: HTMLSelectElement, slot: 0 | 1) {
+    const saved = view?.chosen?.[slot] ?? "";
+    void run(
+      () => chooseLayout(slot, select.value),
+      () => (select.value = saved),
+    );
   }
 
   onMount(() => {
@@ -101,11 +130,16 @@
         class:second={slot === 1}
         aria-label={t(slot === 0 ? "keyboard.first" : "keyboard.second")}
         value={current.installed.some((layout) => layout.id === chosen) ? chosen : ""}
-        onchange={(event) => run(() => chooseLayout(slot, event.currentTarget.value))}
+        onchange={(event) => choose(event.currentTarget, slot)}
       >
         <option value="" disabled>{t("keyboard.choose")}</option>
         {#each current.installed as layout (layout.id)}
-          <option value={layout.id} disabled={layout.id === current.chosen?.[1 - slot]}>
+          {@const other = current.chosen?.[1 - slot]}
+          <!-- The same keyboard under another language types the same, so it can't pair (S05). -->
+          <option
+            value={layout.id}
+            disabled={other !== undefined && klidOf(layout.id) === klidOf(other)}
+          >
             {layoutLabel(layout, currentLang())}
           </option>
         {/each}
@@ -150,8 +184,7 @@
                       layout: layoutName(current.chosen?.[slot]),
                       key: cap,
                     })}
-                    onchange={(event) =>
-                      run(() => setKey(slot, key, layer, event.currentTarget.value))}
+                    onchange={(event) => editKey(event.currentTarget, slot, key)}
                   />
                 {/each}
               </div>
