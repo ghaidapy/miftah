@@ -43,6 +43,8 @@
   },
   "notice": {
     "recovered": "Your settings file was damaged, so Miftah started with default settings. The old file was kept as settings.bak.json.",
-    "saveFailed": "Couldn't save your settings: {reason}"
+    "saveFailed": "Couldn't save your settings: {reason}",
+    "unavailable": "Miftah couldn't read your settings file, so changes apply now but won't be saved. Restart Miftah to try again.",
+    "loadFailed": "Couldn't load your settings: {reason}. Changes apply now but won't be saved."
   }
 }

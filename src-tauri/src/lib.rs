@@ -8,9 +8,10 @@ mod tray;
 mod window;
 
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use settings::{LoadOutcome, Settings};
 
@@ -18,23 +19,58 @@ use settings::{LoadOutcome, Settings};
 pub struct AppState {
     dir: PathBuf,
     settings: Mutex<Settings>,
-    outcome: LoadOutcome,
+    /// Reported to the UI once: a recovery notice shouldn't repeat every time the window opens.
+    outcome: Mutex<LoadOutcome>,
+    /// The file existed but couldn't be read, so it must never be overwritten this session.
+    read_only: bool,
+    /// The remembered tab changed in memory and still needs writing (done once, on close).
+    tab_dirty: AtomicBool,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl AppState {
+    fn new(dir: PathBuf, settings: Settings, outcome: LoadOutcome) -> Self {
+        Self {
+            dir,
+            settings: Mutex::new(settings),
+            outcome: Mutex::new(outcome),
+            read_only: outcome == LoadOutcome::Unavailable,
+            tab_dirty: AtomicBool::new(false),
+        }
+    }
+
     fn settings(&self) -> Settings {
-        self.settings
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.settings).clone()
     }
 
     fn replace(&self, settings: Settings) {
-        *self.settings.lock().unwrap_or_else(PoisonError::into_inner) = settings;
+        *lock(&self.settings) = settings;
     }
 
     fn lang(&self) -> i18n::Lang {
-        i18n::current(self.settings().ui.language)
+        i18n::current(lock(&self.settings).ui.language)
+    }
+
+    /// The load outcome for the UI. A recovery is reported only once.
+    fn take_outcome(&self) -> LoadOutcome {
+        let mut outcome = lock(&self.outcome);
+        let current = *outcome;
+        if current == LoadOutcome::Recovered {
+            *outcome = LoadOutcome::Loaded;
+        }
+        current
+    }
+
+    /// Writes the remembered tab if it changed. Called when the window closes and on exit, so
+    /// switching tabs never touches the disk.
+    fn persist_tab(&self) {
+        if self.read_only || !self.tab_dirty.swap(false, Ordering::Relaxed) {
+            return;
+        }
+        let _ = settings::save(&self.dir, &self.settings());
     }
 }
 
@@ -44,6 +80,12 @@ fn config_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
         return Ok(PathBuf::from(dir));
     }
     Ok(app.path().config_dir()?.join("Miftah"))
+}
+
+fn persist_tab(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.persist_tab();
+    }
 }
 
 /// Starts Miftah and blocks until it exits.
@@ -59,8 +101,14 @@ pub fn run() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
-            commands::set_ui_settings
+            commands::set_ui_settings,
+            commands::remember_tab
         ])
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                persist_tab(window.app_handle());
+            }
+        })
         .setup(|app| {
             let dir = config_dir(app)?;
             let (settings, outcome) = settings::load(&dir);
@@ -69,13 +117,9 @@ pub fn run() {
                 let _ = settings::save(&dir, &settings);
             }
             let lang = i18n::current(settings.ui.language);
-            app.manage(AppState {
-                dir,
-                settings: Mutex::new(settings),
-                outcome,
-            });
+            app.manage(AppState::new(dir, settings, outcome));
             tray::create(app.handle(), lang)?;
-            // Open on first run, and after a recovery so the notice is seen (F1, S80).
+            // Open on first run, and after a recovery or read failure so the notice is seen (F1).
             if outcome != LoadOutcome::Loaded {
                 window::show(app.handle());
             }
@@ -84,13 +128,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Miftah failed to start");
 
-    app.run(|_app, event| {
+    app.run(|app, event| match event {
         // Closing the window keeps Miftah in the tray; only Quit (an explicit exit code) ends it.
-        if let RunEvent::ExitRequested {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
+        } => api.prevent_exit(),
+        RunEvent::Exit => persist_tab(app),
+        _ => {}
     });
 }

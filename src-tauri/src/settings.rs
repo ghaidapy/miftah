@@ -1,7 +1,7 @@
 //! User settings: one versioned JSON file, written atomically and only when something changes.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -72,20 +72,28 @@ pub enum LoadOutcome {
     FirstRun,
     /// The file was damaged or from an unknown version: it was kept as `settings.bak.json` (S80).
     Recovered,
+    /// The file exists but couldn't be read (for example locked by another program). Defaults are
+    /// used in memory and nothing is saved this session, so the file is never overwritten.
+    Unavailable,
 }
 
 /// Loads settings from `dir`. Never fails: problems fall back to defaults with an outcome.
 pub fn load(dir: &Path) -> (Settings, LoadOutcome) {
+    // A crash between writing and renaming can leave the temporary file behind.
+    let _ = fs::remove_file(dir.join(TEMP_NAME));
     let path = dir.join(FILE_NAME);
-    let text = match fs::read_to_string(&path) {
-        Ok(text) => text,
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return (Settings::default(), LoadOutcome::FirstRun);
         }
-        Err(_) => return (Settings::default(), LoadOutcome::Recovered),
+        Err(_) => return (Settings::default(), LoadOutcome::Unavailable),
     };
-    match serde_json::from_str::<Settings>(&text) {
-        Ok(settings) if settings.version <= CURRENT_VERSION => (settings, LoadOutcome::Loaded),
+    let parsed = String::from_utf8(bytes)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Settings>(&text).ok());
+    match parsed {
+        Some(settings) if settings.version <= CURRENT_VERSION => (settings, LoadOutcome::Loaded),
         _ => {
             // Best effort: if even the rename fails, the next save overwrites the damaged file.
             let _ = fs::rename(&path, dir.join(BACKUP_NAME));
@@ -94,12 +102,16 @@ pub fn load(dir: &Path) -> (Settings, LoadOutcome) {
     }
 }
 
-/// Writes settings to `dir` through a temporary file, so a crash can't leave a half-written file.
+/// Writes settings to `dir`: a transient file is flushed to disk, then renamed over the real one,
+/// so neither a crash nor a power cut can leave a half-written `settings.json`.
 pub fn save(dir: &Path, settings: &Settings) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     let temp = dir.join(TEMP_NAME);
-    let json = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
-    fs::write(&temp, json)?;
+    let json = serde_json::to_vec_pretty(settings).map_err(io::Error::other)?;
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(&json)?;
+    file.sync_all()?;
+    drop(file);
     fs::rename(&temp, dir.join(FILE_NAME))
 }
 
@@ -156,6 +168,46 @@ mod tests {
         fs::write(dir.path().join(FILE_NAME), r#"{ "version": 99 }"#).expect("write");
         assert_eq!(load(dir.path()).1, LoadOutcome::Recovered);
         assert!(dir.path().join(BACKUP_NAME).exists());
+    }
+
+    #[test]
+    fn s80_invalid_utf8_counts_as_damaged() {
+        let dir = temp_dir();
+        fs::write(dir.path().join(FILE_NAME), [0xff, 0xfe, 0x00]).expect("write");
+        assert_eq!(load(dir.path()).1, LoadOutcome::Recovered);
+        assert!(dir.path().join(BACKUP_NAME).exists());
+    }
+
+    #[test]
+    fn a_leftover_temp_file_is_removed_on_load() {
+        let dir = temp_dir();
+        fs::write(dir.path().join(TEMP_NAME), "partial").expect("write");
+        load(dir.path());
+        assert!(!dir.path().join(TEMP_NAME).exists());
+    }
+
+    /// A file another program holds open without sharing (antivirus, sync clients) must not be
+    /// treated as damaged, renamed or overwritten.
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_file_is_unavailable_and_left_alone() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = temp_dir();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(&path, r#"{ "version": 1 }"#).expect("write");
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .expect("lock");
+        assert_eq!(
+            load(dir.path()),
+            (Settings::default(), LoadOutcome::Unavailable)
+        );
+        drop(lock);
+        assert!(path.exists());
+        assert!(!dir.path().join(BACKUP_NAME).exists());
     }
 
     #[test]
