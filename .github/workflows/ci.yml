@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # The Tauri crate embeds the built UI; reuse the UI job's build instead of building twice.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
