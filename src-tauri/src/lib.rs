@@ -142,8 +142,7 @@ pub fn run() {
             // Pick (or re-find) the two layouts to convert between (FR-2) before anything else.
             let installed = platform::installed_layouts();
             let paired = keyboard::ensure_pair(&mut settings.keyboard, &installed);
-            let keyboard_missing =
-                keyboard::status(&settings.keyboard, &installed) == keyboard::Status::Missing;
+            let keyboard_missing = keyboard::needs_attention(&settings.keyboard, &installed);
             if outcome == LoadOutcome::FirstRun || (paired && outcome != LoadOutcome::Unavailable) {
                 // One write: marks the first run as done and stores the pair. If it fails, the
                 // window just opens again next time.
