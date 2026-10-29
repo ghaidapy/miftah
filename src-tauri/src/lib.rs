@@ -139,9 +139,11 @@ pub fn run() {
         .setup(|app| {
             let dir = config_dir(app)?;
             let (mut settings, outcome) = settings::load(&dir);
-            // Pick the two layouts to convert between (FR-2), so it's done before anything else.
-            let paired =
-                keyboard::ensure_pair(&mut settings.keyboard, &platform::installed_layouts());
+            // Pick (or re-find) the two layouts to convert between (FR-2) before anything else.
+            let installed = platform::installed_layouts();
+            let paired = keyboard::ensure_pair(&mut settings.keyboard, &installed);
+            let keyboard_missing =
+                keyboard::status(&settings.keyboard, &installed) == keyboard::Status::Missing;
             if outcome == LoadOutcome::FirstRun || (paired && outcome != LoadOutcome::Unavailable) {
                 // One write: marks the first run as done and stores the pair. If it fails, the
                 // window just opens again next time.
@@ -150,8 +152,9 @@ pub fn run() {
             let lang = i18n::current(settings.ui.language);
             app.manage(AppState::new(dir, settings, outcome));
             tray::create(app.handle(), lang)?;
-            // Open on first run, and after a recovery or read failure so the notice is seen (F1).
-            if outcome != LoadOutcome::Loaded {
+            // Open on first run, after a recovery or read failure so the notice is seen, and when
+            // a chosen keyboard was removed from Windows (F1, S81).
+            if outcome != LoadOutcome::Loaded || keyboard_missing {
                 window::show(app.handle());
             }
             Ok(())
