@@ -19,7 +19,7 @@ jobs:
     name: UI (lint, types, tests, build)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -42,7 +42,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # The Tauri crate embeds the built UI; reuse the UI job's build instead of building twice.
       - uses: actions/download-artifact@v7
         with:
