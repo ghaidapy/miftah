@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       # Build and hand dist/ to the Rust job first, so Rust checks still run if a UI check fails.
       - run: npm run build
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # The Tauri crate embeds the built UI; reuse the UI job's build instead of building twice.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist

@@ -139,6 +139,23 @@ pub fn needs_attention(settings: &KeyboardSettings, installed: &[InstalledLayout
     settings.pair.is_some() && status(settings, installed) != Status::Ready
 }
 
+/// What both chosen layouts type, with the user's edits applied: the maps conversion uses.
+pub fn effective_keymaps(
+    settings: &KeyboardSettings,
+    installed: &[InstalledLayout],
+    detect: impl Fn(&InstalledLayout) -> Keymap,
+) -> Result<[Keymap; 2], KeyboardError> {
+    let [first, second] = settings.pair.as_ref().ok_or(KeyboardError::NoPair)?;
+    let keymap = |choice: &LayoutChoice| {
+        installed
+            .iter()
+            .find(|layout| layout.id == choice.id)
+            .map(|layout| choice.overrides.apply(&detect(layout)))
+            .ok_or(KeyboardError::NotInstalled)
+    };
+    Ok([keymap(first)?, keymap(second)?])
+}
+
 /// Records what a key types on one layer, as an edit on top of what Windows reports.
 pub fn edit_key(
     settings: &mut KeyboardSettings,
@@ -467,6 +484,29 @@ mod tests {
         assert!(ensure_pair(&mut settings, &installed));
         let pair = settings.pair.expect("pair");
         assert_eq!([&pair[0].id, &pair[1].id], [&us().id, &arabic().id]);
+    }
+
+    #[test]
+    fn conversion_uses_the_users_key_edits() {
+        let installed = [us(), arabic()];
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &installed);
+        edit_key(
+            &mut settings,
+            &fake_detect(&arabic()),
+            1,
+            0x23,
+            Layer::Normal,
+            "آ",
+        )
+        .expect("edit");
+        let keymaps = effective_keymaps(&settings, &installed, fake_detect).expect("keymaps");
+        assert_eq!(keymaps[0][&0x23].normal, "h");
+        assert_eq!(keymaps[1][&0x23].normal, "آ");
+        assert_eq!(
+            effective_keymaps(&settings, &[us()], fake_detect),
+            Err(KeyboardError::NotInstalled)
+        );
     }
 
     #[test]
