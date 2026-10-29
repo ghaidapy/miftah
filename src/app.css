@@ -1,0 +1,51 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  block-size: 100%;
+  margin: 0;
+}
+
+html {
+  font-family: var(--font-latin);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Arabic text in Calibri (FR-10). Latin text keeps Segoe UI Variable, which has no Arabic glyphs,
+   so Arabic in an English interface falls through to Calibri as well. */
+html:lang(ar) {
+  font-family: var(--font-arabic);
+  font-size: 15px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

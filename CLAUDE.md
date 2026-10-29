@@ -42,7 +42,9 @@ Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev 
 ## Engineering rules
 
 - Performance first: no polling timers, no keyboard hook outside Auto mode, nothing written to disk
-  except `settings.json` and `my-words.json` (and only on change). No temp files, no default logs.
+  except `settings.json` and `my-words.json` (and only on change). No temp files left behind: atomic
+  saves use a transient file that is renamed over the real one at once, and a leftover from a crash
+  is removed on the next start. No default logs.
 - Data, not code: layouts, word packs, normalization rules, digit maps, UI strings and theme tokens
   are data or config.
 - `miftah-core` stays pure: no Windows APIs, no I/O. Everything OS-specific goes in
