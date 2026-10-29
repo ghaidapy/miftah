@@ -16,6 +16,7 @@ export interface SettingsView {
   outcome: "loaded" | "firstRun" | "recovered" | "unavailable";
   resolvedLanguage: Lang;
   version: string;
+  keyboardReviewed: boolean;
 }
 
 /** The UI's only copy of the defaults (the app's own live in settings.rs). */
@@ -44,6 +45,7 @@ export async function getSettings(): Promise<SettingsView> {
     outcome: "loaded",
     resolvedLanguage: resolveLanguage(ui.language, navigator.language),
     version: "dev",
+    keyboardReviewed: new URLSearchParams(location.search).has("reviewed"),
   };
 }
 
