@@ -19,6 +19,7 @@ pub enum KeyboardError {
     NotInstalled,
     SameLayout,
     InvalidText,
+    UnknownKey,
 }
 
 impl KeyboardError {
@@ -28,6 +29,7 @@ impl KeyboardError {
             Self::NotInstalled => "notInstalled",
             Self::SameLayout => "sameLayout",
             Self::InvalidText => "invalidText",
+            Self::UnknownKey => "unknownKey",
         }
     }
 }
@@ -38,28 +40,73 @@ impl std::fmt::Display for KeyboardError {
     }
 }
 
-/// The first two installed layouts in different languages (for example US and Arabic 101), or
-/// simply the first two when every layout shares a language.
+/// The keyboard part of a layout id (its KLID), without the language: `00000409` for US whether
+/// it's installed under English or Arabic. Two layouts with the same KLID type the same.
+pub fn klid(id: &str) -> &str {
+    id.split(':').next().unwrap_or(id)
+}
+
+fn distinct_keyboards(installed: &[InstalledLayout]) -> usize {
+    let mut klids: Vec<&str> = installed.iter().map(|layout| klid(&layout.id)).collect();
+    klids.sort_unstable();
+    klids.dedup();
+    klids.len()
+}
+
+/// The first two installed layouts that are different keyboards, preferring different languages
+/// (for example US and Arabic 101). None when every layout is the same keyboard, because
+/// converting between identical keyboards changes nothing.
 pub fn default_pair(installed: &[InstalledLayout]) -> Option<[LayoutChoice; 2]> {
     let first = installed.first()?;
+    let different = |layout: &&InstalledLayout| klid(&layout.id) != klid(&first.id);
     let second = installed
         .iter()
-        .skip(1)
+        .filter(different)
         .find(|layout| layout.primary_language() != first.primary_language())
-        .or_else(|| installed.get(1))?;
+        .or_else(|| installed.iter().find(different))?;
     Some([LayoutChoice::new(&first.id), LayoutChoice::new(&second.id)])
 }
 
-/// Picks the default pair when none is chosen yet. Returns whether anything changed.
-pub fn ensure_pair(settings: &mut KeyboardSettings, installed: &[InstalledLayout]) -> bool {
-    if settings.pair.is_some() {
-        return false;
+/// Finds a chosen layout again when Windows gave it a new id: languages without a fixed LCID get
+/// temporary ones that change when the language list is reordered. The keyboard (KLID) and the
+/// user's edits stay. Returns whether anything changed.
+fn reconcile(settings: &mut KeyboardSettings, installed: &[InstalledLayout]) -> bool {
+    let mut changed = false;
+    for choice in settings.pair.iter_mut().flatten() {
+        if installed.iter().any(|layout| layout.id == choice.id) {
+            continue;
+        }
+        if let Some(same) = installed
+            .iter()
+            .find(|layout| klid(&layout.id) == klid(&choice.id))
+        {
+            choice.id.clone_from(&same.id);
+            changed = true;
+        }
     }
-    settings.pair = default_pair(installed);
-    settings.pair.is_some()
+    changed
 }
 
-/// Puts `id` in one of the two slots, dropping that slot's edits (they belonged to the old layout).
+/// Keeps the chosen pair in step with Windows: re-finds layouts whose id changed, drops a pair of
+/// two identical keyboards (it converts nothing), and picks the default pair when none is chosen.
+/// Returns whether anything changed.
+pub fn ensure_pair(settings: &mut KeyboardSettings, installed: &[InstalledLayout]) -> bool {
+    let mut changed = reconcile(settings, installed);
+    if let Some([first, second]) = &settings.pair
+        && klid(&first.id) == klid(&second.id)
+    {
+        settings.pair = None;
+        changed = true;
+    }
+    if settings.pair.is_none() {
+        settings.pair = default_pair(installed);
+        changed |= settings.pair.is_some();
+    }
+    changed
+}
+
+/// Puts `id` in one of the two slots. A different keyboard drops that slot's edits (they belonged
+/// to the old keyboard); the same keyboard under another language keeps them.
 pub fn choose(
     settings: &mut KeyboardSettings,
     installed: &[InstalledLayout],
@@ -72,15 +119,24 @@ pub fn choose(
     let pair = settings.pair.as_mut().ok_or(KeyboardError::NoPair)?;
     if pair
         .get(1 - slot.min(1))
-        .is_some_and(|other| other.id == id)
+        .is_some_and(|other| klid(&other.id) == klid(id))
     {
         return Err(KeyboardError::SameLayout);
     }
     let choice = pair.get_mut(slot).ok_or(KeyboardError::NoPair)?;
-    if choice.id != id {
+    if klid(&choice.id) == klid(id) {
+        id.clone_into(&mut choice.id);
+    } else {
         *choice = LayoutChoice::new(id);
     }
     Ok(())
+}
+
+/// Whether a saved pair can no longer be used (a keyboard was removed, or it's down to one), so
+/// startup should open the window and ask for a new choice (S81). Users who never had two
+/// keyboards aren't asked at every start.
+pub fn needs_attention(settings: &KeyboardSettings, installed: &[InstalledLayout]) -> bool {
+    settings.pair.is_some() && status(settings, installed) != Status::Ready
 }
 
 /// Records what a key types on one layer, as an edit on top of what Windows reports.
@@ -92,6 +148,9 @@ pub fn edit_key(
     layer: Layer,
     text: &str,
 ) -> Result<(), KeyboardError> {
+    if !keymap::scan_codes().any(|known| known == key) {
+        return Err(KeyboardError::UnknownKey);
+    }
     if text.chars().count() > MAX_KEY_CHARS || text.chars().any(char::is_control) {
         return Err(KeyboardError::InvalidText);
     }
@@ -107,12 +166,24 @@ pub fn edit_key(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Status {
-    /// Two layouts are chosen and installed.
+    /// Two different keyboards are chosen and installed.
     Ready,
-    /// Fewer than two layouts are installed (S03).
+    /// Fewer than two different keyboards are installed (S03).
     NeedTwo,
     /// A chosen layout isn't installed any more (S81).
     Missing,
+}
+
+/// Whether Miftah has two keyboards to convert between.
+pub fn status(settings: &KeyboardSettings, installed: &[InstalledLayout]) -> Status {
+    let installed_id = |id: &str| installed.iter().any(|layout| layout.id == id);
+    match &settings.pair {
+        Some([first, second]) if installed_id(&first.id) && installed_id(&second.id) => {
+            Status::Ready
+        }
+        _ if distinct_keyboards(installed) < 2 => Status::NeedTwo,
+        _ => Status::Missing,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -157,13 +228,8 @@ pub fn view(
             layout_view(second, &detect(find(&second.id)?)),
         ])
     });
-    let status = match (&layouts, installed.len()) {
-        (Some(_), _) => Status::Ready,
-        (None, count) if count < 2 => Status::NeedTwo,
-        (None, _) => Status::Missing,
-    };
     KeyboardView {
-        status,
+        status: status(settings, &installed),
         chosen: settings
             .pair
             .as_ref()
@@ -306,6 +372,112 @@ mod tests {
         let pair = settings.pair.expect("pair");
         assert_eq!(pair[0].id, uk().id);
         assert!(pair[0].overrides.is_empty());
+    }
+
+    /// The US keyboard installed under Arabic (Saudi Arabia): same keys as plain US.
+    fn us_under_arabic() -> InstalledLayout {
+        layout("00000409:0401", "ar-SA")
+    }
+
+    #[test]
+    fn default_pair_never_pairs_a_keyboard_with_itself() {
+        let pair = default_pair(&[us(), us_under_arabic(), arabic()]).expect("pair");
+        assert_eq!(pair[1].id, arabic().id, "US under Arabic types like US");
+        assert!(default_pair(&[us(), us_under_arabic()]).is_none());
+    }
+
+    #[test]
+    fn s03_the_same_keyboard_under_two_languages_still_needs_a_second() {
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &[us(), us_under_arabic()]);
+        assert_eq!(
+            status(&settings, &[us(), us_under_arabic()]),
+            Status::NeedTwo
+        );
+    }
+
+    #[test]
+    fn s05_choose_refuses_the_same_keyboard_under_another_language() {
+        let installed = [us(), us_under_arabic(), arabic()];
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &installed);
+        assert_eq!(
+            choose(&mut settings, &installed, 1, &us_under_arabic().id),
+            Err(KeyboardError::SameLayout)
+        );
+    }
+
+    #[test]
+    fn a_layout_whose_id_changed_is_found_again_with_its_edits() {
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &[us(), arabic()]);
+        let detected = fake_detect(&arabic());
+        edit_key(&mut settings, &detected, 1, 0x23, Layer::Shift, "آ").expect("edit");
+        // Windows re-numbered the language (a temporary LCID): same keyboard, new id.
+        let renumbered = layout("00000401:2000", "ar-EG");
+        assert!(ensure_pair(&mut settings, &[us(), renumbered.clone()]));
+        let pair = settings.pair.as_ref().expect("pair");
+        assert_eq!(pair[1].id, renumbered.id);
+        assert!(pair[1].overrides.is_edited(0x23, Layer::Shift));
+        assert_eq!(status(&settings, &[us(), renumbered]), Status::Ready);
+    }
+
+    #[test]
+    fn s81_removing_one_of_two_keyboards_needs_attention_at_startup() {
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &[us(), arabic()]);
+        assert!(!needs_attention(&settings, &[us(), arabic()]));
+        // Arabic removed: down to one keyboard, which is NeedTwo, not Missing.
+        assert_eq!(status(&settings, &[us()]), Status::NeedTwo);
+        assert!(needs_attention(&settings, &[us()]));
+        // Someone who never had two keyboards isn't asked at every start.
+        assert!(!needs_attention(&KeyboardSettings::default(), &[us()]));
+    }
+
+    #[test]
+    fn switching_a_slot_to_the_same_keyboard_in_another_language_keeps_edits() {
+        let installed = [us(), us_under_arabic(), arabic()];
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &installed);
+        edit_key(
+            &mut settings,
+            &fake_detect(&us()),
+            0,
+            0x23,
+            Layer::Normal,
+            "x",
+        )
+        .expect("edit");
+        choose(&mut settings, &installed, 0, &us_under_arabic().id).expect("choose");
+        let pair = settings.pair.as_ref().expect("pair");
+        assert_eq!(pair[0].id, us_under_arabic().id);
+        assert!(pair[0].overrides.is_edited(0x23, Layer::Normal));
+    }
+
+    #[test]
+    fn a_saved_pair_of_two_identical_keyboards_is_replaced() {
+        let installed = [us(), us_under_arabic(), arabic()];
+        let mut settings = KeyboardSettings {
+            pair: Some([
+                LayoutChoice::new(us().id),
+                LayoutChoice::new(us_under_arabic().id),
+            ]),
+            reviewed: true,
+        };
+        assert!(ensure_pair(&mut settings, &installed));
+        let pair = settings.pair.expect("pair");
+        assert_eq!([&pair[0].id, &pair[1].id], [&us().id, &arabic().id]);
+    }
+
+    #[test]
+    fn only_real_keys_can_be_edited() {
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &[us(), arabic()]);
+        assert_eq!(
+            edit_key(&mut settings, &Keymap::new(), 0, 0x01, Layer::Normal, "x"),
+            Err(KeyboardError::UnknownKey),
+            "0x01 is Esc, not on the template"
+        );
     }
 
     #[test]

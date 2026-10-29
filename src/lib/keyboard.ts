@@ -31,6 +31,9 @@ export interface KeyboardView {
   reviewed: boolean;
 }
 
+/** The keyboard part of a layout id (its KLID): US is the same keyboard under any language. */
+export const klidOf = (id: string): string => id.split(":")[0] ?? id;
+
 /** The extra key next to left Shift that only ISO keyboards have. */
 export const ISO_KEY = 0x56;
 const BACKSLASH_KEY = 0x2b;

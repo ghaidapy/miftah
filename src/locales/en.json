@@ -22,7 +22,9 @@
       "title": "Check your keys",
       "text": "Make sure Miftah knows what each key types on your two keyboards.",
       "action": "Check keys"
-    }
+    },
+    "keyboardRemoved": "A keyboard was removed",
+    "openKeyboard": "Open Keyboard tab"
   },
   "keyboard": {
     "title": "Your keyboards",
@@ -49,7 +51,8 @@
       "noPair": "Choose two keyboards first.",
       "notInstalled": "That keyboard isn't installed in Windows any more.",
       "sameLayout": "Choose two different keyboards.",
-      "invalidText": "A key can type at most 4 characters."
+      "invalidText": "A key can type at most 4 characters.",
+      "unknownKey": "That key isn't on the keyboard template."
     }
   },
   "placeholder": {
