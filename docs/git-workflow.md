@@ -1,8 +1,12 @@
 # Git workflow
 
 Every change goes **feature → `-dev` → dev → main**. `main` is production; `dev` is where work is
-tested together before it ships. There are no separate test or prod branches: release-please cuts
-releases from `main`.
+tested together before it ships. There are no separate test or prod branches: releases are cut
+from `main`.
+
+**Roles.** Claude reviews the code: it merges a pull request only when both CI jobs are green and an
+independent review agent found nothing blocking. The maintainer tests the app's behaviour from a
+short per-feature checklist; that approval gates the pull request to `main`.
 
 ```mermaid
 gitGraph
@@ -52,7 +56,8 @@ unfinished work, so that work never leaks into `main`.
    Releases and the changelog are built from these messages.
 
 3. **Put it on dev.** From the feature branch, create a `-dev` branch, merge the latest dev into it,
-   push, and open a pull request to `dev`. CI builds a dev installer for testing.
+   push, and open a pull request to `dev`. CI checks it (a downloadable dev installer is added in
+   FR-12).
 
    ```sh
    git switch -c feature/FR-5-manual-convert-dev
@@ -82,8 +87,8 @@ unfinished work, so that work never leaks into `main`.
    git push -u origin feature/FR-5-manual-convert
    ```
 
-7. **Release.** release-please opens a version + changelog pull request on `main`. Merging it tags
-   the release and triggers the installer build.
+7. **Release** _(automated in FR-12)_. release-please opens a version + changelog pull request on
+   `main`. Merging it tags the release and triggers the installer build.
 
 Dependabot pull requests are the one exception: they target `main` directly and must pass CI.
 
