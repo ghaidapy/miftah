@@ -8,6 +8,7 @@
 use std::convert::Infallible;
 use std::sync::atomic::Ordering;
 
+use miftah_core::convert::{self, NoLexicon};
 use miftah_core::keymap::{self, Keymap, Layer, Overrides, ScanCode};
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -163,6 +164,36 @@ pub fn mark_keyboard_reviewed(state: State<'_, AppState>) -> Result<(), String> 
 #[tauri::command]
 pub fn open_language_settings() {
     platform::open_language_settings();
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConvertView {
+    text: String,
+    changed: bool,
+    /// The keyboard (layout id) the text was converted into: the one to switch to afterwards.
+    target: Option<String>,
+}
+
+/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). Word packs
+/// (FR-4) will settle ambiguous keys; until then the one-key reading wins.
+#[tauri::command]
+pub fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
+    let settings = state.settings();
+    let keymaps =
+        keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)
+            .map_err(|error| error.to_string())?;
+    let layouts = keymaps.map(convert::Layout::new);
+    let result = convert::convert(&text, &layouts, [&NoLexicon, &NoLexicon]);
+    let target = result
+        .target
+        .and_then(|index| settings.keyboard.pair.as_ref()?.get(index))
+        .map(|choice| choice.id.clone());
+    Ok(ConvertView {
+        changed: result.text != text,
+        text: result.text,
+        target,
+    })
 }
 
 /// Remembers the open tab in memory only; it's written once, when the window closes.

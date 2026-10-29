@@ -129,7 +129,8 @@ pub fn run() {
             commands::set_key,
             commands::reset_keyboard,
             commands::mark_keyboard_reviewed,
-            commands::open_language_settings
+            commands::open_language_settings,
+            commands::convert_text
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
