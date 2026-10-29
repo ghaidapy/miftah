@@ -4,8 +4,6 @@
 pre-commit:
   parallel: true
   jobs:
-    - name: branch guard
-      run: node scripts/git-guard/pre-commit.mjs
     - name: prettier
       glob: "*.{js,mjs,ts,svelte,json,css,md,yml,yaml}"
       run: npx prettier --check {staged_files}
@@ -13,8 +11,12 @@ pre-commit:
       glob: "*.rs"
       run: cargo fmt --all -- --check
 
+# The branch guard runs here, not in pre-commit: lefthook skips pre-commit jobs when nothing is
+# staged, but git runs commit-msg for every commit, including empty and merge commits.
 commit-msg:
   jobs:
+    - name: branch guard
+      run: node scripts/git-guard/branch.mjs
     - name: conventional commit
       run: node scripts/git-guard/commit-msg.mjs {1}
 
