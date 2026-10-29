@@ -9,7 +9,19 @@
   <p>{t("app.tagline")}</p>
 </section>
 
-{#if !app.keyboardReviewed}
+{#if app.keyboardStatus !== "ready"}
+  {@const missing = app.keyboardStatus === "missing"}
+  <SettingRow
+    label={t(missing ? "home.keyboardRemoved" : "keyboard.needTwo.title")}
+    description={t(missing ? "keyboard.missing" : "keyboard.needTwo.text")}
+  >
+    {#snippet control()}
+      <button type="button" class="button accent" onclick={() => selectTab("keyboard")}>
+        {t("home.openKeyboard")}
+      </button>
+    {/snippet}
+  </SettingRow>
+{:else if !app.keyboardReviewed}
   <SettingRow label={t("home.checkKeys.title")} description={t("home.checkKeys.text")}>
     {#snippet control()}
       <button type="button" class="button accent" onclick={() => selectTab("keyboard")}>

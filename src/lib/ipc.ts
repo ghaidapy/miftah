@@ -17,6 +17,7 @@ export interface SettingsView {
   resolvedLanguage: Lang;
   version: string;
   keyboardReviewed: boolean;
+  keyboardStatus: "ready" | "needTwo" | "missing";
 }
 
 /** The UI's only copy of the defaults (the app's own live in settings.rs). */
@@ -46,6 +47,7 @@ export async function getSettings(): Promise<SettingsView> {
     resolvedLanguage: resolveLanguage(ui.language, navigator.language),
     version: "dev",
     keyboardReviewed: new URLSearchParams(location.search).has("reviewed"),
+    keyboardStatus: "ready",
   };
 }
 

@@ -16,6 +16,8 @@ export const app = $state({
   version: "",
   /** Home asks the user to check their keys until they've opened the Keyboard tab (S02). */
   keyboardReviewed: true,
+  /** Home also flags keyboards that need attention: one missing or removed (S03, S81). */
+  keyboardStatus: "ready" as SettingsView["keyboardStatus"],
   /** The settings file couldn't be read: changes last for this session but aren't saved. */
   readOnly: false,
   loadError: "",
@@ -35,6 +37,7 @@ export async function loadApp(): Promise<void> {
     app.outcome = view.outcome;
     app.version = view.version;
     app.keyboardReviewed = view.keyboardReviewed;
+    app.keyboardStatus = view.keyboardStatus;
     app.readOnly = view.outcome === "unavailable";
     confirmed = { ...view.ui };
     confirmedLang = view.resolvedLanguage;
