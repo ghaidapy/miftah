@@ -1,18 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ipc = vi.hoisted(() => ({
-  setUiSettings: vi.fn(),
-  rememberTab: vi.fn(async () => {}),
-}));
-
-vi.mock("./ipc", () => ({
-  DEFAULT_UI: { language: "system", theme: "system", lastTab: "home" },
-  getSettings: async () => ({
+const ipc = vi.hoisted(() => {
+  const loaded = () => ({
     ui: { language: "system", theme: "light", lastTab: "home" },
     outcome: "loaded",
     resolvedLanguage: "en",
     version: "test",
-  }),
+    keyboardReviewed: true,
+    keyboardStatus: "ready",
+  });
+  return {
+    loaded,
+    getSettings: vi.fn(async () => loaded()),
+    setUiSettings: vi.fn(),
+    rememberTab: vi.fn(async () => {}),
+  };
+});
+
+vi.mock("./ipc", () => ({
+  DEFAULT_UI: { language: "system", theme: "system", lastTab: "home" },
+  getSettings: ipc.getSettings,
   setUiSettings: ipc.setUiSettings,
   rememberTab: ipc.rememberTab,
 }));
@@ -23,8 +30,30 @@ const { app, loadApp, selectTab, updateUi } = await import("./app.svelte");
 
 beforeEach(async () => {
   ipc.setUiSettings.mockReset();
+  ipc.getSettings.mockImplementation(async () => ipc.loaded());
   app.saveError = "";
   await loadApp();
+});
+
+describe("loadApp", () => {
+  it("s02_opens_on_home_while_the_check_your_keys_prompt_is_pending", async () => {
+    ipc.getSettings.mockImplementation(async () => ({
+      ...ipc.loaded(),
+      ui: { language: "system", theme: "light", lastTab: "keyboard" },
+      keyboardReviewed: false,
+    }));
+    await loadApp();
+    expect(app.ui.lastTab).toBe("home");
+  });
+
+  it("opens on the last tab once the keys have been checked", async () => {
+    ipc.getSettings.mockImplementation(async () => ({
+      ...ipc.loaded(),
+      ui: { language: "system", theme: "light", lastTab: "keyboard" },
+    }));
+    await loadApp();
+    expect(app.ui.lastTab).toBe("keyboard");
+  });
 });
 
 describe("updateUi", () => {

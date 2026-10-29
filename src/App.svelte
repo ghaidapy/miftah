@@ -179,15 +179,6 @@
     outline: none;
   }
 
-  .notice {
-    margin: 0;
-    padding-block: 10px;
-    padding-inline: 14px;
-    background: var(--notice-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
   @media (forced-colors: active) {
     .tab[aria-selected="true"] {
       color: HighlightText;

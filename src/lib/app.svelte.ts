@@ -14,6 +14,10 @@ export const app = $state({
   ui: { ...DEFAULT_UI } as UiSettings,
   outcome: "loaded" as SettingsView["outcome"],
   version: "",
+  /** Home asks the user to check their keys until they've opened the Keyboard tab (S02). */
+  keyboardReviewed: true,
+  /** Home also flags keyboards that need attention: one missing or removed (S03, S81). */
+  keyboardStatus: "ready" as SettingsView["keyboardStatus"],
   /** The settings file couldn't be read: changes last for this session but aren't saved. */
   readOnly: false,
   loadError: "",
@@ -32,6 +36,11 @@ export async function loadApp(): Promise<void> {
     app.ui = view.ui;
     app.outcome = view.outcome;
     app.version = view.version;
+    app.keyboardReviewed = view.keyboardReviewed;
+    app.keyboardStatus = view.keyboardStatus;
+    // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
+    // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
+    if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
     app.readOnly = view.outcome === "unavailable";
     confirmed = { ...view.ui };
     confirmedLang = view.resolvedLanguage;

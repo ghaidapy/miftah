@@ -17,7 +17,43 @@
   },
   "home": {
     "running": "Miftah is running in the notification area.",
-    "closeHint": "Closing this window keeps it running. To stop it, choose Quit in the tray menu."
+    "closeHint": "Closing this window keeps it running. To stop it, choose Quit in the tray menu.",
+    "checkKeys": {
+      "title": "Check your keys",
+      "text": "Make sure Miftah knows what each key types on your two keyboards.",
+      "action": "Check keys"
+    },
+    "keyboardRemoved": "A keyboard was removed",
+    "openKeyboard": "Open Keyboard tab"
+  },
+  "keyboard": {
+    "title": "Your keyboards",
+    "hint": "Miftah read these from Windows. If a key is wrong, change its box; changes save automatically.",
+    "first": "First keyboard",
+    "second": "Second keyboard",
+    "choose": "Choose a keyboard",
+    "layer": {
+      "label": "Keys shown",
+      "normal": "Normal",
+      "shift": "Shift"
+    },
+    "reset": "Reset from Windows",
+    "keyLabel": "{layout}, key {key}",
+    "tryIt": "Try it: press keys here to find them",
+    "missing": "One of your keyboards was removed from Windows. Choose another one.",
+    "needTwo": {
+      "title": "Add a second keyboard",
+      "text": "Miftah needs two keyboard layouts, such as English and Arabic. Add one in Windows, then check again.",
+      "open": "Open language settings",
+      "retry": "Check again"
+    },
+    "errors": {
+      "noPair": "Choose two keyboards first.",
+      "notInstalled": "That keyboard isn't installed in Windows any more.",
+      "sameLayout": "Choose two different keyboards.",
+      "invalidText": "A key can type at most 4 characters.",
+      "unknownKey": "That key isn't on the keyboard template."
+    }
   },
   "placeholder": {
     "soon": "This section arrives in a later update."

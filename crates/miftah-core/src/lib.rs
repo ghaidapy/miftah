@@ -2,7 +2,9 @@
 //!
 //! Nothing in this crate talks to Windows. The app crate (`src-tauri`) feeds it
 //! key maps and text, and applies the results. Modules arrive with their
-//! features: `keymap` and `convert` (FR-3), `score` (FR-4), `digits` (FR-7)
+//! features: `keymap` (FR-2), `convert` (FR-3), `score` (FR-4), `digits` (FR-7)
 //! and `auto` (FR-8).
 
 #![forbid(unsafe_code)]
+
+pub mod keymap;

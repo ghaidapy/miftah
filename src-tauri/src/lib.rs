@@ -3,6 +3,8 @@
 
 mod commands;
 mod i18n;
+mod keyboard;
+mod platform;
 mod settings;
 mod tray;
 mod window;
@@ -64,6 +66,25 @@ impl AppState {
         current
     }
 
+    /// Applies a change under the lock and writes the result if anything changed, unless the file
+    /// was unreadable at start. A failed write leaves the stored settings as they were.
+    fn update<T, E: ToString>(
+        &self,
+        change: impl FnOnce(&mut Settings) -> Result<T, E>,
+    ) -> Result<T, String> {
+        let mut current = lock(&self.settings);
+        let mut next = current.clone();
+        let result = change(&mut next).map_err(|error| error.to_string())?;
+        if next != *current {
+            if !self.read_only {
+                settings::save(&self.dir, &next).map_err(|error| error.to_string())?;
+                self.tab_dirty.store(false, Ordering::Relaxed);
+            }
+            *current = next;
+        }
+        Ok(result)
+    }
+
     /// Writes the remembered tab if it changed. Called when the window closes and on exit, so
     /// switching tabs never touches the disk.
     fn persist_tab(&self) {
@@ -102,7 +123,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_ui_settings,
-            commands::remember_tab
+            commands::remember_tab,
+            commands::get_keyboard,
+            commands::choose_layout,
+            commands::set_key,
+            commands::reset_keyboard,
+            commands::mark_keyboard_reviewed,
+            commands::open_language_settings
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -111,16 +138,22 @@ pub fn run() {
         })
         .setup(|app| {
             let dir = config_dir(app)?;
-            let (settings, outcome) = settings::load(&dir);
-            if outcome == LoadOutcome::FirstRun {
-                // Marks the first run as done. If it fails, the window just opens again next time.
+            let (mut settings, outcome) = settings::load(&dir);
+            // Pick (or re-find) the two layouts to convert between (FR-2) before anything else.
+            let installed = platform::installed_layouts();
+            let paired = keyboard::ensure_pair(&mut settings.keyboard, &installed);
+            let keyboard_missing = keyboard::needs_attention(&settings.keyboard, &installed);
+            if outcome == LoadOutcome::FirstRun || (paired && outcome != LoadOutcome::Unavailable) {
+                // One write: marks the first run as done and stores the pair. If it fails, the
+                // window just opens again next time.
                 let _ = settings::save(&dir, &settings);
             }
             let lang = i18n::current(settings.ui.language);
             app.manage(AppState::new(dir, settings, outcome));
             tray::create(app.handle(), lang)?;
-            // Open on first run, and after a recovery or read failure so the notice is seen (F1).
-            if outcome != LoadOutcome::Loaded {
+            // Open on first run, after a recovery or read failure so the notice is seen, and when
+            // a chosen keyboard was removed from Windows (F1, S81).
+            if outcome != LoadOutcome::Loaded || keyboard_missing {
                 window::show(app.handle());
             }
             Ok(())

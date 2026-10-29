@@ -5,13 +5,17 @@
     reason = "Tauri hands command arguments over by value"
 )]
 
+use std::convert::Infallible;
 use std::sync::atomic::Ordering;
 
+use miftah_core::keymap::{self, Keymap, Layer, Overrides, ScanCode};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::AppState;
 use crate::i18n::{self, Lang};
+use crate::keyboard::{self, KeyboardError, KeyboardView};
+use crate::platform::{self, InstalledLayout};
 use crate::settings::{self, LoadOutcome, UiSettings};
 use crate::{tray, window};
 
@@ -22,6 +26,10 @@ pub struct SettingsView {
     outcome: LoadOutcome,
     resolved_language: Lang,
     version: String,
+    /// Home asks the user to check their keys until they've opened the Keyboard tab (S02), and
+    /// whenever the keyboards need attention (S03, S81).
+    keyboard_reviewed: bool,
+    keyboard_status: keyboard::Status,
 }
 
 #[tauri::command]
@@ -29,6 +37,8 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
     let settings = state.settings();
     SettingsView {
         resolved_language: i18n::current(settings.ui.language),
+        keyboard_reviewed: settings.keyboard.reviewed,
+        keyboard_status: keyboard::status(&settings.keyboard, &platform::installed_layouts()),
         ui: settings.ui,
         outcome: state.take_outcome(),
         version: app.package_info().version.to_string(),
@@ -61,6 +71,98 @@ pub fn set_ui_settings(
         window::retitle(&app, lang);
     }
     Ok(lang)
+}
+
+fn detect(layout: &InstalledLayout) -> Keymap {
+    platform::detect_keymap(layout.hkl, keymap::scan_codes())
+}
+
+/// What the Keyboard tab shows. Layouts are read from Windows each time, so the view always
+/// matches what Windows would type.
+fn keyboard_view(state: &AppState) -> KeyboardView {
+    keyboard::view(
+        &state.settings().keyboard,
+        platform::installed_layouts(),
+        detect,
+    )
+}
+
+#[tauri::command]
+pub fn get_keyboard(state: State<'_, AppState>) -> KeyboardView {
+    // Layouts may have been added (S03 → Check again) or re-numbered since startup.
+    let installed = platform::installed_layouts();
+    let saved = state.update(|settings| {
+        Ok::<_, Infallible>(keyboard::ensure_pair(&mut settings.keyboard, &installed))
+    });
+    if saved.is_err() {
+        // The pair couldn't be written (for example the file is locked): use it for this session
+        // anyway, so the tab still works; the next successful save stores it.
+        let mut settings = state.settings();
+        keyboard::ensure_pair(&mut settings.keyboard, &installed);
+        state.replace(settings);
+    }
+    keyboard_view(&state)
+}
+
+#[tauri::command]
+pub fn choose_layout(
+    state: State<'_, AppState>,
+    slot: usize,
+    id: String,
+) -> Result<KeyboardView, String> {
+    let installed = platform::installed_layouts();
+    state.update(|settings| keyboard::choose(&mut settings.keyboard, &installed, slot, &id))?;
+    Ok(keyboard_view(&state))
+}
+
+#[tauri::command]
+pub fn set_key(
+    state: State<'_, AppState>,
+    slot: usize,
+    key: ScanCode,
+    layer: Layer,
+    text: String,
+) -> Result<KeyboardView, String> {
+    let choice = state
+        .settings()
+        .keyboard
+        .pair
+        .and_then(|pair| pair.into_iter().nth(slot))
+        .ok_or_else(|| KeyboardError::NoPair.to_string())?;
+    let layout = platform::installed_layouts()
+        .into_iter()
+        .find(|layout| layout.id == choice.id)
+        .ok_or_else(|| KeyboardError::NotInstalled.to_string())?;
+    let detected = detect(&layout);
+    state.update(|settings| {
+        keyboard::edit_key(&mut settings.keyboard, &detected, slot, key, layer, &text)
+    })?;
+    Ok(keyboard_view(&state))
+}
+
+/// Drops every edit, so both layouts type exactly what Windows says.
+#[tauri::command]
+pub fn reset_keyboard(state: State<'_, AppState>) -> Result<KeyboardView, String> {
+    state.update(|settings| {
+        for choice in settings.keyboard.pair.iter_mut().flatten() {
+            choice.overrides = Overrides::default();
+        }
+        Ok::<_, Infallible>(())
+    })?;
+    Ok(keyboard_view(&state))
+}
+
+#[tauri::command]
+pub fn mark_keyboard_reviewed(state: State<'_, AppState>) -> Result<(), String> {
+    state.update(|settings| {
+        settings.keyboard.reviewed = true;
+        Ok::<_, Infallible>(())
+    })
+}
+
+#[tauri::command]
+pub fn open_language_settings() {
+    platform::open_language_settings();
 }
 
 /// Remembers the open tab in memory only; it's written once, when the window closes.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingRow from "../components/SettingRow.svelte";
+  import { app, selectTab } from "../lib/app.svelte";
   import { t } from "../lib/i18n.svelte";
 </script>
 
@@ -7,6 +8,28 @@
   <h1>{t("app.name")}</h1>
   <p>{t("app.tagline")}</p>
 </section>
+
+{#if app.keyboardStatus !== "ready"}
+  {@const missing = app.keyboardStatus === "missing"}
+  <SettingRow
+    label={t(missing ? "home.keyboardRemoved" : "keyboard.needTwo.title")}
+    description={t(missing ? "keyboard.missing" : "keyboard.needTwo.text")}
+  >
+    {#snippet control()}
+      <button type="button" class="button accent" onclick={() => selectTab("keyboard")}>
+        {t("home.openKeyboard")}
+      </button>
+    {/snippet}
+  </SettingRow>
+{:else if !app.keyboardReviewed}
+  <SettingRow label={t("home.checkKeys.title")} description={t("home.checkKeys.text")}>
+    {#snippet control()}
+      <button type="button" class="button accent" onclick={() => selectTab("keyboard")}>
+        {t("home.checkKeys.action")}
+      </button>
+    {/snippet}
+  </SettingRow>
+{/if}
 
 <SettingRow label={t("home.running")} description={t("home.closeHint")} />
 
