@@ -2,5 +2,47 @@
   "app": {
     "name": "Miftah",
     "tagline": "Convert text typed in the wrong keyboard layout."
+  },
+  "tabs": {
+    "label": "Sections",
+    "home": "Home",
+    "keyboard": "Keyboard",
+    "convert": "Convert",
+    "words": "Words",
+    "general": "General"
+  },
+  "tray": {
+    "open": "Open Miftah",
+    "quit": "Quit"
+  },
+  "home": {
+    "running": "Miftah is running in the notification area.",
+    "closeHint": "Closing this window keeps it running. To stop it, choose Quit in the tray menu."
+  },
+  "placeholder": {
+    "soon": "This section arrives in a later update."
+  },
+  "general": {
+    "language": {
+      "label": "Language",
+      "system": "System",
+      "en": "English",
+      "ar": "العربية"
+    },
+    "theme": {
+      "label": "Theme",
+      "note": "Windows contrast themes are followed automatically.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "about": {
+      "label": "About Miftah",
+      "version": "Version {version}"
+    }
+  },
+  "notice": {
+    "recovered": "Your settings file was damaged, so Miftah started with default settings. The old file was kept as settings.bak.json.",
+    "saveFailed": "Couldn't save your settings: {reason}"
   }
 }

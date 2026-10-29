@@ -1,19 +1,196 @@
 <script lang="ts">
-  // Placeholder shell for FR-0. The tabbed interface arrives in FR-1.
-  import en from "./locales/en.json";
+  import { onMount } from "svelte";
+  import { app, loadApp, updateUi } from "./lib/app.svelte";
+  import { currentLang, t } from "./lib/i18n.svelte";
+  import { nextTabIndex } from "./lib/tabs";
+  import { tabs } from "./tabs/registry";
+
+  let ready = $state(false);
+  const tabButtons: HTMLButtonElement[] = $state([]);
+  const activeIndex = $derived(
+    Math.max(
+      0,
+      tabs.findIndex((tab) => tab.id === app.ui.lastTab),
+    ),
+  );
+  const active = $derived(tabs[activeIndex]);
+
+  onMount(async () => {
+    await loadApp();
+    ready = true;
+  });
+
+  $effect(() => {
+    document.title = t("app.name");
+  });
+
+  function select(index: number, focus = false) {
+    const tab = tabs[index];
+    if (!tab) return;
+    void updateUi({ lastTab: tab.id });
+    if (focus) tabButtons[index]?.focus();
+  }
+
+  function onTabKeydown(event: KeyboardEvent, index: number) {
+    const next = nextTabIndex(index, event.key, tabs.length, currentLang() === "ar");
+    if (next === null) return;
+    event.preventDefault();
+    select(next, true);
+  }
+
+  // Ctrl+Tab / Ctrl+Shift+Tab move between tabs from anywhere in the window (S55).
+  function onWindowKeydown(event: KeyboardEvent) {
+    if (!event.ctrlKey || event.key !== "Tab") return;
+    event.preventDefault();
+    const step = event.shiftKey ? -1 : 1;
+    select((activeIndex + step + tabs.length) % tabs.length, true);
+  }
 </script>
 
-<main>
-  <h1>{en.app.name}</h1>
-  <p>{en.app.tagline}</p>
-</main>
+<svelte:window onkeydown={onWindowKeydown} />
+
+{#if ready}
+  <div class="shell">
+    <div class="tabs" role="tablist" aria-label={t("tabs.label")}>
+      {#each tabs as tab, index (tab.id)}
+        <button
+          bind:this={tabButtons[index]}
+          type="button"
+          role="tab"
+          id="tab-{tab.id}"
+          class="tab"
+          aria-selected={index === activeIndex}
+          aria-controls="panel-{tab.id}"
+          tabindex={index === activeIndex ? 0 : -1}
+          onclick={() => select(index)}
+          onkeydown={(event) => onTabKeydown(event, index)}
+        >
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- static SVG bundled from pixelarticons -->
+          <span class="icon" aria-hidden="true">{@html tab.icon}</span>
+          <span>{t(tab.labelKey)}</span>
+        </button>
+      {/each}
+    </div>
+
+    {#if active}
+      {@const Panel = active.component}
+      <main>
+        <div
+          class="panel"
+          id="panel-{active.id}"
+          role="tabpanel"
+          aria-labelledby="tab-{active.id}"
+          tabindex="-1"
+        >
+          {#if app.outcome === "recovered"}
+            <p class="notice" role="status">{t("notice.recovered")}</p>
+          {/if}
+          {#if app.saveError}
+            <p class="notice" role="alert">{t("notice.saveFailed", { reason: app.saveError })}</p>
+          {/if}
+          <Panel />
+        </div>
+      </main>
+    {/if}
+  </div>
+{/if}
 
 <style>
-  main {
+  .shell {
     display: grid;
-    place-content: center;
-    min-block-size: 100vb;
-    font-family: "Segoe UI Variable Text", "Segoe UI", Calibri, system-ui, sans-serif;
-    text-align: center;
+    grid-template-rows: auto 1fr;
+    block-size: 100%;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding-block-start: 6px;
+    padding-inline: 8px;
+    overflow-inline: auto;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    min-inline-size: 76px;
+    padding-block: 7px 9px;
+    padding-inline: 10px;
+    font-size: 0.86em;
+    color: var(--text-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-start-start-radius: var(--radius);
+    border-start-end-radius: var(--radius);
+  }
+
+  .tab:hover {
+    color: var(--text);
+    background: var(--surface-hover);
+  }
+
+  .tab[aria-selected="true"] {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .tab[aria-selected="true"]::after {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: calc(50% - 10px);
+    block-size: 3px;
+    content: "";
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  /* Pixel icons stay crisp at their native 24 px. */
+  .icon :global(svg) {
+    display: block;
+    inline-size: 24px;
+    block-size: 24px;
+    shape-rendering: crispedges;
+  }
+
+  main {
+    min-block-size: 0;
+    overflow-block: auto;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+  }
+
+  .panel:focus {
+    outline: none;
+  }
+
+  .notice {
+    margin: 0;
+    padding-block: 10px;
+    padding-inline: 14px;
+    background: var(--notice-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  @media (forced-colors: active) {
+    .tab[aria-selected="true"] {
+      color: HighlightText;
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+
+    .tab[aria-selected="true"]::after {
+      background: HighlightText;
+    }
   }
 </style>
