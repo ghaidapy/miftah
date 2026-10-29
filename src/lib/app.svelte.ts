@@ -1,8 +1,7 @@
-import { resolveLanguage, setLang } from "./i18n.svelte";
+import { type Lang, resolveLanguage, setLang } from "./i18n.svelte";
 import {
   DEFAULT_UI,
   getSettings,
-  READ_ONLY,
   rememberTab,
   setUiSettings,
   type SettingsView,
@@ -15,11 +14,17 @@ export const app = $state({
   ui: { ...DEFAULT_UI } as UiSettings,
   outcome: "loaded" as SettingsView["outcome"],
   version: "",
-  /** Settings couldn't be read: changes apply now but are never saved this session. */
+  /** The settings file couldn't be read: changes last for this session but aren't saved. */
   readOnly: false,
   loadError: "",
   saveError: "",
 });
+
+// The last settings the app confirmed, and their language: what a failed save falls back to.
+let confirmed: UiSettings = { ...DEFAULT_UI };
+let confirmedLang: Lang = "en";
+// Saves run one after another, so a slow or failed save can't race a newer one.
+let queue: Promise<void> = Promise.resolve();
 
 export async function loadApp(): Promise<void> {
   try {
@@ -28,38 +33,51 @@ export async function loadApp(): Promise<void> {
     app.outcome = view.outcome;
     app.version = view.version;
     app.readOnly = view.outcome === "unavailable";
-    setLang(view.resolvedLanguage);
+    confirmed = { ...view.ui };
+    confirmedLang = view.resolvedLanguage;
   } catch (error) {
-    // Show the interface with defaults, and never save over settings we couldn't read.
+    // The app can't be reached: show defaults and keep changes in this window only.
     app.loadError = String(error);
     app.readOnly = true;
-    setLang(resolveLanguage(app.ui.language, navigator.language));
+    confirmedLang = resolveLanguage(app.ui.language, navigator.language);
   }
+  setLang(confirmedLang);
   applyTheme(app.ui.theme);
 }
 
-/** Applies a change instantly, then saves it (no Save buttons). A failed save is rolled back. */
-export async function updateUi(patch: Partial<UiSettings>): Promise<void> {
-  const previous = app.ui;
-  const ui = { ...previous, ...patch };
-  app.ui = ui;
-  applyTheme(ui.theme);
-  if (app.readOnly) {
-    setLang(resolveLanguage(ui.language, navigator.language));
-    return;
+/** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */
+export function updateUi(patch: Partial<UiSettings>): Promise<void> {
+  app.ui = { ...app.ui, ...patch };
+  applyTheme(app.ui.theme);
+  if (app.loadError) {
+    setLang(resolveLanguage(app.ui.language, navigator.language));
+    return Promise.resolve();
   }
+  queue = queue.then(() => persist(patch));
+  return queue;
+}
+
+async function persist(patch: Partial<UiSettings>): Promise<void> {
+  const ui = { ...app.ui };
   try {
-    setLang(await setUiSettings(ui));
+    confirmedLang = await setUiSettings(ui);
+    confirmed = ui;
     app.saveError = "";
   } catch (error) {
-    app.ui = previous;
-    applyTheme(previous.theme);
-    app.saveError = String(error) === READ_ONLY ? "" : String(error);
+    // Revert only the settings this change touched, and only if nothing newer replaced them.
+    const reverted = { ...app.ui };
+    for (const key of Object.keys(patch) as (keyof UiSettings)[]) {
+      if (app.ui[key] === patch[key]) Object.assign(reverted, { [key]: confirmed[key] });
+    }
+    app.ui = reverted;
+    applyTheme(reverted.theme);
+    app.saveError = String(error);
   }
+  setLang(confirmedLang);
 }
 
 /** Switches tabs without touching the disk; the tab is remembered when the window closes. */
 export function selectTab(tab: string): void {
   app.ui.lastTab = tab;
-  if (!app.readOnly) void rememberTab(tab).catch(() => {});
+  if (!app.loadError) void rememberTab(tab).catch(() => {});
 }

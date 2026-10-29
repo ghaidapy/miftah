@@ -25,9 +25,6 @@ export const DEFAULT_UI: Readonly<UiSettings> = {
   lastTab: "home",
 };
 
-/** Error code from the Rust side while the settings file couldn't be read. */
-export const READ_ONLY = "readOnly";
-
 function browserSettings(): UiSettings {
   const params = new URLSearchParams(location.search);
   const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>

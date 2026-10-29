@@ -15,9 +15,6 @@ use crate::i18n::{self, Lang};
 use crate::settings::{self, LoadOutcome, UiSettings};
 use crate::{tray, window};
 
-/// Returned instead of saving while the settings file couldn't be read (see `LoadOutcome`).
-const READ_ONLY: &str = "readOnly";
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
@@ -38,7 +35,9 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
     }
 }
 
-/// Saves interface settings (only when they changed) and returns the resolved language.
+/// Applies interface settings and saves them (only when they changed); returns the resolved
+/// language. While the settings file is unreadable (`read_only`), changes last for the session
+/// in memory but are never written, so the unreadable file can't be overwritten.
 #[tauri::command]
 pub fn set_ui_settings(
     app: AppHandle,
@@ -50,14 +49,13 @@ pub fn set_ui_settings(
     if settings.ui == ui {
         return Ok(lang);
     }
-    if state.read_only {
-        return Err(READ_ONLY.to_owned());
-    }
     let language_changed = settings.ui.language != ui.language;
     settings.ui = ui;
-    settings::save(&state.dir, &settings).map_err(|error| error.to_string())?;
+    if !state.read_only {
+        settings::save(&state.dir, &settings).map_err(|error| error.to_string())?;
+        state.tab_dirty.store(false, Ordering::Relaxed);
+    }
     state.replace(settings);
-    state.tab_dirty.store(false, Ordering::Relaxed);
     if language_changed {
         tray::relabel(&app, lang);
         window::retitle(&app, lang);
