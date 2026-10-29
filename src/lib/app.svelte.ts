@@ -38,6 +38,9 @@ export async function loadApp(): Promise<void> {
     app.version = view.version;
     app.keyboardReviewed = view.keyboardReviewed;
     app.keyboardStatus = view.keyboardStatus;
+    // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
+    // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
+    if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
     app.readOnly = view.outcome === "unavailable";
     confirmed = { ...view.ui };
     confirmedLang = view.resolvedLanguage;
