@@ -1,0 +1,118 @@
+# Git workflow
+
+Every change goes **feature → `-dev` → dev → main**. `main` is production; `dev` is where work is
+tested together before it ships. There are no separate test or prod branches: release-please cuts
+releases from `main`.
+
+```mermaid
+gitGraph
+  commit id: "init"
+  branch dev
+  checkout main
+  branch FR-4-packs
+  commit id: "feat: packs"
+  checkout main
+  branch FR-5-manual
+  commit id: "feat: hotkey"
+  commit id: "feat: replace"
+  branch FR-5-manual-dev
+  merge dev
+  checkout dev
+  merge FR-5-manual-dev
+  checkout FR-5-manual
+  commit id: "fix: QA bug"
+  checkout FR-5-manual-dev
+  merge FR-5-manual
+  checkout dev
+  merge FR-5-manual-dev
+  checkout main
+  merge FR-4-packs tag: "v0.0.9"
+  checkout FR-5-manual
+  merge main
+  checkout main
+  merge FR-5-manual tag: "v0.1.0"
+```
+
+The chart drops the `feature/` prefix to save space. The `-dev` branch absorbs dev's other
+unfinished work, so that work never leaks into `main`.
+
+## Steps
+
+1. **Start a feature branch from the latest main.**
+   Name it `feature/FR-<n>[.<m>]-<name>`, using the functional-requirement number from the plan
+   (or a breakdown of it).
+
+   ```sh
+   git fetch origin
+   git switch -c feature/FR-5-manual-convert origin/main
+   ```
+
+2. **Do the work.** Commit to the feature branch with
+   [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, …).
+   Releases and the changelog are built from these messages.
+
+3. **Put it on dev.** From the feature branch, create a `-dev` branch, merge the latest dev into it,
+   push, and open a pull request to `dev`. CI builds a dev installer for testing.
+
+   ```sh
+   git switch -c feature/FR-5-manual-convert-dev
+   git merge origin/dev
+   git push -u origin feature/FR-5-manual-convert-dev
+   ```
+
+4. _(Test branch: not used. Miftah has no separate test environment.)_
+
+5. **Fix bugs on the feature branch, never on `-dev`.** Then merge the feature branch into its
+   `-dev` branch again and push.
+
+   ```sh
+   git switch feature/FR-5-manual-convert
+   # fix, commit
+   git switch feature/FR-5-manual-convert-dev
+   git merge feature/FR-5-manual-convert
+   git push
+   ```
+
+6. **Ship it.** After approval on dev, merge the latest main into the feature branch, push, and open
+   a pull request to `main`.
+
+   ```sh
+   git switch feature/FR-5-manual-convert
+   git fetch origin && git merge origin/main
+   git push -u origin feature/FR-5-manual-convert
+   ```
+
+7. **Release.** release-please opens a version + changelog pull request on `main`. Merging it tags
+   the release and triggers the installer build.
+
+Dependabot pull requests are the one exception: they target `main` directly and must pass CI.
+
+## Guardrails
+
+Git hooks (installed by `npm install` through [lefthook](../lefthook.yml)) remind you when
+something conflicts with these steps. The rules live in
+[scripts/git-guard/lib.mjs](../scripts/git-guard/lib.mjs).
+
+| If you try to…                                          | Then                                                        | Step |
+| ------------------------------------------------------- | ----------------------------------------------------------- | ---- |
+| Commit on `main` or `dev`                               | **Blocked**, with the command to start a feature branch     | 1    |
+| Use a branch name outside `feature/FR-<n>-<name>[-dev]` | **Warning** with the pattern                                | 1    |
+| Use a free-form commit message                          | **Blocked**, with Conventional Commit examples              | 2    |
+| Commit a fix on a `-dev` branch                         | **Blocked**: fix on the feature branch, then merge it again | 5    |
+| Push a `-dev` branch without the latest dev merged in   | **Blocked**: `git merge origin/dev` first                   | 3    |
+| Push a feature branch that is behind main               | **Warning**: merge `origin/main` before the pull request    | 6    |
+| Push straight to `main` or `dev`                        | **Blocked**: open a pull request instead                    | 3, 6 |
+
+In a real emergency, `git commit --no-verify` skips the hooks.
+
+## Branch protection on GitHub
+
+The server-side rule for `main` and `dev` (pull request required, both CI jobs green, no force-push
+or deletion) is saved in [.github/rulesets/protect-main-dev.json](../.github/rulesets/protect-main-dev.json).
+GitHub enforces rulesets on private repositories only with GitHub Pro, so while the repository is
+private on the free plan, the git hooks above are the only guardrail. Once it is public (or on Pro),
+enable the rule with:
+
+```sh
+gh api --method POST repos/ghaidapy/miftah/rulesets --input .github/rulesets/protect-main-dev.json
+```

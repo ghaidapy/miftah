@@ -1,0 +1,64 @@
+name: Bug report
+description: Something converted wrongly, or Miftah misbehaved
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you selected or typed, what Miftah produced, and what you expected.
+      placeholder: "Selected `lvpfh`, pressed Ctrl+Alt+Space, got … instead of مرحبا"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Notepad
+        2. Type …
+        3. Select it and press …
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [Manual (select + shortcut), Auto (fix on Space)]
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App you were typing in
+      placeholder: "Teams 25.x, Chrome 140, Word …"
+    validations:
+      required: true
+  - type: input
+    id: layouts
+    attributes:
+      label: Keyboard layouts
+      description: Settings → Time & language → Language & region → your languages → Keyboards
+      placeholder: "English (US) + Arabic (101)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Miftah version
+      description: General tab → About
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: ui-language
+    attributes:
+      label: Miftah interface language
+      options: [English, العربية]

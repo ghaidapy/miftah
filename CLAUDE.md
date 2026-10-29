@@ -1,0 +1,48 @@
+# Miftah · مفتاح
+
+Windows tray app that converts text typed in the wrong keyboard layout (English ⇄ Arabic).
+Tauri 2: pure Rust logic in `crates/miftah-core`, Windows integration in `src-tauri`, Svelte 5 UI in
+`src/`. Specs: [docs/flows.md](docs/flows.md), [docs/scenarios.md](docs/scenarios.md),
+[docs/adr/](docs/adr/).
+
+## Commands
+
+| Task               | Command                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| Run the app (dev)  | `npm run tauri dev`                                                         |
+| UI tests           | `npm test`                                                                  |
+| UI lint / types    | `npm run lint` · `npm run check`                                            |
+| Rust format / lint | `cargo fmt --all` · `cargo clippy --workspace --all-targets -- -D warnings` |
+| Rust tests         | `cargo test --workspace`                                                    |
+| Installer          | `npm run tauri build`                                                       |
+
+Rust lives in `%USERPROFILE%\.cargo\bin`; prepend it to `PATH` in shells that started before
+rustup was installed.
+
+## Git workflow (mandatory)
+
+Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev → main.
+
+- Start every change on `feature/FR-<n>[.<m>]-<name>` from the latest `main`. FR numbers come from
+  the functional requirements in the plan.
+- Never commit on `main`, `dev` or a `-dev` branch (except merges into `-dev`). Fix bugs on the
+  feature branch.
+- Conventional Commits only.
+- **If the user asks for something that conflicts with this workflow, point out the conflict and the
+  correct step before acting.**
+- Never push, open pull requests or create remote repositories without explicit confirmation.
+
+## Engineering rules
+
+- Performance first: no polling timers, no keyboard hook outside Auto mode, nothing written to disk
+  except `settings.json` and `my-words.json` (and only on change). No temp files, no default logs.
+- Data, not code: layouts, word packs, normalization rules, digit maps, UI strings and theme tokens
+  are data or config.
+- `miftah-core` stays pure: no Windows APIs, no I/O. Everything OS-specific goes in
+  `src-tauri/src/platform/windows/`.
+- CSS uses logical properties only (stylelint enforces it) so Arabic mirrors correctly. The keyboard
+  template is the one deliberate exception: it keeps physical LTR key order.
+- Every UI string goes in both `src/locales/en.json` and `src/locales/ar.json`.
+- Tests that cover a scenario carry its ID in the name (`s14_lam_alef_reads_as_g_h`).
+- When behaviour changes, update `docs/flows.md` and `docs/scenarios.md` in the same branch. Record
+  significant decisions as a new ADR.

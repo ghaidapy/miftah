@@ -1,0 +1,106 @@
+# User scenarios
+
+These are Miftah's acceptance criteria. **By** says how each one is verified:
+
+- **U**: automated test, named after the ID (for example `s14_lam_alef_reads_as_g_h`)
+- **M**: manual check in [manual-test-checklist.md](manual-test-checklist.md), run before each release
+- **D**: documented in the README
+
+Flows are in [flows.md](flows.md).
+
+## A · Install and first run
+
+| ID  | Given → When                       | Then                                                                                                       | By  |
+| --- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | --- |
+| S01 | Run `Miftah_0.1.0_x64-setup.exe`   | Installs for you only, with no admin prompt. Adds a Start menu entry and shows the tray icon.              | M   |
+| S02 | First launch                       | The window opens on Home with "Check your keys". The Keyboard tab shows English (US) ⇄ Arabic (101).       | M   |
+| S03 | Only one keyboard layout installed | The Keyboard tab explains how to add one and opens Windows Language settings. Conversion waits for a pair. | M   |
+| S04 | Launch Miftah again while it runs  | The window comes to the front. No second copy starts.                                                      | M   |
+| S05 | Unsigned installer                 | The README explains SmartScreen's "More info → Run anyway".                                                | D   |
+
+## B · Manual conversion (default)
+
+| ID  | Given → When                                  | Then                                                                                         | By  |
+| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------- | --- |
+| S10 | Select `lvpfh` → shortcut                     | It becomes `مرحبا`, and the keyboard switches to Arabic.                                     | U M |
+| S11 | Select `اثممخ` → shortcut                     | It becomes `hello`, and the keyboard switches to English.                                    | U M |
+| S12 | Select `hgsghl ugd;l` → shortcut              | It becomes `السلام عليكم`.                                                                   | U   |
+| S13 | Select `hello اثممخ` (mixed) → shortcut       | Each word flips: `اثممخ hello`.                                                              | U   |
+| S14 | Select `ىهلاف` → shortcut                     | It becomes `night`: لا is read as G+H because "night" is a word.                             | U   |
+| S15 | Select `شلامث` → shortcut                     | It becomes `able`: لا is read as B.                                                          | U   |
+| S16 | Ambiguous لا where neither reading is a word  | The one-key reading (B) is used.                                                             | U   |
+| S17 | Numbers off: `lvpfh 2026`                     | `مرحبا 2026`                                                                                 | U   |
+| S18 | Numbers on: `lvpfh 2026`, then `١٢٣ اثممخ`    | `مرحبا ٢٠٢٦`, then `123 hello`                                                               | U   |
+| S19 | Convert, then convert the result again        | The original text comes back.                                                                | U M |
+| S20 | Manual mode, nothing selected → shortcut      | Nothing changes. The first time, a hint says to select text first.                           | M   |
+| S21 | An app without UI Automation text support     | The clipboard fallback converts the text, and the clipboard holds what it had before.        | M   |
+| S22 | A selection longer than 200 characters        | Inserted in one paste: one Ctrl+Z undoes it. Miftah's paste doesn't appear in Win+V history. | M   |
+| S23 | You're still holding Ctrl+Alt                 | Miftah waits until you let go, so no stray shortcut reaches the app.                         | M   |
+| S24 | Text in an app running as administrator       | A message explains Miftah can't convert there. Nothing is typed.                             | M   |
+| S25 | Emoji or symbols on neither keyboard (😀 € ©) | Those characters stay unchanged.                                                             | U   |
+
+## C · Custom shortcut
+
+| ID  | Given → When                             | Then                                                         | By  |
+| --- | ---------------------------------------- | ------------------------------------------------------------ | --- |
+| S30 | Home → Change → press Ctrl+Shift+K       | Saved and working immediately. The old shortcut is freed.    | M   |
+| S31 | Pick a shortcut another app already uses | "Another app uses this shortcut." The old one keeps working. | M   |
+| S32 | Press K alone                            | "Add Ctrl, Alt, Shift or Win." Nothing is saved.             | U   |
+| S33 | Press Esc while recording                | Cancelled. Nothing changes.                                  | M   |
+| S34 | Reset to default                         | Back to Ctrl+Alt+Space.                                      | M   |
+
+## D · Auto mode (opt-in)
+
+| ID  | Given → When                                                | Then                                                                          | By  |
+| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- | --- |
+| S40 | Mode → Auto, then type `lvpfh` + Space                      | It becomes `مرحبا`, and the keyboard switches to Arabic.                      | U M |
+| S41 | Correct words in either language                            | Left untouched.                                                               | U   |
+| S42 | After an auto-fix, press the shortcut with nothing selected | Your original word comes back and joins My words, so it won't be fixed again. | U M |
+| S43 | A click, Alt+Tab, a shortcut or an arrow key mid-word       | The word buffer resets. Text elsewhere is never deleted.                      | U M |
+| S44 | A wrong word followed by Enter                              | Not fixed (the message is already sent). Documented.                          | U D |
+| S45 | Typing in a password field (Edge, Chrome, Windows dialogs)  | Auto mode pauses there.                                                       | M   |
+| S46 | Switch back to Manual                                       | The keyboard hook is removed.                                                 | M   |
+| S47 | A word that's in My words                                   | Never auto-fixed.                                                             | U   |
+
+## E · Interface
+
+| ID  | Given → When                        | Then                                                                                | By  |
+| --- | ----------------------------------- | ----------------------------------------------------------------------------------- | --- |
+| S50 | General → Language → العربية        | The whole window mirrors right-to-left at once, Arabic text in Calibri, no restart. | M   |
+| S51 | The Keyboard tab in Arabic          | The key template keeps physical key order.                                          | M   |
+| S52 | Language = System on Arabic Windows | Miftah opens in Arabic.                                                             | M   |
+| S53 | Theme set to Light, Dark or System  | Switches instantly. System follows Windows.                                         | M   |
+| S54 | Turn on a Windows contrast theme    | Contrast colors are used. Icons, borders and focus rings stay visible.              | M   |
+| S55 | Use only the keyboard               | Every tab, control and the recorder is reachable, with a visible focus ring.        | M   |
+| S56 | Narrator on                         | Tab and control names are read in the current language.                             | M   |
+| S57 | Every build                         | Every string exists in both `en.json` and `ar.json`.                                | U   |
+| S58 | Close the window                    | Miftah stays in the tray. Opening it again returns to the last tab.                 | M   |
+
+## F · Performance and privacy
+
+| ID  | Given → When                     | Then                                                                                      | By  |
+| --- | -------------------------------- | ----------------------------------------------------------------------------------------- | --- |
+| S60 | Manual mode, window closed, idle | Under 15 MB of RAM, 0% CPU, no keyboard hook.                                             | M   |
+| S61 | Close the window                 | WebView2 processes exit within seconds.                                                   | M   |
+| S62 | A week of normal use             | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile. | M   |
+| S63 | Update checks off                | Miftah makes no network requests at all.                                                  | M   |
+| S64 | Benchmarks                       | Converting 1,000 characters takes under 5 ms; Auto mode spends under 50 µs per key.       | U   |
+
+## G · Updates and delivery
+
+| ID  | Given → When                              | Then                                                                                     | By  |
+| --- | ----------------------------------------- | ---------------------------------------------------------------------------------------- | --- |
+| S70 | A newer release is published              | General tab and tray say "Restart to update". After restart: new version, same settings. | M   |
+| S71 | An update file with a bad signature       | Rejected. The current version keeps running.                                             | M   |
+| S72 | `winget install Miftah.Miftah`            | Installs the latest release.                                                             | M   |
+| S73 | Start with Windows on, then sign in again | Miftah starts quietly in the tray. Turning it off removes it.                            | M   |
+| S74 | Uninstall                                 | The app is removed. Settings are removed only if you tick the box.                       | M   |
+
+## H · Errors and recovery
+
+| ID  | Given → When                                     | Then                                                                                            | By  |
+| --- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- | --- |
+| S80 | `settings.json` is damaged                       | Kept as `settings.bak.json`, defaults loaded, a notice on Home.                                 | U M |
+| S81 | A layout from your pair was removed from Windows | The Keyboard tab warns and asks for a new pair.                                                 | M   |
+| S82 | A word pack is missing or damaged                | Conversion still works (لا falls back to B). Auto mode is off for that language, with a reason. | U   |
+| S83 | An internal error during a shortcut or keystroke | Caught. Nothing is typed. Miftah keeps running.                                                 | U   |

@@ -1,5 +1,59 @@
 # Miftah · مفتاح
 
-Convert text typed in the wrong keyboard layout, English ⇄ Arabic, with one shortcut.
+Typed a sentence in the wrong keyboard layout? Select it, press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>,
+and Miftah turns it into what you meant and switches your keyboard.
 
-> Work in progress. See the plan in [docs/](docs/) once FR-0 lands.
+| You typed (wrong layout) | Miftah gives you   |
+| ------------------------ | ------------------ |
+| `lvpfh hgsghl ugd;l`     | مرحبا السلام عليكم |
+| `اثممخ`                  | hello              |
+
+> **Status:** in development. The first release (v0.1.0) is planned; see the
+> [milestones](#roadmap).
+
+## Features (v0.1.0)
+
+- **Manual mode (default):** select text and press the shortcut. Miftah never watches your typing.
+- **Auto mode (opt-in):** fixes each mistyped word when you press Space, and pauses in password
+  fields.
+- **Your keyboard, verified:** Miftah reads your two layouts from Windows and shows them on a key
+  template you can check and edit.
+- **Smart about لا:** ambiguous keys are resolved with English and Arabic word packs.
+- **Options:** custom shortcut, number conversion (1 2 3 ⇄ ١ ٢ ٣), switch keyboard after
+  converting, "My words" that are never converted.
+- **Interface:** English and Arabic (fully mirrored), light, dark and Windows contrast themes.
+- **Light:** under 15 MB of memory when idle, no telemetry, no files beyond your settings.
+
+## Development
+
+Requirements: Windows 10/11, [Node.js](https://nodejs.org) 22+,
+[Rust](https://rustup.rs) (stable, MSVC), Visual Studio Build Tools with the C++ workload, and
+WebView2 (built into Windows 11).
+
+```sh
+npm install          # also installs the git hooks
+npm run tauri dev    # run the app
+npm test             # UI and guardrail tests
+cargo test --workspace
+```
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [git workflow](docs/git-workflow.md) before
+opening a pull request.
+
+## Documentation
+
+- [Flows](docs/flows.md): every behaviour as a diagram
+- [User scenarios](docs/scenarios.md): acceptance criteria
+- [Architecture decisions](docs/adr/)
+- [Manual test checklist](docs/manual-test-checklist.md)
+
+## Roadmap
+
+FR-0 foundation → FR-1 app shell → FR-2 keyboard layouts → FR-3/4 conversion engine and word packs →
+FR-5/6/7 manual conversion, custom shortcut, numbers → FR-8/9 Auto mode and password pause →
+FR-10/11 Arabic interface and themes → FR-12 installer, updates and winget → v0.1.0.
+
+## License
+
+Code: [MIT](LICENSE). Word lists in `packs/`: derived from
+[FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0.
