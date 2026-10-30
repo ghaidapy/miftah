@@ -1,0 +1,10 @@
+{
+  "description": "Window classes of terminals, where the conversion shortcut sends nothing: Ctrl+C there stops the running program, and a paste lands at the prompt, where line breaks run as commands (FR-5.1, ADR 0003, S29).",
+  "windowClasses": [
+    "CASCADIA_HOSTING_WINDOW_CLASS",
+    "ConsoleWindowClass",
+    "mintty",
+    "PuTTY",
+    "VirtualConsoleClass"
+  ]
+}

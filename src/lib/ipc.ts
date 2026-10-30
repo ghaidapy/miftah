@@ -23,7 +23,7 @@ export interface SettingsView {
 }
 
 /** What the window tells the user after a press of the shortcut (F3). */
-export type Notice = "selectFirst" | "adminApp" | "chooseKeyboards" | "convertFailed";
+export type Notice = "selectFirst" | "adminApp" | "terminal" | "chooseKeyboards" | "convertFailed";
 
 /** The UI's only copy of the defaults (the app's own live in settings.rs). */
 export const DEFAULT_UI: Readonly<UiSettings> = {

@@ -25,6 +25,8 @@ pub enum Notice {
     SelectFirst,
     /// The app runs as administrator (S24).
     AdminApp,
+    /// A terminal window (S29).
+    Terminal,
     ChooseKeyboards,
     ConvertFailed,
 }
@@ -101,9 +103,7 @@ fn start_worker(app: AppHandle) -> Sender<()> {
                 // (S83).
                 let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
                     let state = app.state::<AppState>();
-                    manual::convert_selection(&desktop, |text| {
-                        commands::conversion(&state, text).ok()
-                    })
+                    manual::convert_selection(&desktop, commands::converter(&state).ok())
                 }))
                 .unwrap_or(Outcome::Failed);
                 app.state::<AppState>()
@@ -134,6 +134,7 @@ fn report(app: &AppHandle, outcome: Outcome) {
             first.then_some(Notice::SelectFirst)
         }
         Outcome::AdminApp => Some(Notice::AdminApp),
+        Outcome::Terminal => Some(Notice::Terminal),
         Outcome::NoKeyboards => Some(Notice::ChooseKeyboards),
         Outcome::Failed => Some(Notice::ConvertFailed),
         Outcome::Converted { .. } | Outcome::Unchanged | Outcome::KeysHeld => None,

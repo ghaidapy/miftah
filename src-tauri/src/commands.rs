@@ -200,11 +200,13 @@ pub struct ConvertView {
     target: Option<String>,
 }
 
-/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). The word
-/// pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4.1); without
-/// one the one-key reading wins. My words stay as typed (FR-4.2). Used by the Try it box and the
-/// shortcut alike.
-pub fn conversion(state: &AppState, text: &str) -> Result<convert::Conversion, KeyboardError> {
+/// Prepares converting text to the other keyboard of the pair, with the user's key edits (FR-3).
+/// The word pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4.1);
+/// without one the one-key reading wins. My words stay as typed (FR-4.2). Used by the Try it box
+/// and the shortcut alike; fails when there's no pair of keyboards to convert between.
+pub fn converter(
+    state: &AppState,
+) -> Result<impl Fn(&str) -> convert::Conversion + '_, KeyboardError> {
     let settings = state.settings();
     let keymaps =
         keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)?;
@@ -213,12 +215,9 @@ pub fn conversion(state: &AppState, text: &str) -> Result<convert::Conversion, K
     });
     let layouts = keymaps.map(convert::Layout::new);
     let mine = state.my_words();
-    Ok(convert::convert_keeping(
-        text,
-        &layouts,
-        lexicons,
-        &|token| mine.contains(token),
-    ))
+    Ok(move |text: &str| {
+        convert::convert_keeping(text, &layouts, lexicons, &|token| mine.contains(token))
+    })
 }
 
 /// The Try it box (FR-3). Async, so it runs off the main thread and a long paste can't stall the
@@ -226,7 +225,7 @@ pub fn conversion(state: &AppState, text: &str) -> Result<convert::Conversion, K
 #[tauri::command]
 pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
     let settings = state.settings();
-    let result = conversion(&state, &text).map_err(|error| error.to_string())?;
+    let result = converter(&state).map_err(|error| error.to_string())?(&text);
     let target = result
         .target
         .and_then(|index| settings.keyboard.pair.as_ref()?.get(index))

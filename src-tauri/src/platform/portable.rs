@@ -20,10 +20,13 @@ impl NoDesktop {
 impl Desktop for NoDesktop {
     type Saved = ();
 
-    fn wait_for_modifiers(&self, _timeout: Duration) -> bool {
+    fn wait_for_keys(&self, _timeout: Duration) -> bool {
         true
     }
     fn target_is_elevated(&self) -> bool {
+        false
+    }
+    fn target_is_terminal(&self) -> bool {
         false
     }
     fn read_selection(&self) -> Selection {
