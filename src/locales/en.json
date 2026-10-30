@@ -62,6 +62,19 @@
       "unknownKey": "That key isn't on the keyboard template."
     }
   },
+  "words": {
+    "title": "Word packs",
+    "intro": "Miftah checks these word lists to choose between possible readings of your text, for example whether لا was typed as B or as G then H.",
+    "details": "{count} words · {source}, {author} · {license}",
+    "none": "No word packs were found, so ambiguous keys use the one-key reading. Reinstall Miftah to restore them.",
+    "problem": {
+      "missing": "This pack's word file is missing. Reinstall Miftah to restore it.",
+      "damaged": "This pack's word file is damaged. Reinstall Miftah to restore it."
+    },
+    "errors": {
+      "unknownPack": "That word pack isn't installed."
+    }
+  },
   "placeholder": {
     "soon": "This section arrives in a later update."
   },

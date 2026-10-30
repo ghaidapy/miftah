@@ -15,6 +15,7 @@ Tauri 2: pure Rust logic in `crates/miftah-core`, Windows integration in `src-ta
 | Rust format / lint | `cargo fmt --all` · `cargo clippy --workspace --all-targets -- -D warnings` |
 | Rust tests         | `cargo test --workspace`                                                    |
 | Installer          | `npm run tauri build`                                                       |
+| Rebuild word packs | `cargo xtask build-packs` (see [packs/README.md](packs/README.md))          |
 
 Rust lives in `%USERPROFILE%\.cargo\bin`; prepend it to `PATH` in shells that started before
 rustup was installed.

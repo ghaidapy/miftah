@@ -1,0 +1,31 @@
+{
+  "id": "ar",
+  "language": "ar",
+  "name": {
+    "en": "Arabic",
+    "ar": "العربية"
+  },
+  "normalization": {
+    "remove": ["\u064B-\u065F", "\u0670", "\u0640"],
+    "replace": {
+      "\u0623": "\u0627",
+      "\u0625": "\u0627",
+      "\u0622": "\u0627",
+      "\u0671": "\u0627",
+      "\u0649": "\u064A",
+      "\u0629": "\u0647"
+    },
+    "letters": ["\u0621-\u063A", "\u0641-\u064A"]
+  },
+  "source": {
+    "name": "FrequencyWords (OpenSubtitles 2018)",
+    "author": "Hermit Dave",
+    "url": "https://github.com/hermitdave/FrequencyWords",
+    "license": "CC BY-SA 4.0"
+  },
+  "build": {
+    "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/ar/ar_full.txt",
+    "sha256": "ebb36aeae78e609adc552b32ec91ff2490e1170f8b244d22eef9952d2096d610",
+    "limit": 150000
+  }
+}

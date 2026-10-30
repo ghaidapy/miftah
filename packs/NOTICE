@@ -1,0 +1,14 @@
+Miftah word packs
+
+The word lists in this folder (en/words.fst, ar/words.fst) are adapted from FrequencyWords by
+Hermit Dave, https://github.com/hermitdave/FrequencyWords, commit
+525f9b560de45753a5ea01069454e72e9aa541c6 (content/2018, built from OpenSubtitles 2018).
+
+FrequencyWords content is licensed under the Creative Commons Attribution-ShareAlike 4.0
+International license (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/.
+These adapted lists are shared under the same license.
+
+Changes: words were normalized as each pack's manifest.json describes (lower case for English;
+Arabic diacritics and tatweel removed and letter variants unified), split into letter runs, cut to
+the most frequent 50,000 (English) or 150,000 (Arabic) entries, and stored as a finite-state map
+from each word to its frequency rank. The frequency counts themselves are not included.

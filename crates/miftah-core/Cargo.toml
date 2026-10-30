@@ -11,6 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
+fst = "0.4.7"
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

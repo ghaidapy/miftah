@@ -1,5 +1,6 @@
 //! User settings: one versioned JSON file, written atomically and only when something changes.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -77,6 +78,13 @@ pub struct KeyboardSettings {
     pub reviewed: bool,
 }
 
+/// Word packs the user turned off (FR-4). Every other pack is on, including ones added later.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WordsSettings {
+    pub disabled_packs: BTreeSet<String>,
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -84,6 +92,7 @@ pub struct Settings {
     pub version: u32,
     pub ui: UiSettings,
     pub keyboard: KeyboardSettings,
+    pub words: WordsSettings,
 }
 
 impl Default for Settings {
@@ -92,6 +101,7 @@ impl Default for Settings {
             version: CURRENT_VERSION,
             ui: UiSettings::default(),
             keyboard: KeyboardSettings::default(),
+            words: WordsSettings::default(),
         }
     }
 }

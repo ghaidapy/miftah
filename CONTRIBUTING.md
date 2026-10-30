@@ -7,6 +7,9 @@
 2. `npm install`. This also installs the git hooks that enforce the workflow.
 3. `npm run tauri dev` to run the app.
 
+A running Miftah keeps its word packs memory-mapped, and Windows won't let the build copy over
+them. Quit Miftah from the tray before a build that changes `packs/`.
+
 ## Workflow
 
 Every change follows [docs/git-workflow.md](docs/git-workflow.md):

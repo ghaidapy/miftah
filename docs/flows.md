@@ -155,7 +155,7 @@ flowchart TD
   MANY --> RENDER
   RENDER --> PICK{"More than one candidate?"}
   PICK -->|no| DIG
-  PICK -->|yes| SCORE["Keep the known word with the best rank. None known: fewest keys"]
+  PICK -->|yes| SCORE["Keep the reading the target keyboard's word pack knows (the pack of the letters it types, if on), the most common first. None known: fewest keys"]
   SCORE --> DIG{"Convert numbers on?"}
   DIG -->|yes| NUM["0-9 to ٠-٩ toward Arabic, ٠-٩ and ۰-۹ to 0-9 toward English"] --> NEXT
   DIG -->|no| NEXT{"More words?"}
