@@ -47,14 +47,16 @@ Windows clipboard history.
     Miftah right after such a busy spell can drop an offer nobody took.
   - The clipboard is marked as Miftah's before Ctrl+V, so a copy the user makes while the app
     pastes is theirs and is never overwritten.
-- Miftah's paste carries `ExcludeClipboardContentFromMonitorProcessing` and `Clipboard Viewer
-Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
+- Miftah's paste carries `ExcludeClipboardContentFromMonitorProcessing` and
+  `Clipboard Viewer Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
   `CanUploadToCloudClipboard` set to 0 (for Windows). The user's original, put back, carries only
   the last two, so clipboard tools and remote-desktop clipboard sharing still see it. The
   clipboard is put back while it still holds Miftah's text or is still owned by Miftah's window,
-  even if something re-set that same text meanwhile (maintainer QA found the converted text left on the clipboard after a paste in
-  Notepad, which some process had re-set). A tool that re-sets the text without these markers
-  can still add it to Win+V history.
+  even if something re-set that same text meanwhile (maintainer QA found the converted text left
+  on the clipboard after a paste in Notepad, which some process had re-set). A tool that re-sets
+  the text without these markers can still add it to Win+V history. Such a re-set also ends
+  Miftah's offer, so the wait for the paste never ends early on that: it would put the original
+  back before the app pastes.
 - **Terminals are left alone** (S29). There Ctrl+C stops the running program and a paste lands at
   the prompt, where line breaks run as commands. Their window classes are data
   (`data/terminal-windows.json`); in them the shortcut sends nothing and the window explains why.
