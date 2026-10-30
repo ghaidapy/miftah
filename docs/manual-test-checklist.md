@@ -62,12 +62,13 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 ## D · Auto mode
 
-- [ ] S48 Auto mode in Windows 11 Notepad: `lvpfh` + Space is pasted as `مرحبا`, the clipboard is
-      put back, and Win+V history doesn't show it
-- [ ] S49 Auto mode: press Ctrl or a letter right after Space on a wrong word: nothing is deleted
+- [ ] S48 Auto mode in Windows 11 Notepad: `lvpfh` + Space is pasted as `مرحبا`, the keyboard
+      switches to Arabic after it, the clipboard is put back, and Win+V history doesn't show it
+- [ ] S49 Auto mode in Word: a wrong word at the start of a sentence (capitalized by AutoCorrect)
+      is still fixed; a word the app changed otherwise is left alone
 - [ ] Auto mode in apps the FR-8.2 test didn't cover: Chrome, Teams, VS Code, Firefox, Gmail or
-      Google Docs, a WPF app (e.g. Visual Studio Installer), a store app (Sticky Notes), and with
-      text suggestions on
+      Google Docs, a WPF app (e.g. Visual Studio Installer), a store app hosted by
+      ApplicationFrameHost (the search box in Windows Settings), and with text suggestions on
 - [ ] S40 `lvpfh` + Space → `مرحبا`, keyboard switches
 - [ ] S42 Shortcut after an auto-fix restores the word and adds it to My words
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
