@@ -220,8 +220,8 @@ flowchart TD
   KB -->|yes| ADD["Add it to the word buffer"] --> PASS
   KB -->|"no, or not one of your two"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
   CLS -->|Backspace| BS{"Buffer empty?"}
-  BS -->|no| POP["Remove the last key"] --> PASS
-  BS -->|yes| RST
+  BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
+  BS -->|"yes, or right after a word"| SKIPB["Skip the next word (right after a word: the word is typed on)"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
   CLS -->|"Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
 ```
@@ -243,7 +243,9 @@ flowchart TD
   SC -->|no| KEEP
   SC -->|yes| C2{"other is a known word?"}
   C2 -->|no| KEEP
-  C2 -->|yes| FIX["If the screen still shows typed + space: delete it, switch keyboard, replay the keys (FR-8.2 settles how)"]
+  C2 -->|yes| CHK{"After the hook returns: the screen still shows typed + space, and no key came since?"}
+  CHK -->|no| RSET(["Do nothing, start over (reset)"])
+  CHK -->|yes| FIX["Delete it, switch keyboard, replay the keys (FR-8.2 settles how)"]
   FIX --> REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
 ```
@@ -257,7 +259,7 @@ flowchart TD
   LW -->|yes| WAS{"How was it last changed?"}
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
-  WAS -->|"by this shortcut"| FLIP["Flip back, and remove the My words entry if one was added"]
+  WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
   UNDO --> T["Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
@@ -285,9 +287,9 @@ stateDiagram-v2
   AfterFix --> Typing: key
   Toggled --> Typing: key
   Empty --> Skip: Backspace
-  AfterWord --> Skip: Backspace
-  AfterFix --> Skip: Backspace
-  Toggled --> Skip: Backspace
+  AfterWord --> Typing: Backspace (the word, as it shows)
+  AfterFix --> Typing: Backspace (the word, as it shows)
+  Toggled --> Typing: Backspace (the word, as it shows)
   Skip --> Empty: Space or reset
   AfterWord --> Empty: Space again, or reset
   AfterFix --> Empty: Space again, or reset

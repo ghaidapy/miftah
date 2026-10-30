@@ -2,8 +2,9 @@
 //! typed, decides on Space whether it was typed in the wrong layout, and remembers the last word
 //! so the shortcut can undo or convert it.
 //!
-//! Pure: the app's keyboard hook sorts each key (F7) and tells the engine about it; the engine
-//! returns a [`Replace`] for the app to carry out. It works with the keys that were pressed, not
+//! Pure: the app's keyboard hook sorts each key (F7) and tells the engine about it, in the order
+//! the keys come (each call takes microseconds); the engine returns a [`Replace`] for the app to
+//! carry out once the hook has returned. It works with the keys that were pressed, not
 //! with text, so a fix types exactly what those keys type on the other keyboard. Whenever it can't
 //! be sure what's on screen (the keyboard changed mid-word, a Backspace reached earlier text), it
 //! skips the word rather than guess: it never deletes text it didn't see typed.
@@ -33,10 +34,16 @@ pub struct Context<'a> {
 
 /// A change to the text just before the cursor: if it ends with `expect` (a word and the space
 /// after it), delete that, switch to keyboard `layout`, and type `keys` there followed by a space.
-/// `text` is what that types, space included. The app checks `expect` against the screen first
-/// and does nothing when they differ (an app's autocorrect changed the word, say).
+/// `text` is what that types, space included.
+///
+/// The app checks `expect` against the screen first. When they differ (an app's autocorrect
+/// changed the word, say) it applies nothing, My words included, and calls [`Engine::reset`]. Right
+/// before sending anything it also checks [`Engine::last_word`] is still `word`: a key typed in
+/// between means the cursor moved on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replace {
+    /// Which word this is about, for [`Engine::last_word`].
+    pub word: u64,
     pub expect: String,
     pub layout: usize,
     pub keys: Vec<Key>,
@@ -48,7 +55,9 @@ pub struct Replace {
 }
 
 impl Replace {
-    /// How many characters to delete: those of `expect`.
+    /// How many characters to delete: the code points of `expect`. Deleting must remove exactly
+    /// those; an app that deletes a letter and its marks with one Backspace needs another way
+    /// (FR-8.2).
     pub fn erase(&self) -> usize {
         self.expect.chars().count()
     }
@@ -57,6 +66,8 @@ impl Replace {
 /// The word just before the cursor, followed by one space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct LastWord {
+    /// Counts words, so a Replace can be matched to the word it's about.
+    serial: u64,
     keys: Vec<Key>,
     /// The keyboard the word was typed on, and the one whose text is on screen now.
     typed: usize,
@@ -86,6 +97,8 @@ enum State {
 #[derive(Debug, Default)]
 pub struct Engine {
     state: State,
+    /// The serial of the last word that reached After.
+    words: u64,
 }
 
 impl Engine {
@@ -113,10 +126,17 @@ impl Engine {
         }
     }
 
-    /// Backspace takes back the last key of the word. Anything else it deletes (part of a key
+    /// Backspace takes back the last key of the word. Right after a word, it deletes the space
+    /// and the word is being typed again, as it shows. Anything else it deletes (part of a key
     /// that typed several characters, like لا, or text before the word) leaves the screen
     /// uncertain, so the word is skipped.
     pub fn backspace(&mut self, context: &Context<'_>) {
+        if let State::After(last) = &mut self.state {
+            let keys = std::mem::take(&mut last.keys);
+            let layout = last.shown;
+            self.state = State::Typing { keys, layout };
+            return;
+        }
         if let State::Typing { keys, layout } = &mut self.state {
             let popped = keys.pop();
             let whole = popped.is_some_and(|key| {
@@ -142,8 +162,8 @@ impl Engine {
         self.state = State::Empty;
     }
 
-    /// Space (F8): decides on the word just typed, and returns the fix to make, if any. Call it
-    /// once the space has reached the app: from a keyboard hook, after the hook has returned.
+    /// Space (F8): decides on the word just typed, and returns the fix to make, if any. The fix is
+    /// carried out once the space has reached the app: after the keyboard hook has returned.
     pub fn space(&mut self, context: &Context<'_>) -> Option<Replace> {
         let State::Typing { keys, layout } = std::mem::take(&mut self.state) else {
             return None;
@@ -152,7 +172,10 @@ impl Engine {
         let typed = text(&keys, &context.layouts[layout]);
         let converted = text(&keys, &context.layouts[other]);
         let fix = should_fix(&keys, &typed, &converted, layout, context);
+        self.words += 1;
+        let word = self.words;
         self.state = State::After(LastWord {
+            serial: word,
             keys: keys.clone(),
             typed: layout,
             shown: if fix { other } else { layout },
@@ -160,6 +183,7 @@ impl Engine {
             remembered: false,
         });
         fix.then(|| Replace {
+            word,
             expect: typed + " ",
             layout: other,
             keys,
@@ -190,6 +214,7 @@ impl Engine {
         last.remembered = last.fixed && showing_typed;
         last.shown = to;
         Some(Replace {
+            word: last.serial,
             expect: shown + " ",
             layout: to,
             keys: last.keys.clone(),
@@ -197,6 +222,17 @@ impl Engine {
             remember,
             forget,
         })
+    }
+}
+
+impl Engine {
+    /// The word just before the cursor, if it's still there: a [`Replace`] about another word, or
+    /// one made before a key moved the cursor on, must not be sent.
+    pub fn last_word(&self) -> Option<u64> {
+        match &self.state {
+            State::After(last) => Some(last.serial),
+            _ => None,
+        }
     }
 }
 
@@ -448,17 +484,6 @@ mod tests {
         engine.backspace(&setup.context());
         assert_eq!(setup.type_word(&mut engine, "خ", 1), None);
 
-        // Past the space after a word: what follows is glued to that word.
-        let mut engine = Engine::new();
-        setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
-        engine.backspace(&setup.context());
-        assert_eq!(
-            engine.shortcut(&setup.context()),
-            None,
-            "the space was deleted"
-        );
-        assert_eq!(setup.type_word(&mut engine, "مرحبا", 1), None);
-
         // Into whatever was there before (after a click, say).
         let mut engine = Engine::new();
         engine.backspace(&setup.context());
@@ -467,6 +492,48 @@ mod tests {
             setup.type_word(&mut engine, "lvpfh", 0).is_some(),
             "a space ends the skip"
         );
+    }
+
+    #[test]
+    fn backspace_over_the_space_goes_back_into_the_word_as_it_shows() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        setup.type_word(&mut engine, "hello", 0);
+        engine.backspace(&setup.context());
+        assert_eq!(
+            engine.shortcut(&setup.context()),
+            None,
+            "the space was deleted"
+        );
+        engine.backspace(&setup.context());
+        let fix = setup.type_word(&mut engine, "w", 0);
+        assert_eq!(fix, None, "hellw is typed on, as one word");
+
+        // After a fix the word shows in Arabic, so it goes on in Arabic.
+        let mut engine = Engine::new();
+        setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.backspace(&setup.context());
+        engine.key(setup.keys("x", 0)[0], Some(0));
+        assert_eq!(
+            engine.space(&setup.context()),
+            None,
+            "typed on two keyboards"
+        );
+    }
+
+    #[test]
+    fn a_replace_names_its_word_and_goes_stale_once_typing_moves_on() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        assert_eq!(engine.last_word(), Some(fix.word));
+        let undo = engine.shortcut(&setup.context()).expect("undo");
+        assert_eq!(undo.word, fix.word, "the same word");
+        setup.press(&mut engine, "x", 0);
+        assert_eq!(engine.last_word(), None, "the cursor moved on");
+        assert_eq!(engine.space(&setup.context()), None, "x is kept");
+        let next = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        assert_ne!(next.word, fix.word);
     }
 
     #[test]
