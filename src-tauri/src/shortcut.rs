@@ -3,7 +3,7 @@
 //! runs the manual-conversion flow (F3) and reports what the user needs to know.
 
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::manual::{self, Outcome};
-use crate::platform::SystemDesktop;
+use crate::platform::{self, SystemDesktop};
 use crate::{AppState, commands, lock, window};
 
 /// What the window tells the user after a press of the shortcut.
@@ -39,6 +39,8 @@ pub struct Shortcut {
     /// A conversion is running: a press meanwhile is ignored.
     converting: AtomicBool,
     worker: OnceLock<Sender<()>>,
+    /// The worker's thread id, to wake it for a press; 0 until it has started.
+    worker_thread: AtomicU32,
     /// A notice waiting for the window to show it.
     notice: Mutex<Option<Notice>>,
 }
@@ -87,19 +89,27 @@ fn pressed(app: &AppHandle) {
         .get_or_init(|| start_worker(app.clone()));
     if worker.send(()).is_err() {
         state.shortcut.converting.store(false, Ordering::Release);
+        return;
     }
+    // A worker that hasn't started yet finds the press as it starts.
+    platform::wake(state.shortcut.worker_thread.load(Ordering::Acquire));
 }
 
-/// A thread that waits for presses, with no work at all in between. UI Automation and the
-/// clipboard are used from it only.
+/// A thread that sleeps until a press, with no work at all in between beyond answering requests
+/// for a paste it still has on the clipboard. UI Automation and the clipboard are used from it
+/// only.
 fn start_worker(app: AppHandle) -> Sender<()> {
     let (sender, presses) = mpsc::channel::<()>();
     let _ = thread::Builder::new()
         .name("miftah-convert".to_owned())
         .spawn(move || {
             let desktop = SystemDesktop::new();
-            for () in presses {
-                // A failure anywhere is caught: nothing more is typed and Miftah keeps running
+            app.state::<AppState>()
+                .shortcut
+                .worker_thread
+                .store(platform::current_thread(), Ordering::Release);
+            while let Some(()) = platform::wait_for_press(&presses) {
+                // A failure anywhere is caught: nothing more is sent and Miftah keeps running
                 // (S83).
                 let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
                     let state = app.state::<AppState>();

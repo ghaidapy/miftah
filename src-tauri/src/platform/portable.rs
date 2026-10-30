@@ -1,6 +1,7 @@
 //! Stand-ins for non-Windows builds, so the crate still compiles and its pure logic can be tested
 //! anywhere. Miftah itself only runs on Windows.
 
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use miftah_core::keymap::{Keymap, ScanCode};
@@ -53,3 +54,14 @@ pub fn detect_keymap(_hkl: isize, _keys: impl Iterator<Item = ScanCode>) -> Keym
 }
 
 pub fn open_language_settings() {}
+
+pub fn current_thread() -> u32 {
+    0
+}
+
+/// No window to answer for, so the worker simply blocks until the next press.
+pub fn wait_for_press(presses: &Receiver<()>) -> Option<()> {
+    presses.recv().ok()
+}
+
+pub fn wake(_thread: u32) {}
