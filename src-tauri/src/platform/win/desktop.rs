@@ -514,10 +514,11 @@ fn program_name(window: HWND) -> Option<String> {
 
 /// Whether any key is down, mouse buttons aside: the shortcut's own, whichever it is (FR-6), and
 /// any other, since a key held while Miftah presses Ctrl would make a Ctrl shortcut of its own
-/// (Ctrl+A, say). Windows' stand-ins for typed characters and input-method keys don't count.
+/// (Ctrl+A, say). Input-method and lock keys don't count, as some stay "down" while their mode is
+/// on (Kana), and nor do Windows' stand-ins for typed characters.
 fn any_key_down() -> bool {
     (0x08..=0xFE)
-        .filter(|&code| !matches!(code, 0xE5 | 0xE7))
+        .filter(|&code| !matches!(code, 0x15..=0x1A | 0x1C..=0x1F | 0xE5 | 0xE7 | 0xF0..=0xF5))
         .any(|code| is_down(VIRTUAL_KEY(code)))
 }
 
