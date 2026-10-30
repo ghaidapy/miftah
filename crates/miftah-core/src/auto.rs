@@ -76,6 +76,8 @@ struct LastWord {
     fixed: bool,
     /// The typed word is in My words because the shortcut put it there.
     remembered: bool,
+    /// The shortcut changed it: what shows is the user's choice, never fixed again on its own.
+    chosen: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -83,10 +85,12 @@ enum State {
     /// Nothing typed since a word boundary.
     #[default]
     Empty,
-    /// A word being typed on one keyboard of the pair.
+    /// A word being typed on one keyboard of the pair. `settled`: a word the shortcut chose,
+    /// typed on after a Backspace; Space keeps it as it is.
     Typing {
         keys: Vec<Key>,
         layout: usize,
+        settled: bool,
     },
     /// What's on screen is uncertain until the next word boundary: nothing is fixed.
     Skip,
@@ -115,12 +119,15 @@ impl Engine {
             return;
         };
         match &mut self.state {
-            State::Typing { keys, layout: word } if *word == layout => keys.push(key),
+            State::Typing {
+                keys, layout: word, ..
+            } if *word == layout => keys.push(key),
             State::Typing { .. } | State::Skip => self.state = State::Skip,
             State::Empty | State::After(_) => {
                 self.state = State::Typing {
                     keys: vec![key],
                     layout,
+                    settled: false,
                 }
             }
         }
@@ -132,12 +139,14 @@ impl Engine {
     /// uncertain, so the word is skipped.
     pub fn backspace(&mut self, context: &Context<'_>) {
         if let State::After(last) = &mut self.state {
-            let keys = std::mem::take(&mut last.keys);
-            let layout = last.shown;
-            self.state = State::Typing { keys, layout };
+            self.state = State::Typing {
+                keys: std::mem::take(&mut last.keys),
+                layout: last.shown,
+                settled: last.chosen,
+            };
             return;
         }
-        if let State::Typing { keys, layout } = &mut self.state {
+        if let State::Typing { keys, layout, .. } = &mut self.state {
             let popped = keys.pop();
             let whole = popped.is_some_and(|key| {
                 context.layouts[*layout]
@@ -165,13 +174,18 @@ impl Engine {
     /// Space (F8): decides on the word just typed, and returns the fix to make, if any. The fix is
     /// carried out once the space has reached the app: after the keyboard hook has returned.
     pub fn space(&mut self, context: &Context<'_>) -> Option<Replace> {
-        let State::Typing { keys, layout } = std::mem::take(&mut self.state) else {
+        let State::Typing {
+            keys,
+            layout,
+            settled,
+        } = std::mem::take(&mut self.state)
+        else {
             return None;
         };
         let other = 1 - layout;
         let typed = text(&keys, &context.layouts[layout]);
         let converted = text(&keys, &context.layouts[other]);
-        let fix = should_fix(&keys, &typed, &converted, layout, context);
+        let fix = !settled && should_fix(&keys, &typed, &converted, layout, context);
         self.words += 1;
         let word = self.words;
         self.state = State::After(LastWord {
@@ -181,6 +195,7 @@ impl Engine {
             shown: if fix { other } else { layout },
             fixed: fix,
             remembered: false,
+            chosen: settled,
         });
         fix.then(|| Replace {
             word,
@@ -213,6 +228,7 @@ impl Engine {
         };
         last.remembered = last.fixed && showing_typed;
         last.shown = to;
+        last.chosen = true;
         Some(Replace {
             word: last.serial,
             expect: shown + " ",
@@ -518,6 +534,24 @@ mod tests {
             engine.space(&setup.context()),
             None,
             "typed on two keyboards"
+        );
+    }
+
+    #[test]
+    fn a_word_the_shortcut_chose_keeps_that_choice_when_edited() {
+        // hello kept, flipped to اثممخ by the shortcut, then Backspace and Space: not fixed back.
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        assert_eq!(setup.type_word(&mut engine, "hello", 0), None);
+        engine.shortcut(&setup.context()).expect("converted");
+        engine.backspace(&setup.context());
+        assert_eq!(engine.space(&setup.context()), None);
+        assert!(engine.last_word().is_some(), "still the last word");
+        engine.backspace(&setup.context());
+        assert_eq!(
+            engine.space(&setup.context()),
+            None,
+            "still the user's choice"
         );
     }
 

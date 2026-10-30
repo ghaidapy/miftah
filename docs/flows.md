@@ -300,7 +300,8 @@ stateDiagram-v2
 A fix carries the exact text it expects before the cursor (the word and its space); the app
 checks it on screen before deleting anything, and does nothing if it differs. Undoing a fix puts
 the word you typed in My words; flipping back takes it out, and it goes back in whenever the typed
-word shows again. The engine works with the keys pressed, so a fix or an undo types exactly what
+word shows again. A word the shortcut changed keeps that choice when you edit it after a Backspace:
+Space doesn't fix it back. The engine works with the keys pressed, so a fix or an undo types exactly what
 those keys type on the other keyboard (FR-8.1).
 
 ## F10 Language and theme
