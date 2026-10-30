@@ -243,15 +243,19 @@ flowchart TD
   SC -->|no| KEEP
   SC -->|yes| C2{"other is a known word?"}
   C2 -->|no| KEEP
-  C2 -->|yes| CHK{"After the hook returns: the screen still shows typed + space, and no key came since?"}
+  C2 -->|yes| MK{"A mark after a letter inside the word?"}
+  MK -->|yes| KEEP
+  MK -->|no| CHK{"After the hook returns: the text before the cursor ends with typed + space at a word start, and no key came since?"}
   CHK -->|no| RSET(["Do nothing, start over (reset)"])
-  CHK -->|yes| SWK{"App switched to the other keyboard within 200 ms? (ADR 0008)"}
+  CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
+  PA -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V; other + space offered on the clipboard. Switch keyboard once the app has read it"]
+  PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
-  SWK -->|yes| PA{"App on the paste list (Windows 11 Notepad)?"}
-  PA -->|no| FIX["One SendInput: Backspaces for typed + space, the same keys, a space"]
-  PA -->|yes| FIXP["Backspaces, then paste other + space, as the shortcut does"]
+  SWK -->|yes| RE{"Right before sending: no key since, same window and focus, no modifier down, Caps Lock off?"}
+  RE -->|no| RSET
+  RE -->|yes| FIX["One SendInput: Backspaces for typed + space, the same keys, a space"]
   FIXP --> AFT
-  FIX --> AFT{"Screen now shows other + space?"}
+  FIX --> AFT{"Within 250 ms the text before the cursor ends with other + space?"}
   AFT -->|no| RSET
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]

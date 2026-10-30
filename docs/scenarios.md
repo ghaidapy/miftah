@@ -59,18 +59,18 @@ Flows are in [flows.md](flows.md).
 
 ## D · Auto mode (opt-in)
 
-| ID  | Given → When                                                                   | Then                                                                          | By  |
-| --- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | --- |
-| S40 | Mode → Auto, then type `lvpfh` + Space                                         | It becomes `مرحبا`, and the keyboard switches to Arabic.                      | U M |
-| S41 | Correct words in either language                                               | Left untouched.                                                               | U   |
-| S42 | After an auto-fix, press the shortcut with nothing selected                    | Your original word comes back and joins My words, so it won't be fixed again. | U M |
-| S43 | A click, Alt+Tab, a shortcut or an arrow key mid-word                          | The word buffer resets. Text elsewhere is never deleted.                      | U M |
-| S44 | A wrong word followed by Enter                                                 | Not fixed (the message is already sent). Documented.                          | U D |
-| S45 | Typing in a password field (Edge, Chrome, Windows dialogs)                     | Auto mode pauses there.                                                       | M   |
-| S46 | Switch back to Manual                                                          | The keyboard hook is removed.                                                 | M   |
-| S47 | A word that's in My words                                                      | Never auto-fixed.                                                             | U   |
-| S48 | Auto mode in Windows 11 Notepad, which drops keys a program sends              | The fix is pasted, as the shortcut pastes, and the clipboard is put back.     | M   |
-| S49 | An app that ignores the keyboard switch, or a word changed by the app on Space | Nothing is deleted; the word stays as typed.                                  | M   |
+| ID  | Given → When                                                                                                                                               | Then                                                                                                                              | By  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --- |
+| S40 | Mode → Auto, then type `lvpfh` + Space                                                                                                                     | It becomes `مرحبا`, and the keyboard switches to Arabic.                                                                          | U M |
+| S41 | Correct words in either language                                                                                                                           | Left untouched.                                                                                                                   | U   |
+| S42 | After an auto-fix, press the shortcut with nothing selected                                                                                                | Your original word comes back and joins My words, so it won't be fixed again.                                                     | U M |
+| S43 | A click, Alt+Tab, a shortcut or an arrow key mid-word                                                                                                      | The word buffer resets. Text elsewhere is never deleted.                                                                          | U M |
+| S44 | A wrong word followed by Enter                                                                                                                             | Not fixed (the message is already sent). Documented.                                                                              | U D |
+| S45 | Typing in a password field (Edge, Chrome, Windows dialogs)                                                                                                 | Auto mode pauses there.                                                                                                           | M   |
+| S46 | Switch back to Manual                                                                                                                                      | The keyboard hook is removed.                                                                                                     | M   |
+| S47 | A word that's in My words                                                                                                                                  | Never auto-fixed.                                                                                                                 | U   |
+| S48 | Auto mode in Windows 11 Notepad, which drops keys a program sends                                                                                          | The fix is pasted, as the shortcut pastes, and the clipboard is put back.                                                         | M   |
+| S49 | An app that ignores the keyboard switch, a word the app changed on Space, a key pressed before the fix is sent, or a fix that doesn't come out as expected | Nothing more is deleted: the word stays as the app shows it, and the shortcut can still convert it. The keyboard may switch late. | M   |
 
 ## E · Interface
 
