@@ -245,8 +245,16 @@ flowchart TD
   C2 -->|no| KEEP
   C2 -->|yes| CHK{"After the hook returns: the screen still shows typed + space, and no key came since?"}
   CHK -->|no| RSET(["Do nothing, start over (reset)"])
-  CHK -->|yes| FIX["Delete it, switch keyboard, replay the keys (FR-8.2 settles how)"]
-  FIX --> REC1["Remember last word: auto-fixed"]
+  CHK -->|yes| SWK{"App switched to the other keyboard within 200 ms? (ADR 0008)"}
+  SWK -->|no| RSET
+  SWK -->|yes| PA{"App on the paste list (Windows 11 Notepad)?"}
+  PA -->|no| FIX["One SendInput: Backspaces for typed + space, the same keys, a space"]
+  PA -->|yes| FIXP["Backspaces, then paste other + space, as the shortcut does"]
+  FIXP --> AFT
+  FIX --> AFT{"Screen now shows other + space?"}
+  AFT -->|no| RSET
+  AFT -->|yes| REC1
+  REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
 ```
 
