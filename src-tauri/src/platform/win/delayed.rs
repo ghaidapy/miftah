@@ -160,8 +160,8 @@ pub fn expect_paste() {
 }
 
 /// Answers requests until a target took the offered text, but no sooner than `minimum`, or until
-/// `timeout`. Returns whether a target took it. Stops early once something else replaced the
-/// offer: the app can't paste Miftah's text any more.
+/// `timeout`. Returns whether a target took it. It keeps waiting when something else replaced the
+/// offer: a clipboard tool may have set the same text again, which the app still has to paste.
 pub fn wait_until_taken(minimum: Duration, timeout: Duration) -> bool {
     let start = Instant::now();
     loop {
@@ -170,7 +170,7 @@ pub fn wait_until_taken(minimum: Duration, timeout: Duration) -> bool {
         if TAKEN.get() && elapsed >= minimum {
             return true;
         }
-        if elapsed >= timeout || !offered() {
+        if elapsed >= timeout {
             return TAKEN.get();
         }
         let until = if TAKEN.get() { minimum } else { timeout };
