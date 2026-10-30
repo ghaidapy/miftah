@@ -12,6 +12,7 @@
   /* Miftah's neon green fills buttons and lit keys, always with black text. As text or a thin
      line it is unreadable on a light surface, so those use a darker green of the same hue. */
   --accent: #09ff00;
+  --accent-hover: #08e000;
   --on-accent: #000;
   --accent-text: #0b7a00;
   --focus: #1a1a1a;
@@ -53,9 +54,11 @@
   color-scheme: dark;
 }
 
-/* A Windows contrast theme wins over everything: use its system colors (S54). */
+/* A Windows contrast theme wins over everything: use its system colors (S54). The doubled
+   :root outranks the dark theme selectors above. Accent fills opt out of forced colors so their
+   HighlightText label stays on Highlight instead of on a Canvas patch. */
 @media (forced-colors: active) {
-  :root {
+  :root:root {
     --bg: Canvas;
     --surface: Canvas;
     --surface-hover: Canvas;
@@ -63,6 +66,7 @@
     --text: CanvasText;
     --text-muted: CanvasText;
     --accent: Highlight;
+    --accent-hover: Highlight;
     --on-accent: HighlightText;
     --accent-text: Highlight;
     --focus: Highlight;
