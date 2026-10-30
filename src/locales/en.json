@@ -85,8 +85,12 @@
     "placeholder": "Type a word",
     "add": "Add",
     "remove": "Remove {word}",
+    "added": "Added {word}",
+    "already": "{word} is already in My words",
+    "removed": "Removed {word}",
     "empty": "No words yet.",
     "errors": {
+      "saveFailed": "Couldn't save My words: {reason}",
       "emptyWord": "Type a word first.",
       "wordHasSpace": "Add one word at a time, without spaces.",
       "wordTooLong": "A word can be at most {max} characters.",

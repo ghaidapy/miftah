@@ -473,12 +473,13 @@ pub(crate) mod tests {
 
     #[test]
     fn s27_my_words_stay_as_typed() {
-        let mine = crate::my_words::MyWords::new(["API".to_owned(), "مفتاح".to_owned()]);
+        let mine = crate::my_words::MyWords::new(["API", "مفتاح", "C++"].map(str::to_owned));
         let keep = |token: &str| mine.contains(token);
         let convert_mine =
             |text: &str| convert_keeping(text, &us_and_arabic(), [&NoLexicon, &NoLexicon], &keep);
         assert_eq!(convert_mine("lvpfh API").text, "مرحبا API");
         assert_eq!(convert_mine("(API), lvpfh").text, "(API), مرحبا");
+        assert_eq!(convert_mine("lvpfh (C++),").text, "مرحبا (C++),");
         assert_eq!(convert_mine("مفتاح اثممخ").text, "مفتاح hello");
         // A kept word isn't counted: the text was converted into Arabic only.
         assert_eq!(convert_mine("API lvpfh").target, Some(1));

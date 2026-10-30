@@ -191,9 +191,8 @@ pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<Co
         packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
     });
     let layouts = keymaps.map(convert::Layout::new);
-    let result = state.with_my_words(|mine| {
-        convert::convert_keeping(&text, &layouts, lexicons, &|token| mine.contains(token))
-    });
+    let mine = state.my_words();
+    let result = convert::convert_keeping(&text, &layouts, lexicons, &|token| mine.contains(token));
     let target = result
         .target
         .and_then(|index| settings.keyboard.pair.as_ref()?.get(index))
@@ -234,7 +233,7 @@ pub struct MyWordsView {
 
 fn my_words_view(state: &AppState) -> MyWordsView {
     MyWordsView {
-        words: state.with_my_words(|mine| mine.words().to_vec()),
+        words: state.my_words().words().to_vec(),
         outcome: state.take_my_words_outcome(),
         max_word_chars: my_words::MAX_WORD_CHARS,
         max_words: my_words::MAX_WORDS,

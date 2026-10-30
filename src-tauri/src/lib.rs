@@ -14,7 +14,7 @@ mod window;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use miftah_core::my_words::MyWords;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
@@ -35,7 +35,8 @@ pub struct AppState {
     /// The remembered tab changed in memory and still needs writing (done once, on close).
     tab_dirty: AtomicBool,
     /// My words (FR-4.2) live in their own file, with their own load outcome and read-only rule.
-    my_words: Mutex<MyWords>,
+    /// Readers take a snapshot, so a long conversion never holds up adding or removing a word.
+    my_words: Mutex<Arc<MyWords>>,
     my_words_outcome: Mutex<LoadOutcome>,
     my_words_read_only: bool,
 }
@@ -68,7 +69,7 @@ impl AppState {
             outcome: Mutex::new(outcome),
             read_only: outcome == LoadOutcome::Unavailable,
             tab_dirty: AtomicBool::new(false),
-            my_words: Mutex::new(my_words),
+            my_words: Mutex::new(Arc::new(my_words)),
             my_words_outcome: Mutex::new(my_words_outcome),
             my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
         }
@@ -96,8 +97,9 @@ impl AppState {
         take_once(&self.my_words_outcome)
     }
 
-    fn with_my_words<T>(&self, read: impl FnOnce(&MyWords) -> T) -> T {
-        read(&lock(&self.my_words))
+    /// The current My words, as a snapshot that stays valid while the list changes.
+    fn my_words(&self) -> Arc<MyWords> {
+        Arc::clone(&lock(&self.my_words))
     }
 
     /// Like [`Self::update`], for My words and their own file.
@@ -106,13 +108,13 @@ impl AppState {
         change: impl FnOnce(&mut MyWords) -> Result<T, E>,
     ) -> Result<T, String> {
         let mut current = lock(&self.my_words);
-        let mut next = current.clone();
+        let mut next = MyWords::clone(&current);
         let result = change(&mut next).map_err(|error| error.to_string())?;
-        if next != *current {
+        if next != **current {
             if !self.my_words_read_only {
                 my_words::save(&self.dir, &next).map_err(|error| error.to_string())?;
             }
-            *current = next;
+            *current = Arc::new(next);
         }
         Ok(result)
     }
@@ -235,4 +237,78 @@ pub fn run() {
         RunEvent::Exit => persist_tab(app),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::convert::Infallible;
+
+    use super::*;
+
+    fn state_in(dir: &std::path::Path, my_words: LoadOutcome) -> AppState {
+        AppState::new(
+            dir.to_owned(),
+            (Settings::default(), LoadOutcome::Loaded),
+            Vec::new(),
+            (MyWords::default(), my_words),
+        )
+    }
+
+    fn my_words_file(dir: &std::path::Path) -> PathBuf {
+        dir.join("my-words.json")
+    }
+
+    #[test]
+    fn s28_my_words_are_written_only_when_the_list_changes() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let state = state_in(dir.path(), LoadOutcome::FirstRun);
+        state
+            .update_my_words(|mine| mine.remove("API").then_some(()).ok_or("not listed"))
+            .expect_err("nothing to remove");
+        state
+            .update_my_words(|_| Ok::<_, Infallible>(()))
+            .expect("no change");
+        assert!(
+            !my_words_file(dir.path()).exists(),
+            "nothing changed, nothing written"
+        );
+
+        state.update_my_words(|mine| mine.add("API")).expect("add");
+        assert!(my_words_file(dir.path()).exists());
+        let written = std::fs::metadata(my_words_file(dir.path()))
+            .and_then(|meta| meta.modified())
+            .expect("modified time");
+        state
+            .update_my_words(|mine| mine.add("api"))
+            .expect("repeat");
+        let after = std::fs::metadata(my_words_file(dir.path()))
+            .and_then(|meta| meta.modified())
+            .expect("modified time");
+        assert_eq!(written, after, "a repeat in another case writes nothing");
+    }
+
+    #[test]
+    fn s28_unreadable_my_words_are_never_overwritten() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::write(my_words_file(dir.path()), "locked elsewhere").expect("write");
+        let state = state_in(dir.path(), LoadOutcome::Unavailable);
+        state
+            .update_my_words(|mine| mine.add("API"))
+            .expect("add in memory");
+        assert!(state.my_words().contains("API"), "works for this session");
+        assert_eq!(
+            std::fs::read_to_string(my_words_file(dir.path())).expect("read"),
+            "locked elsewhere"
+        );
+    }
+
+    #[test]
+    fn a_snapshot_stays_as_it_was_while_the_list_changes() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let state = state_in(dir.path(), LoadOutcome::FirstRun);
+        let before = state.my_words();
+        state.update_my_words(|mine| mine.add("API")).expect("add");
+        assert!(!before.contains("API"));
+        assert!(state.my_words().contains("API"));
+    }
 }
