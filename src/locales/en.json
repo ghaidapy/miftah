@@ -24,7 +24,14 @@
       "action": "Check keys"
     },
     "keyboardRemoved": "A keyboard was removed",
-    "openKeyboard": "Open Keyboard tab"
+    "openKeyboard": "Open Keyboard tab",
+    "tryIt": {
+      "label": "Try it",
+      "placeholder": "Type or paste text typed in the wrong keyboard layout",
+      "result": "Converted text",
+      "copy": "Copy",
+      "copied": "Copied"
+    }
   },
   "keyboard": {
     "title": "Your keyboards",
