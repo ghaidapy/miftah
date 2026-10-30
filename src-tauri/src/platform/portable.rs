@@ -39,11 +39,10 @@ impl Desktop for NoDesktop {
     fn copy_selection(&self) -> Option<String> {
         None
     }
-    fn paste_text(&self, _text: &str) -> bool {
+    fn paste_text(&self, _text: &str, _switch_to: Option<isize>) -> bool {
         false
     }
     fn restore_clipboard(&self, (): ()) {}
-    fn switch_keyboard(&self, _layout: isize) {}
 }
 
 pub fn installed_layouts() -> Vec<InstalledLayout> {

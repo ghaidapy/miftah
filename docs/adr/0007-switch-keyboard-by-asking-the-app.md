@@ -21,21 +21,31 @@ change it:
 
 ## Decision
 
-- After a conversion is pasted, Miftah posts `WM_INPUTLANGCHANGEREQUEST` with the target layout's
-  handle to the window with the keyboard focus in the app in front, or to that app's window if
-  Windows reports no focus window.
+- Miftah posts `WM_INPUTLANGCHANGEREQUEST` with the target layout's handle to the window that
+  had the keyboard focus when Ctrl+V was sent, or to that app's window if Windows reported none.
+  Taking it then means a user who moves to another app during a slow paste doesn't switch that
+  one instead.
+- It's posted as soon as anything reads the paste after Ctrl+V (normally the app handling it), so
+  typing straight after goes in the new language. If no read shows (the app opens the clipboard
+  without a window, or a clipboard tool read the text first), it's posted when the paste wait
+  ends, after 2 s. The clipboard still goes back no sooner than 300 ms after Ctrl+V (ADR 0003).
 - The target is the keyboard most of the result was converted into (`Conversion::target`). A
   result split evenly between the two keyboards has no target, and the keyboard stays.
-- Nothing is switched when the setting is off, nothing was converted, or the paste failed. The
-  handles come from Windows at each press, so a keyboard removed since start is never asked for.
-- The request is posted, not sent: Miftah never waits on the app, and the paste it already
-  waited for is handled first.
+- Nothing is switched when the setting is off, nothing was converted, or Ctrl+V couldn't be sent.
+  The settings and the installed keyboards are read once per press, so the conversion and the
+  keyboard it switches to always agree, and a keyboard removed since start is never asked for.
+- The request is posted, not sent: Miftah never waits on the app.
 
 ## Consequences
 
 - With Windows' default input setting, the keyboard is the same in every app, so the switch
   applies everywhere, exactly as if the user had picked it from the taskbar. With "Let me use a
   different input method for each app window" on, only that app switches.
-- An app may refuse the request (it's allowed to); then its keyboard stays. Apps running as
-  administrator and terminals never get it, as Miftah doesn't convert there (S24, S29).
+- An app may refuse or ignore the request (it's allowed to); then its keyboard stays. That may
+  include Store apps whose focused window belongs to a host process, and apps that expect the
+  request's character-set flag, which Miftah doesn't set. Apps running as administrator and
+  terminals never get it, as Miftah doesn't convert there (S24, S29).
+- Where nothing can be edited (text selected on a web page), Ctrl+V does nothing but the keyboard
+  still switches: Miftah can't reliably tell a paste that didn't happen from one whose read it
+  can't see.
 - Nothing is switched in Auto mode by this path; FR-8 switches as part of its own fix.
