@@ -536,7 +536,7 @@ mod tests {
                 ..us()
             },
             InstalledLayout {
-                hkl: 0x0c01_0401,
+                hkl: 0x0401_0c01,
                 ..arabic()
             },
         ];
@@ -545,7 +545,7 @@ mod tests {
         ensure_pair(&mut settings, &installed);
         assert_eq!(
             handles(&settings, &installed),
-            Ok([0x0409_0409, 0x0c01_0401])
+            Ok([0x0409_0409, 0x0401_0c01])
         );
         assert_eq!(
             handles(&settings, &installed[..1]),

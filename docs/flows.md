@@ -139,9 +139,9 @@ sequenceDiagram
   M->>M: convert with your key map + word packs
   M->>W: save the clipboard, offer "مرحبا" on it, Ctrl+V
   A->>M: read the clipboard (Windows asks Miftah for the text)
-  W->>A: the selection is replaced
   M->>A: switch your keyboard to Arabic (WM_INPUTLANGCHANGEREQUEST)
-  M->>W: put the clipboard back
+  W->>A: the selection is replaced
+  M->>W: put the clipboard back (no sooner than 300 ms after Ctrl+V)
   Note over U,A: About a tenth of a second; the clipboard is back a moment later. Keep typing in Arabic.
 ```
 

@@ -75,14 +75,13 @@ pub trait Desktop {
     /// Copies the selection with Ctrl+C and returns it, if the app copied text in time.
     fn copy_selection(&self) -> Option<String>;
     /// Pastes over the selection, kept out of clipboard history; `false` if a key is down again
-    /// or the clipboard or input was refused.
-    fn paste_text(&self, text: &str) -> bool;
+    /// or the clipboard or input was refused. Once the app reads the paste (or after a while, if
+    /// no read shows), asks it to switch its keyboard to `switch_to` (Windows' handle), as Windows
+    /// does when the user switches; never when nothing was sent.
+    fn paste_text(&self, text: &str, switch_to: Option<isize>) -> bool;
     /// Puts saved contents back, unless something other than Miftah's own text is on the
     /// clipboard by now.
     fn restore_clipboard(&self, saved: Self::Saved);
-    /// Asks the app to switch its keyboard to `layout` (Windows' handle), as Windows does when
-    /// the user switches.
-    fn switch_keyboard(&self, layout: isize);
 }
 
 /// Runs the flow once. `convert` turns the selected text into its conversion; it's `None` when
@@ -161,20 +160,18 @@ fn replace_selection<D: Desktop>(
         };
         *saved = Some(clipboard);
     }
-    if !desktop.paste_text(&conversion.text) {
-        return Outcome::Failed;
-    }
     // The keyboard follows the result, so typing carries on in its language. A result split
     // evenly between the two has no target, and the keyboard stays.
     let layout = conversion
         .target
         .zip(switch_to)
         .and_then(|(target, layouts)| layouts.get(target).copied());
-    if let Some(layout) = layout {
-        desktop.switch_keyboard(layout);
-    }
-    Outcome::Converted {
-        target: conversion.target,
+    if desktop.paste_text(&conversion.text, layout) {
+        Outcome::Converted {
+            target: conversion.target,
+        }
+    } else {
+        Outcome::Failed
     }
 }
 
@@ -251,15 +248,15 @@ mod tests {
             self.log("copy");
             self.copied.clone()
         }
-        fn paste_text(&self, text: &str) -> bool {
+        fn paste_text(&self, text: &str, switch_to: Option<isize>) -> bool {
             self.log(format!("paste {text}"));
+            if let Some(layout) = switch_to.filter(|_| self.writes_succeed) {
+                self.log(format!("switch {layout:#x}"));
+            }
             self.writes_succeed
         }
         fn restore_clipboard(&self, saved: &'static str) {
             self.log(format!("restore {saved}"));
-        }
-        fn switch_keyboard(&self, layout: isize) {
-            self.log(format!("switch {layout:#x}"));
         }
     }
 

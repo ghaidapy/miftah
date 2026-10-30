@@ -303,7 +303,7 @@ impl Desktop for WinDesktop {
         text
     }
 
-    fn paste_text(&self, text: &str) -> bool {
+    fn paste_text(&self, text: &str, switch_to: Option<isize>) -> bool {
         let bytes: Vec<u8> = text
             .encode_utf16()
             .chain([0])
@@ -332,17 +332,32 @@ impl Desktop for WinDesktop {
         // before Ctrl+V, so a copy the user makes while the app pastes is theirs.
         self.mark_changed(Some(text.to_owned()));
         let pasted = written && self.send_shortcut(VK_V);
+        let sent = Instant::now();
+        // The paste's app, found now: while a slow app pastes, the user may move to another.
+        let keyboard_window = keyboard_window();
+        let switch = || {
+            if let (Some(layout), Some(window)) = (switch_to, keyboard_window) {
+                switch_keyboard(window, layout);
+            }
+        };
         match &self.owner {
-            Some(owner) => {
-                if pasted {
-                    delayed::expect_paste();
-                    delayed::wait_until_taken(PASTE_MINIMUM, PASTE_TIMEOUT);
-                }
-                owner.settle();
+            Some(_) if pasted => {
+                delayed::expect_paste();
+                // The keyboard switches as soon as the app reads the paste, so typing straight
+                // after goes in the new language; the clipboard waits a little longer.
+                delayed::wait_until_read(sent, PASTE_TIMEOUT);
+                switch();
+                delayed::wait_until_taken(sent, PASTE_MINIMUM, PASTE_TIMEOUT);
             }
             // Without the window, the app gets a fixed time to read the clipboard.
-            None if pasted => delayed::pump_for(PASTE_SETTLE),
-            None => {}
+            None if pasted => {
+                delayed::pump_for(PASTE_SETTLE);
+                switch();
+            }
+            _ => {}
+        }
+        if let Some(owner) = &self.owner {
+            owner.settle();
         }
         pasted
     }
@@ -382,21 +397,26 @@ impl Desktop for WinDesktop {
         // Set last, so these markers win over any the original carried.
         keep_out(Keep::Restored);
     }
+}
 
-    fn switch_keyboard(&self, layout: isize) {
-        // The request goes where Windows sends it when the user switches: the window with the
-        // keyboard focus. With Windows' default input setting the switch then applies everywhere.
-        // SAFETY: plain query.
-        let window = focus_window().unwrap_or_else(|| unsafe { GetForegroundWindow() });
-        // SAFETY: a posted message; a window that's gone never gets it.
-        unsafe {
-            let _ = PostMessageW(
-                Some(window),
-                WM_INPUTLANGCHANGEREQUEST,
-                WPARAM(0),
-                LPARAM(layout),
-            );
-        }
+/// Where a keyboard switch for the app in front goes: where Windows sends it when the user
+/// switches, the window with the keyboard focus, or else the app's own window.
+fn keyboard_window() -> Option<HWND> {
+    // SAFETY: plain query.
+    focus_window().or_else(|| Some(unsafe { GetForegroundWindow() }).filter(|w| !w.is_invalid()))
+}
+
+/// Asks `window`'s app to switch its keyboard to `layout` (Windows' handle). With Windows'
+/// default input setting the switch then applies everywhere.
+fn switch_keyboard(window: HWND, layout: isize) {
+    // SAFETY: a posted message; a window that's gone never gets it.
+    unsafe {
+        let _ = PostMessageW(
+            Some(window),
+            WM_INPUTLANGCHANGEREQUEST,
+            WPARAM(0),
+            LPARAM(layout),
+        );
     }
 }
 

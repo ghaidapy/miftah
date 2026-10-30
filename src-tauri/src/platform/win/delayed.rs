@@ -43,8 +43,10 @@ thread_local! {
     /// The processes the paste is for: the one in front, and the one with the keyboard focus
     /// (a web view's process, in apps such as Teams).
     static TARGETS: Cell<[u32; 2]> = const { Cell::new([0; 2]) };
-    /// Whether Ctrl+V was sent, whether a target read the text since, and whether anyone did.
+    /// Whether Ctrl+V was sent, whether anything read the text since, whether a target did, and
+    /// whether anyone ever did.
     static EXPECTING: Cell<bool> = const { Cell::new(false) };
+    static READ: Cell<bool> = const { Cell::new(false) };
     static TAKEN: Cell<bool> = const { Cell::new(false) };
     static RENDERED: Cell<bool> = const { Cell::new(false) };
 }
@@ -104,6 +106,7 @@ impl Owner {
         OFFER.set(Some(bytes));
         TARGETS.set(target_processes());
         EXPECTING.set(false);
+        READ.set(false);
         TAKEN.set(false);
         RENDERED.set(false);
         // SAFETY: the clipboard is open and owned by this window; no data means "ask me later".
@@ -157,17 +160,31 @@ impl Drop for Owner {
 /// before (some apps read every new clipboard as it comes) doesn't count.
 pub fn expect_paste() {
     EXPECTING.set(true);
+    READ.set(false);
     TAKEN.set(false);
 }
 
-/// Answers requests until a target took the offered text, but no sooner than `minimum`, or until
-/// `timeout`. Returns whether a target took it. It keeps waiting when something else replaced the
-/// offer: a clipboard tool may have set the same text again, which the app still has to paste.
-pub fn wait_until_taken(minimum: Duration, timeout: Duration) -> bool {
-    let start = Instant::now();
+/// Answers requests until anything reads the offered text after Ctrl+V (the app handling the
+/// paste, usually), or until `timeout` after `sent`.
+pub fn wait_until_read(sent: Instant, timeout: Duration) {
     loop {
         pump();
-        let elapsed = start.elapsed();
+        let elapsed = sent.elapsed();
+        if READ.get() || elapsed >= timeout {
+            return;
+        }
+        wait_for_message(timeout.saturating_sub(elapsed));
+    }
+}
+
+/// Answers requests until a target took the offered text, but no sooner than `minimum` after
+/// `sent`, or until `timeout` after it. Returns whether a target took it. It keeps waiting when
+/// something else replaced the offer: a clipboard tool may have set the same text again, which the
+/// app still has to paste.
+pub fn wait_until_taken(sent: Instant, minimum: Duration, timeout: Duration) -> bool {
+    loop {
+        pump();
+        let elapsed = sent.elapsed();
         if TAKEN.get() && elapsed >= minimum {
             return true;
         }
@@ -197,9 +214,9 @@ fn target_processes() -> [u32; 2] {
     [process_of(front), focus_window().map_or(0, process_of)]
 }
 
-/// Puts the offered text on the clipboard, which whoever asked holds open. Only a target app's
-/// read after Ctrl+V counts as having taken it: Windows' clipboard history or a clipboard tool may
-/// ask first.
+/// Puts the offered text on the clipboard, which whoever asked holds open. Any read after Ctrl+V
+/// lets the keyboard switch; only a target app's counts as having taken the paste, as Windows'
+/// clipboard history or a clipboard tool may ask first.
 fn render() {
     OFFER.with_borrow(|offer| {
         if let Some(bytes) = offer
@@ -217,9 +234,11 @@ fn render() {
             unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
             process
         });
-    if EXPECTING.get()
-        && asker.is_some_and(|process| process != 0 && TARGETS.get().contains(&process))
-    {
+    if !EXPECTING.get() {
+        return;
+    }
+    READ.set(true);
+    if asker.is_some_and(|process| process != 0 && TARGETS.get().contains(&process)) {
         TAKEN.set(true);
     }
 }
