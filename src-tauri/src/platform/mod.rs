@@ -44,9 +44,4 @@ impl InstalledLayout {
     pub fn primary_language(&self) -> &str {
         self.locale.split('-').next().unwrap_or_default()
     }
-
-    /// The primary language the layout itself is made for (`en` for US even under Arabic).
-    pub fn layout_language(&self) -> &str {
-        self.layout_locale.split('-').next().unwrap_or_default()
-    }
 }

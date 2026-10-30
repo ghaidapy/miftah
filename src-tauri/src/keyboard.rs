@@ -159,14 +159,14 @@ pub fn handles(
     Ok(chosen(settings, installed)?.map(|(_, layout)| layout.hkl))
 }
 
-/// The language each chosen layout is made for (`ar` for Arabic 101), for what's data per
+/// The language tag each chosen layout is made for (`ar-SA` for Arabic 101), for what's data per
 /// language, such as how numbers are written (FR-7). It's the keyboard's own language, not the one
 /// Windows lists it under: a US keyboard added under Arabic still writes English.
-pub fn languages(
+pub fn locales(
     settings: &KeyboardSettings,
     installed: &[InstalledLayout],
 ) -> Result<[String; 2], KeyboardError> {
-    Ok(chosen(settings, installed)?.map(|(_, layout)| layout.layout_language().to_owned()))
+    Ok(chosen(settings, installed)?.map(|(_, layout)| layout.layout_locale.clone()))
 }
 
 /// The pair and the installed layout each of its choices names.
@@ -435,8 +435,8 @@ mod tests {
         let mut settings = KeyboardSettings::default();
         ensure_pair(&mut settings, &installed);
         assert_eq!(
-            languages(&settings, &installed),
-            Ok(["en".to_owned(), "ar".to_owned()])
+            locales(&settings, &installed),
+            Ok(["en-US".to_owned(), "ar-EG".to_owned()])
         );
     }
 
