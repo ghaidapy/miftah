@@ -3,7 +3,10 @@
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
   import { type ConvertSettings, getConvertSettings, setConvertSettings } from "../lib/convert";
-  import { t } from "../lib/i18n.svelte";
+  import { app, setAuto } from "../lib/app.svelte";
+  import { formatNumber, t } from "../lib/i18n.svelte";
+
+  const lengths = [1, 2, 3, 4, 5];
 
   // What happens around a conversion (FR-5.2). Each change saves at once, like Windows 11 Settings.
   let settings = $state<ConvertSettings | null>(null);
@@ -73,3 +76,34 @@
     {/snippet}
   </SettingRow>
 {/if}
+
+<!-- Auto mode (FR-8.3): words shorter than this aren't fixed. -->
+<SettingRow
+  label={t("convert.shortest.label")}
+  description={t("convert.shortest.description")}
+  labelId="shortest-label"
+>
+  {#snippet control()}
+    <select
+      aria-labelledby="shortest-label"
+      aria-describedby="shortest-label-description"
+      value={app.auto.shortest}
+      onchange={(event) => void setAuto({ shortest: Number(event.currentTarget.value) })}
+    >
+      {#each lengths as length (length)}
+        <option value={length}>{formatNumber(length)}</option>
+      {/each}
+    </select>
+  {/snippet}
+</SettingRow>
+
+<style>
+  select {
+    min-inline-size: 80px;
+    padding-block: 4px;
+    padding-inline: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+</style>

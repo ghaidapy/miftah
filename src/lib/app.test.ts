@@ -14,6 +14,7 @@ const ipc = vi.hoisted(() => {
       defaultKeys: ["Ctrl", "Alt", "Space"],
     },
     paused: false,
+    auto: { enabled: false, shortest: 2 },
   });
   return {
     loaded,
@@ -24,6 +25,7 @@ const ipc = vi.hoisted(() => {
     listenForNotices: vi.fn(async () => {}),
     listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
+    setAutoSettings: vi.fn(async (auto: { enabled: boolean; shortest: number }) => auto),
   };
 });
 
@@ -36,11 +38,12 @@ vi.mock("./ipc", () => ({
   listenForNotices: ipc.listenForNotices,
   listenForState: ipc.listenForState,
   setPaused: ipc.setPaused,
+  setAutoSettings: ipc.setAutoSettings,
 }));
 vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
-const { app, loadApp, selectTab, setOn, updateUi } = await import("./app.svelte");
+const { app, loadApp, selectTab, setAuto, setOn, updateUi } = await import("./app.svelte");
 
 beforeEach(async () => {
   ipc.setUiSettings.mockReset();
@@ -124,6 +127,16 @@ describe("updateUi", () => {
     ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), paused: true });
     onChange?.();
     await vi.waitFor(() => expect(app.paused).toBe(true));
+  });
+
+  it("s40_auto_mode_is_off_by_default_and_turns_on", async () => {
+    await loadApp();
+    expect(app.auto.enabled).toBe(false);
+    await setAuto({ enabled: true });
+    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith({ enabled: true, shortest: 2 });
+    expect(app.auto.enabled).toBe(true);
+    await setAuto({ enabled: false });
+    expect(app.auto.enabled).toBe(false);
   });
 
   it("a failed switch keeps the state and says so", async () => {

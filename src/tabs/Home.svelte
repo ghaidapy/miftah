@@ -3,7 +3,7 @@
   import ShortcutRow from "../components/ShortcutRow.svelte";
   import Switch from "../components/Switch.svelte";
   import TryIt from "../components/TryIt.svelte";
-  import { app, selectTab, setOn } from "../lib/app.svelte";
+  import { app, selectTab, setAuto, setOn } from "../lib/app.svelte";
   import { t } from "../lib/i18n.svelte";
 </script>
 
@@ -25,6 +25,25 @@
       describedby="power-description"
       onchange={(on) => void setOn(on)}
     />
+  {/snippet}
+</SettingRow>
+
+<!-- Manual by default; Auto fixes each word on Space (FR-8.3, ADR 0002). -->
+<SettingRow
+  label={t("home.mode.label")}
+  description={t(app.auto.enabled ? "home.mode.auto" : "home.mode.manual")}
+  labelId="mode-label"
+>
+  {#snippet control()}
+    <select
+      aria-labelledby="mode-label"
+      aria-describedby="mode-label-description"
+      value={app.auto.enabled ? "auto" : "manual"}
+      onchange={(event) => void setAuto({ enabled: event.currentTarget.value === "auto" })}
+    >
+      <option value="manual">{t("home.mode.manualOption")}</option>
+      <option value="auto">{t("home.mode.autoOption")}</option>
+    </select>
   {/snippet}
 </SettingRow>
 
@@ -57,6 +76,15 @@
 <SettingRow label={t("home.running")} description={t("home.closeHint")} />
 
 <style>
+  select {
+    min-inline-size: 150px;
+    padding-block: 4px;
+    padding-inline: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
   .intro {
     padding-block: 8px 12px;
   }
