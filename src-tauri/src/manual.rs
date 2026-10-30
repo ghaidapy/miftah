@@ -7,9 +7,9 @@
 //! - nothing is sent while the shortcut's keys are down;
 //! - apps running as administrator and terminals are left alone (in a terminal Ctrl+C stops the
 //!   running program and a paste lands at the prompt);
-//! - text is typed only into a field the app reports as editable. Elsewhere the result is pasted,
-//!   which does nothing where nothing can be edited, while typed letters could trigger the app's
-//!   own keyboard shortcuts;
+//! - the result is pasted, never typed. Typed characters arrive one by one, and an app that reads
+//!   them late (Windows 11 Notepad does) repeats the last one instead; a paste arrives whole, is
+//!   one undo step, and does nothing where nothing can be edited;
 //! - a clipboard Miftah used is put back on every path, a panic included.
 
 use std::time::Duration;
@@ -20,15 +20,11 @@ use miftah_core::convert::Conversion;
 pub const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+Space";
 /// How long to wait for the shortcut's keys to be let go before giving up (S23).
 pub const MODIFIER_WAIT: Duration = Duration::from_millis(1500);
-/// Results longer than this (in UTF-16 units, what typing sends) are pasted: one paste is one
-/// undo step and quicker than typing (S22).
-pub const MAX_TYPED_UNITS: usize = 200;
 
 /// What reading the selection found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
-    /// The selected text, and whether it's in a field Miftah may type into.
-    Text { text: String, editable: bool },
+    Text(String),
     /// The app reports that nothing is selected.
     Empty,
     /// The app has no UI Automation text support: the clipboard is used instead.
@@ -47,7 +43,7 @@ pub enum Outcome {
     /// The conversion is the same text, so nothing was sent.
     Unchanged,
     NothingSelected,
-    /// The app runs with higher rights than Miftah, so Windows won't let Miftah read or type (S24).
+    /// The app runs with higher rights than Miftah, so Windows won't let Miftah read or paste (S24).
     AdminApp,
     /// A terminal window: nothing was sent (S29).
     Terminal,
@@ -77,18 +73,12 @@ pub trait Desktop {
     fn save_clipboard(&self) -> Option<Self::Saved>;
     /// Copies the selection with Ctrl+C and returns it, if the app copied text in time.
     fn copy_selection(&self) -> Option<String>;
-    /// Types over the selection; `false` if a key is down again or Windows refused the input.
-    fn type_text(&self, text: &str) -> bool;
-    /// Pastes over the selection, kept out of clipboard history.
+    /// Pastes over the selection, kept out of clipboard history; `false` if a key is down again
+    /// or the clipboard or input was refused.
     fn paste_text(&self, text: &str) -> bool;
-    /// Puts saved contents back, unless something newer than Miftah's own use is on the clipboard.
+    /// Puts saved contents back, unless something other than Miftah's own text is on the
+    /// clipboard by now.
     fn restore_clipboard(&self, saved: Self::Saved);
-}
-
-/// Whether a result can be typed: short, and without line breaks or tabs, which typing would
-/// send as Enter or Tab key presses.
-pub fn types_cleanly(text: &str) -> bool {
-    text.encode_utf16().count() <= MAX_TYPED_UNITS && !text.chars().any(char::is_control)
 }
 
 /// Runs the flow once. `convert` turns the selected text into its conversion; it's `None` when
@@ -132,16 +122,16 @@ impl<D: Desktop> Drop for Restore<'_, D> {
     }
 }
 
-/// Reads, converts and writes. Anything saved from the clipboard is left in `saved`, to be put
+/// Reads, converts and pastes. Anything saved from the clipboard is left in `saved`, to be put
 /// back whatever happens here.
 fn replace_selection<D: Desktop>(
     desktop: &D,
     convert: impl FnOnce(&str) -> Conversion,
     saved: &mut Option<D::Saved>,
 ) -> Outcome {
-    let (text, editable) = match desktop.read_selection() {
-        Selection::Text { text, editable } if !text.is_empty() => (text, editable),
-        Selection::Text { .. } | Selection::Empty => return Outcome::NothingSelected,
+    let text = match desktop.read_selection() {
+        Selection::Text(text) if !text.is_empty() => text,
+        Selection::Text(_) | Selection::Empty => return Outcome::NothingSelected,
         Selection::Unreadable => return Outcome::Failed,
         Selection::Unknown => {
             let Some(clipboard) = desktop.save_clipboard() else {
@@ -149,8 +139,7 @@ fn replace_selection<D: Desktop>(
             };
             *saved = Some(clipboard);
             match desktop.copy_selection() {
-                // Nothing says the field is editable, so the result is pasted.
-                Some(text) if !text.is_empty() => (text, false),
+                Some(text) if !text.is_empty() => text,
                 _ => return Outcome::NothingSelected,
             }
         }
@@ -159,18 +148,13 @@ fn replace_selection<D: Desktop>(
     if conversion.text == text {
         return Outcome::Unchanged;
     }
-    let written = if editable && types_cleanly(&conversion.text) {
-        desktop.type_text(&conversion.text)
-    } else {
-        if saved.is_none() {
-            let Some(clipboard) = desktop.save_clipboard() else {
-                return Outcome::Failed;
-            };
-            *saved = Some(clipboard);
-        }
-        desktop.paste_text(&conversion.text)
-    };
-    if written {
+    if saved.is_none() {
+        let Some(clipboard) = desktop.save_clipboard() else {
+            return Outcome::Failed;
+        };
+        *saved = Some(clipboard);
+    }
+    if desktop.paste_text(&conversion.text) {
         Outcome::Converted {
             target: conversion.target,
         }
@@ -208,10 +192,7 @@ mod tests {
                 released: true,
                 elevated: false,
                 terminal: false,
-                selection: Selection::Text {
-                    text: "lvpfh".to_owned(),
-                    editable: true,
-                },
+                selection: Selection::Text("lvpfh".to_owned()),
                 clipboard_opens: true,
                 copied: None,
                 writes_succeed: true,
@@ -255,10 +236,6 @@ mod tests {
             self.log("copy");
             self.copied.clone()
         }
-        fn type_text(&self, text: &str) -> bool {
-            self.log(format!("type {text}"));
-            self.writes_succeed
-        }
         fn paste_text(&self, text: &str) -> bool {
             self.log(format!("paste {text}"));
             self.writes_succeed
@@ -285,28 +262,11 @@ mod tests {
         convert_selection(desktop, Some(convert))
     }
 
-    fn text(text: &str, editable: bool) -> Selection {
-        Selection::Text {
-            text: text.to_owned(),
-            editable,
-        }
-    }
-
     const NOTHING: [&str; 0] = [];
 
     #[test]
-    fn s10_a_selection_in_an_editable_field_is_typed_over_without_the_clipboard() {
+    fn s10_a_selection_is_pasted_over_and_the_clipboard_put_back() {
         let desktop = Fake::default();
-        assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
-        assert_eq!(desktop.calls(), ["read", "type مرحبا"]);
-    }
-
-    #[test]
-    fn a_selection_that_may_not_be_editable_is_pasted_and_the_clipboard_put_back() {
-        let desktop = Fake {
-            selection: text("lvpfh", false),
-            ..Fake::default()
-        };
         assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
         assert_eq!(
             desktop.calls(),
@@ -315,35 +275,30 @@ mod tests {
     }
 
     #[test]
-    fn s22_long_results_and_line_breaks_are_pasted() {
+    fn s22_long_text_and_line_breaks_are_pasted_whole() {
         // The fake conversion reverses these, so they do change.
-        for selected in [
-            "ab".repeat(MAX_TYPED_UNITS / 2 + 1),
-            "two\nlines".to_owned(),
-        ] {
+        for selected in ["ab".repeat(300), "two\r\nlines".to_owned()] {
             let desktop = Fake {
-                selection: text(&selected, true),
+                selection: Selection::Text(selected.clone()),
                 ..Fake::default()
             };
             run(&desktop);
-            let calls = desktop.calls();
-            assert_eq!(calls[1], "save");
-            assert!(calls[2].starts_with("paste "), "{calls:?}");
-            assert_eq!(calls[3], "restore original clipboard");
+            let reversed: String = selected.chars().rev().collect();
+            assert_eq!(
+                desktop.calls(),
+                [
+                    "read".to_owned(),
+                    "save".to_owned(),
+                    format!("paste {reversed}"),
+                    "restore original clipboard".to_owned()
+                ]
+            );
         }
     }
 
     #[test]
-    fn types_cleanly_counts_utf16_units_and_rejects_control_characters() {
-        assert!(types_cleanly(&"م".repeat(MAX_TYPED_UNITS)));
-        assert!(!types_cleanly(&"😀".repeat(MAX_TYPED_UNITS / 2 + 1)));
-        assert!(!types_cleanly("tab\there"));
-        assert!(!types_cleanly("line\r\n"));
-    }
-
-    #[test]
     fn s20_nothing_selected_sends_nothing() {
-        for selection in [Selection::Empty, text("", true)] {
+        for selection in [Selection::Empty, Selection::Text(String::new())] {
             let desktop = Fake {
                 selection,
                 ..Fake::default()
@@ -404,7 +359,7 @@ mod tests {
 
     #[test]
     fn a_clipboard_that_cant_be_opened_is_never_used() {
-        for selection in [Selection::Unknown, text("lvpfh", false)] {
+        for selection in [Selection::Unknown, Selection::Text("lvpfh".to_owned())] {
             let desktop = Fake {
                 selection,
                 clipboard_opens: false,
@@ -455,7 +410,7 @@ mod tests {
     #[test]
     fn unchanged_text_sends_nothing() {
         let desktop = Fake {
-            selection: text("same", true),
+            selection: Selection::Text("same".to_owned()),
             ..Fake::default()
         };
         assert_eq!(run(&desktop), Outcome::Unchanged);
@@ -477,8 +432,8 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_write_is_reported_and_the_clipboard_put_back() {
-        for selection in [text("lvpfh", false), Selection::Unknown] {
+    fn a_refused_paste_is_reported_and_the_clipboard_put_back() {
+        for selection in [Selection::Text("lvpfh".to_owned()), Selection::Unknown] {
             let desktop = Fake {
                 selection,
                 copied: Some("lvpfh".to_owned()),

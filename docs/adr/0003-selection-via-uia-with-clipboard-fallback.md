@@ -22,11 +22,17 @@ Windows clipboard history.
 
 ### Amended with FR-5.1 (2026-10-30)
 
-- Typing is used only where UI Automation reports an **editable** field (a value that isn't
-  read-only, or an edit box), and only for results without line breaks or tabs. Elsewhere Miftah
-  pastes: in ordinary apps a paste does nothing where nothing can be edited, while typed letters
-  could trigger an app's or a web page's own keyboard shortcuts. Text read through the clipboard
-  fallback is always pasted back.
+- **The result is always pasted, never typed** (decision 3 replaced). In maintainer QA, Windows 11
+  Notepad turned typed text into the last character repeated (`السلام ممممم`) or spaces:
+  Unicode key events sent as one batch reach an app that reads them late with the wrong
+  character. A paste arrives whole, is one Ctrl+Z, and does nothing where nothing can be edited,
+  while typed letters could also trigger an app's or a web page's own keyboard shortcuts. The
+  cost is that the clipboard is used every time; it's saved first and put back after.
+- Miftah's own clipboard writes carry `ExcludeClipboardContentFromMonitorProcessing` (honoured by
+  clipboard managers too) as well as `CanIncludeInClipboardHistory` and
+  `CanUploadToCloudClipboard` set to 0, and the clipboard is put back while it still holds
+  Miftah's text, even if something re-set that same text meanwhile (maintainer QA found the
+  converted text left on the clipboard after a paste in Notepad).
 - **Terminals are left alone** (S29). There Ctrl+C stops the running program and a paste lands at
   the prompt, where line breaks run as commands. Their window classes are data
   (`data/terminal-windows.json`); in them the shortcut sends nothing and the window explains why.
