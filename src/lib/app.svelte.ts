@@ -102,9 +102,20 @@ export async function setAuto(patch: Partial<AutoSettings>): Promise<void> {
     app.saveError = "";
   } catch (error) {
     app.saveError = String(error);
-    // A new object, so the choices the user just changed show the stored values again.
-    app.auto = { ...app.auto };
   }
+}
+
+/**
+ * Saves an Auto mode choice made in a `<select>`, then shows the stored value in it again: Svelte
+ * redraws a select only when its value changes, and a refused choice changes nothing.
+ */
+export async function chooseAuto(
+  select: { value: string },
+  patch: Partial<AutoSettings>,
+  shown: (auto: AutoSettings) => string,
+): Promise<void> {
+  await setAuto(patch);
+  select.value = shown(app.auto);
 }
 
 /** Turns Miftah on or off (FR-6.2, S37). A failed save leaves it as it was and says so. */

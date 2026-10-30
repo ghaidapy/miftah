@@ -186,7 +186,8 @@ pub fn carry_out(
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending; a key pressed since, last, so that no key can come in between.
+    // Checked right before sending; a key pressed since, last, which leaves only the send itself
+    // for a key to slip in before.
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
     }
@@ -286,9 +287,13 @@ pub fn apply(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let settings = state.settings();
-    let wanted = settings.auto.enabled && !settings.paused;
+    // The settings are read while the hook's lock is taken, in the order `refresh` takes them: a
+    // change made meanwhile waits, then finds the hook running and rebuilds for it.
+    let current = lock(&state.settings);
+    let settings = current.clone();
     let mut hook = lock(&state.auto.hook);
+    drop(current);
+    let wanted = settings.auto.enabled && !settings.paused;
     if wanted == hook.is_some() {
         return;
     }

@@ -254,20 +254,20 @@ flowchart TD
   C2 -->|yes| MK{"A mark past the first character, in typed or other?"}
   MK -->|yes| KEEP
   MK -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, and no key came since?"}
-  CHK -->|no| RSET(["Do nothing, start over (reset)"])
+  CHK -->|no| RSET(["Do nothing, drop that word (a word typed since is kept)"])
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
   PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
   OFFER -->|"an earlier paste is still being put back"| RSET
-  OFFER --> REP{"Right before sending: no key since, same window and focus, no modifier down?"}
-  REP -->|no| BACK(["Put the clipboard back, do nothing, reset"])
+  OFFER --> REP{"Right before sending: same window and focus, no modifier down, and last, no key since?"}
+  REP -->|no| BACK(["Put the clipboard back, do nothing, drop that word"])
   REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
-  SWK -->|yes| RE{"Right before sending: no key since, same window and focus, no modifier down, Caps Lock off?"}
+  SWK -->|yes| RE{"Right before sending: same window and focus, no modifier down, Caps Lock off, and last, no key since?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput: Backspaces for typed + space, the same keys, a space"]
   FIXP --> AFT
-  FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space?"}
+  FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space at a word start, or you typed on?"}
   AFT -->|no| RSET
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
@@ -303,7 +303,7 @@ stateDiagram-v2
   Empty --> Typing: key on one of your two keyboards
   Typing --> Typing: key on the same keyboard, or Backspace with more than 1 key
   Typing --> Empty: Backspace on the last key
-  Typing --> Skip: key on another keyboard, or Backspace into a key that typed several characters
+  Typing --> Skip: key on another keyboard, Backspace into a key that typed several characters, or the fix of the word it reopened stopped
   Typing --> AfterWord: Space, kept
   Typing --> AfterFix: Space, auto-fixed
   AfterWord --> Toggled: shortcut, convert
@@ -319,6 +319,7 @@ stateDiagram-v2
   Skip --> Empty: Space or reset
   AfterWord --> Empty: Space again, or reset
   AfterFix --> Empty: Space again, or reset
+  AfterFix --> Empty: the fix stopped (the word is dropped)
   Toggled --> Empty: Space again, or reset
   Typing --> Empty: reset
 ```

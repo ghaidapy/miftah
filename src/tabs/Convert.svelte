@@ -3,7 +3,7 @@
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
   import { type ConvertSettings, getConvertSettings, setConvertSettings } from "../lib/convert";
-  import { app, setAuto } from "../lib/app.svelte";
+  import { app, chooseAuto } from "../lib/app.svelte";
   import { formatNumber, t } from "../lib/i18n.svelte";
 
   const lengths = [1, 2, 3, 4, 5];
@@ -88,7 +88,12 @@
       aria-labelledby="shortest-label"
       aria-describedby="shortest-label-description"
       value={app.auto.shortest}
-      onchange={(event) => void setAuto({ shortest: Number(event.currentTarget.value) })}
+      onchange={(event) =>
+        void chooseAuto(
+          event.currentTarget,
+          { shortest: Number(event.currentTarget.value) },
+          (auto) => String(auto.shortest),
+        )}
     >
       {#each lengths as length (length)}
         <option value={length}>{formatNumber(length)}</option>

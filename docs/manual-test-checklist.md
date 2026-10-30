@@ -78,6 +78,10 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] Auto mode in Windows 11 Notepad: words are left as typed until FR-8.5; the shortcut still
       converts a selection
 - [ ] Auto mode: Caps Lock on, a click mid-word, or Alt+Shift mid-word: the word is left as typed
+- [ ] S40 where a word starts: the first word in an Edge and a Chrome text field, the first word of
+      a Word document and of a Word table cell, and a word mid-line in Word and Outlook are fixed
+- [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
+- [ ] S49 Type fast right after a wrong word's Space: the next wrong word is still fixed
 
 ## E · Interface
 

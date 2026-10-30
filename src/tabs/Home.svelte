@@ -3,8 +3,11 @@
   import ShortcutRow from "../components/ShortcutRow.svelte";
   import Switch from "../components/Switch.svelte";
   import TryIt from "../components/TryIt.svelte";
-  import { app, selectTab, setAuto, setOn } from "../lib/app.svelte";
+  import { app, chooseAuto, selectTab, setOn } from "../lib/app.svelte";
   import { t } from "../lib/i18n.svelte";
+  import type { AutoSettings } from "../lib/ipc";
+
+  const modeOf = (auto: AutoSettings) => (auto.enabled ? "auto" : "manual");
 </script>
 
 <section class="intro">
@@ -38,8 +41,13 @@
     <select
       aria-labelledby="mode-label"
       aria-describedby="mode-label-description"
-      value={app.auto.enabled ? "auto" : "manual"}
-      onchange={(event) => void setAuto({ enabled: event.currentTarget.value === "auto" })}
+      value={modeOf(app.auto)}
+      onchange={(event) =>
+        void chooseAuto(
+          event.currentTarget,
+          { enabled: event.currentTarget.value === "auto" },
+          modeOf,
+        )}
     >
       <option value="manual">{t("home.mode.manualOption")}</option>
       <option value="auto">{t("home.mode.autoOption")}</option>
