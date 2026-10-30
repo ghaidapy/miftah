@@ -22,7 +22,7 @@ use self::keys::ShortcutError;
 use crate::manual::{self, Outcome};
 use crate::platform::{self, InstalledLayout, SystemDesktop};
 use crate::settings::Settings;
-use crate::{AppState, commands, i18n, keyboard, lock, tray, window};
+use crate::{AppState, commands, keyboard, lock, tray, window};
 
 /// What the window tells the user after a press of the shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -209,7 +209,7 @@ pub fn set_paused(app: &AppHandle, paused: bool) -> Result<(), String> {
         .shortcut
         .registered
         .store(registered, Ordering::Release);
-    tray::relabel(app, i18n::current(state.settings().ui.language));
+    tray::relabel(app, state.lang());
     let _ = app.emit_to(window::LABEL, "state", ());
     Ok(())
 }
@@ -254,6 +254,13 @@ fn pressed(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
+    // Only while Miftah holds it: a press can't slip through while it's off or recording, even
+    // if letting the shortcut go had failed.
+    if !state.shortcut.registered.load(Ordering::Acquire)
+        || state.shortcut.recording.load(Ordering::Acquire)
+    {
+        return;
+    }
     if state.shortcut.converting.swap(true, Ordering::AcqRel) {
         return;
     }
