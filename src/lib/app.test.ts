@@ -8,12 +8,15 @@ const ipc = vi.hoisted(() => {
     version: "test",
     keyboardReviewed: true,
     keyboardStatus: "ready",
+    shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true },
   });
   return {
     loaded,
     getSettings: vi.fn(async () => loaded()),
     setUiSettings: vi.fn(),
     rememberTab: vi.fn(async () => {}),
+    takeNotice: vi.fn(async (): Promise<string | null> => null),
+    listenForNotices: vi.fn(async () => {}),
   };
 });
 
@@ -22,6 +25,8 @@ vi.mock("./ipc", () => ({
   getSettings: ipc.getSettings,
   setUiSettings: ipc.setUiSettings,
   rememberTab: ipc.rememberTab,
+  takeNotice: ipc.takeNotice,
+  listenForNotices: ipc.listenForNotices,
 }));
 vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
@@ -53,6 +58,14 @@ describe("loadApp", () => {
     }));
     await loadApp();
     expect(app.ui.lastTab).toBe("keyboard");
+  });
+
+  it("s20_shows_a_notice_the_shortcut_left_for_the_window", async () => {
+    app.notice = null;
+    ipc.takeNotice.mockResolvedValueOnce("selectFirst");
+    await loadApp();
+    expect(app.notice).toBe("selectFirst");
+    expect(app.shortcut.keys).toEqual(["Ctrl", "Alt", "Space"]);
   });
 });
 

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { app, loadApp, selectTab } from "./lib/app.svelte";
   import { currentLang, t } from "./lib/i18n.svelte";
+  import { shortcutText } from "./lib/shortcut";
   import { nextTabIndex } from "./lib/tabs";
   import { tabs } from "./tabs/registry";
 
@@ -83,6 +84,16 @@
           aria-labelledby="tab-{active.id}"
           tabindex="-1"
         >
+          {#if app.notice}
+            <div class="notice with-action" role="status">
+              <span>
+                {t(`manual.notice.${app.notice}`, { shortcut: shortcutText(app.shortcut.keys) })}
+              </span>
+              <button type="button" class="button" onclick={() => (app.notice = null)}>
+                {t("manual.dismiss")}
+              </button>
+            </div>
+          {/if}
           {#if app.loadError}
             <p class="notice" role="alert">{t("notice.loadFailed", { reason: app.loadError })}</p>
           {:else if app.readOnly}
@@ -177,6 +188,14 @@
 
   .panel:focus {
     outline: none;
+  }
+
+  .with-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   @media (forced-colors: active) {

@@ -2,9 +2,12 @@ import { type Lang, resolveLanguage, setLang } from "./i18n.svelte";
 import {
   DEFAULT_UI,
   getSettings,
+  listenForNotices,
+  type Notice,
   rememberTab,
   setUiSettings,
   type SettingsView,
+  takeNotice,
   type UiSettings,
 } from "./ipc";
 import { applyTheme } from "./theme";
@@ -22,7 +25,16 @@ export const app = $state({
   readOnly: false,
   loadError: "",
   saveError: "",
+  shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true } as SettingsView["shortcut"],
+  /** What the last press of the shortcut needs to tell the user, until dismissed. */
+  notice: null as Notice | null,
 });
+
+/** Shows the app's waiting notice, if any: on load, and whenever the app signals a new one. */
+async function showNotice(): Promise<void> {
+  const notice = await takeNotice().catch(() => null);
+  if (notice) app.notice = notice;
+}
 
 // The last settings the app confirmed, and their language: what a failed save falls back to.
 let confirmed: UiSettings = { ...DEFAULT_UI };
@@ -38,6 +50,7 @@ export async function loadApp(): Promise<void> {
     app.version = view.version;
     app.keyboardReviewed = view.keyboardReviewed;
     app.keyboardStatus = view.keyboardStatus;
+    app.shortcut = view.shortcut;
     // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
     // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
     if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
@@ -52,6 +65,8 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
+  await showNotice();
+  void listenForNotices(() => void showNotice()).catch(() => {});
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */

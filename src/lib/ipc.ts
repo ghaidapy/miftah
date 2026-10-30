@@ -18,7 +18,12 @@ export interface SettingsView {
   version: string;
   keyboardReviewed: boolean;
   keyboardStatus: "ready" | "needTwo" | "missing";
+  /** The conversion shortcut (FR-5.1), and whether Windows accepted it. */
+  shortcut: { keys: string[]; registered: boolean };
 }
+
+/** What the window tells the user after a press of the shortcut (F3). */
+export type Notice = "selectFirst" | "adminApp" | "chooseKeyboards" | "convertFailed";
 
 /** The UI's only copy of the defaults (the app's own live in settings.rs). */
 export const DEFAULT_UI: Readonly<UiSettings> = {
@@ -48,7 +53,21 @@ export async function getSettings(): Promise<SettingsView> {
     version: "dev",
     keyboardReviewed: new URLSearchParams(location.search).has("reviewed"),
     keyboardStatus: "ready",
+    shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true },
   };
+}
+
+/** The notice from the last press of the shortcut, handed over once. */
+export async function takeNotice(): Promise<Notice | null> {
+  if (!isTauri()) return null;
+  return invoke<Notice | null>("take_notice");
+}
+
+/** Calls `onNotice` whenever the app has a new notice for an open window. */
+export async function listenForNotices(onNotice: () => void): Promise<void> {
+  if (!isTauri()) return;
+  const { listen } = await import("@tauri-apps/api/event");
+  await listen("notice", onNotice);
 }
 
 /** Saves interface settings and returns the language they resolve to. */

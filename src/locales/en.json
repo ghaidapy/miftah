@@ -78,6 +78,27 @@
       "unknownPack": "That word pack isn't installed."
     }
   },
+  "shortcut": {
+    "label": "Shortcut",
+    "hint": "Select text in any app and press this to convert it.",
+    "taken": "Another app is using this shortcut, so it doesn't work right now. Quit that app and restart Miftah.",
+    "keys": {
+      "Ctrl": "Ctrl",
+      "Alt": "Alt",
+      "Shift": "Shift",
+      "Win": "Win",
+      "Space": "Space"
+    }
+  },
+  "manual": {
+    "dismiss": "Dismiss",
+    "notice": {
+      "selectFirst": "Select some text first, then press {shortcut}. Miftah converts the selected text.",
+      "adminApp": "Miftah can't convert text in apps running as administrator. Windows doesn't allow it.",
+      "chooseKeyboards": "Choose your two keyboards on the Keyboard tab first.",
+      "convertFailed": "Miftah couldn't replace the selected text. Try again, or use the Try it box on Home."
+    }
+  },
   "myWords": {
     "title": "My words",
     "hint": "Words Miftah never converts, such as names and abbreviations. They stay exactly as you typed them.",
