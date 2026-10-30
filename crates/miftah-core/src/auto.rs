@@ -219,6 +219,11 @@ impl Engine {
         let to = 1 - from;
         let shown = text(&last.keys, &context.layouts[from]);
         let new = text(&last.keys, &context.layouts[to]);
+        // Deleting or typing a mark past the first character wasn't tested (ADR 0008): the word
+        // is left for the user to select and convert, and nothing here changes.
+        if has_inner_mark(&shown) || has_inner_mark(&new) {
+            return None;
+        }
         let typed = text(&last.keys, &context.layouts[last.typed]);
         let showing_typed = to == last.typed;
         let (remember, forget) = match (last.fixed, showing_typed, last.remembered) {
@@ -252,6 +257,34 @@ impl Engine {
     }
 }
 
+/// Whether `c` is a combining mark: Arabic harakat and the like, which apps may delete together
+/// with the letter before them (ADR 0008).
+pub fn is_mark(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x0300..=0x036F
+            | 0x0483..=0x0489
+            | 0x0591..=0x05BD
+            | 0x0610..=0x061A
+            | 0x064B..=0x065F
+            | 0x0670
+            | 0x06D6..=0x06DC
+            | 0x06DF..=0x06E4
+            | 0x06E7..=0x06E8
+            | 0x06EA..=0x06ED
+            | 0x08D3..=0x08FF
+            | 0x1AB0..=0x1AFF
+            | 0x1DC0..=0x1DFF
+            | 0x20D0..=0x20FF
+            | 0xFE20..=0xFE2F
+    )
+}
+
+/// Whether `text` has a mark past its first character.
+pub fn has_inner_mark(text: &str) -> bool {
+    text.chars().skip(1).any(is_mark)
+}
+
 /// What `keys` type on `layout`.
 fn text(keys: &[Key], layout: &Layout) -> String {
     keys.iter()
@@ -276,6 +309,8 @@ fn should_fix(
             .iter()
             .all(|layout| !layout.output(key.scan, key.layer).is_empty())
     }) && converted.chars().count() >= context.shortest
+        && !has_inner_mark(typed)
+        && !has_inner_mark(converted)
         && !(context.keep)(typed)
         && context.lexicons[current].rank(typed).is_none()
         && converted
@@ -437,6 +472,33 @@ mod tests {
         engine.key(nothing, Some(0));
         setup.press(&mut engine, "h", 0);
         assert_eq!(engine.space(&setup.context()), None);
+    }
+
+    #[test]
+    fn s49_words_with_a_mark_past_the_first_character_are_left_alone() {
+        let setup = Setup::new();
+        // Shift+Q types a fatha on Arabic 101: lQvpfh would become مَرحبا.
+        let mut engine = Engine::new();
+        setup.press(&mut engine, "l", 0);
+        engine.key(setup.keys("Q", 0)[0], Some(0));
+        setup.press(&mut engine, "vpfh", 0);
+        assert_eq!(engine.space(&setup.context()), None);
+
+        // A kept word whose other reading has one: the shortcut does nothing and changes nothing.
+        let mut engine = Engine::new();
+        setup.press(&mut engine, "h", 0);
+        engine.key(setup.keys("E", 0)[0], Some(0));
+        setup.press(&mut engine, "llo", 0);
+        assert_eq!(
+            engine.space(&setup.context()),
+            None,
+            "hEllo is a known word"
+        );
+        let word = engine.last_word();
+        assert_eq!(engine.shortcut(&setup.context()), None);
+        assert_eq!(engine.last_word(), word, "still the last word");
+
+        assert!(has_inner_mark("مَرحبا") && !has_inner_mark("\u{64E}عثثى"));
     }
 
     #[test]
