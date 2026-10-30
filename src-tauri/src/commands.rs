@@ -35,6 +35,8 @@ pub struct SettingsView {
     keyboard_reviewed: bool,
     keyboard_status: keyboard::Status,
     shortcut: ShortcutView,
+    /// Miftah is turned off (FR-6.2).
+    paused: bool,
 }
 
 /// The conversion shortcut as Home shows it (FR-5.1, FR-6).
@@ -73,6 +75,17 @@ pub fn stop_shortcut_recording(app: AppHandle, state: State<'_, AppState>) -> Sh
     shortcut_view(&state)
 }
 
+/// Turns Miftah off or on (FR-6.2): the shortcut is let go or taken back.
+#[tauri::command]
+pub fn set_paused(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    paused: bool,
+) -> Result<ShortcutView, String> {
+    shortcut::set_paused(&app, paused)?;
+    Ok(shortcut_view(&state))
+}
+
 /// Makes `keys` (as Home writes them, `Ctrl+Shift+K`) the conversion shortcut (S30). Refused
 /// with a code the UI translates, and the current shortcut kept (S31, S32).
 #[tauri::command]
@@ -96,6 +109,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         outcome: state.take_outcome(),
         version: app.package_info().version.to_string(),
         shortcut: shortcut_view(&state),
+        paused: settings.paused,
     }
 }
 

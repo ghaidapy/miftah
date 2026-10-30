@@ -200,7 +200,8 @@ pub fn run() {
             commands::take_notice,
             commands::start_shortcut_recording,
             commands::stop_shortcut_recording,
-            commands::set_shortcut
+            commands::set_shortcut,
+            commands::set_paused
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
