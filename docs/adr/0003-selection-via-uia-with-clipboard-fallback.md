@@ -39,15 +39,20 @@ Windows clipboard history.
     Ctrl+V, as an app may read the clipboard for another reason just before it handles the
     paste. With no such read, it goes back after 2 s (nothing editable there).
   - While the window owns the clipboard, any app reading it waits for the window's answer, so
-    the worker thread answers at every moment: its waits during a conversion handle messages,
-    and between conversions it sleeps until a press or a message arrives, with no polling.
-  - Any data nobody asked for is handed over before the window stops answering for it.
+    the worker thread keeps answering: its waits during a conversion handle messages, and
+    between conversions it sleeps until a press or a message arrives, with no polling. Only UI
+    Automation calls (up to 1 s each) don't answer; that matters only if an earlier offer was
+    left on the clipboard because it stayed busy for over two seconds.
+  - Data nobody asked for is handed over after each paste and when the window closes. Quitting
+    Miftah right after such a busy spell can drop an offer nobody took.
+  - The clipboard is marked as Miftah's before Ctrl+V, so a copy the user makes while the app
+    pastes is theirs and is never overwritten.
 - Miftah's paste carries `ExcludeClipboardContentFromMonitorProcessing` and `Clipboard Viewer
 Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
   `CanUploadToCloudClipboard` set to 0 (for Windows). The user's original, put back, carries only
   the last two, so clipboard tools and remote-desktop clipboard sharing still see it. The
-  clipboard is put back while it still holds Miftah's text, even if something re-set that same
-  text meanwhile (maintainer QA found the converted text left on the clipboard after a paste in
+  clipboard is put back while it still holds Miftah's text or is still owned by Miftah's window,
+  even if something re-set that same text meanwhile (maintainer QA found the converted text left on the clipboard after a paste in
   Notepad, which some process had re-set). A tool that re-sets the text without these markers
   can still add it to Win+V history.
 - **Terminals are left alone** (S29). There Ctrl+C stops the running program and a paste lands at
@@ -89,5 +94,8 @@ Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
 - An app that takes more than 2 s to handle Ctrl+V (busy or briefly hung) pastes the user's
   original clipboard instead; Ctrl+Z undoes it. A paste read by some other process gets the text,
   and the clipboard goes back after 2 s instead of at once.
+- Where the reading app can't be identified (it opens the clipboard without a window, or a
+  store app whose window is hosted by another process), or something else read the text first,
+  the clipboard goes back after 2 s, and the shortcut is ignored until then.
 - If Miftah's clipboard window can't be created, it falls back to a fixed 300 ms wait before
   putting the clipboard back, which a slow app could miss.
