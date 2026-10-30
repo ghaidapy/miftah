@@ -308,6 +308,16 @@
     color: var(--on-accent);
   }
 
+  .key.lit .char.edited {
+    border-color: var(--on-accent);
+  }
+
+  @media (forced-colors: active) {
+    .key.lit {
+      forced-color-adjust: none;
+    }
+  }
+
   .try {
     padding-block: 6px;
     padding-inline: 10px;
