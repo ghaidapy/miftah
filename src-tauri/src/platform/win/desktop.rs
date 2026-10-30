@@ -19,7 +19,7 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
 };
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+    CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
     GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
@@ -327,6 +327,9 @@ impl Desktop for WinDesktop {
                 None => set_memory(u32::from(CF_UNICODETEXT.0), &bytes),
             }
         };
+        // Emptied, so changed even if the write failed: the user's contents must go back. Marked
+        // before Ctrl+V, so a copy the user makes while the app pastes is theirs.
+        self.mark_changed(Some(text.to_owned()));
         let pasted = written && self.send_shortcut(VK_V);
         match &self.owner {
             Some(owner) => {
@@ -340,9 +343,6 @@ impl Desktop for WinDesktop {
             None if pasted => delayed::pump_for(PASTE_SETTLE),
             None => {}
         }
-        // Emptied, so changed even if the write or the paste failed: the user's contents must go
-        // back. Marked now, after any data was handed over.
-        self.mark_changed(Some(text.to_owned()));
         pasted
     }
 
@@ -356,8 +356,11 @@ impl Desktop for WinDesktop {
             return;
         };
         let own_text = self.own_text.borrow();
+        // SAFETY: plain query on the open clipboard.
+        let owner = unsafe { GetClipboardOwner() }.ok();
         if !should_restore(
             sequence() == self.own_sequence.get(),
+            owner.is_some_and(|owner| self.owner.as_ref().map(Owner::window) == Some(owner)),
             own_text.as_deref(),
             open_clipboard_text,
         ) {
@@ -381,14 +384,16 @@ impl Desktop for WinDesktop {
 }
 
 /// Whether to put the user's clipboard back, given that Miftah changed it: only while it still
-/// holds what Miftah left there, unchanged since or the same text set again (some apps and
+/// holds what Miftah left there. That's when it's unchanged since, still owned by Miftah's window
+/// (handing the text over to the app changes it), or holds the same text set again (some apps and
 /// clipboard tools re-set what they read). A newer copy is never overwritten.
 fn should_restore(
     unchanged: bool,
+    owned: bool,
     own_text: Option<&str>,
     current_text: impl FnOnce() -> Option<String>,
 ) -> bool {
-    unchanged || own_text.is_some_and(|own| current_text().as_deref() == Some(own))
+    unchanged || owned || own_text.is_some_and(|own| current_text().as_deref() == Some(own))
 }
 
 impl WinDesktop {
@@ -406,13 +411,18 @@ impl WinDesktop {
         };
         // Checked again here: the user may press a key while the app copies, and Ctrl+Shift+V
         // means something else in many apps.
-        self.wait_for_keys(MODIFIER_WAIT)
-            && send(&[
-                key(VK_CONTROL, false),
-                key(letter, false),
-                key(letter, true),
-                key(VK_CONTROL, true),
-            ])
+        if !self.wait_for_keys(MODIFIER_WAIT) {
+            return false;
+        }
+        // Reads that came before the keys (apps that read every new clipboard) are answered
+        // first, so they can't pass for the paste.
+        delayed::pump();
+        send(&[
+            key(VK_CONTROL, false),
+            key(letter, false),
+            key(letter, true),
+            key(VK_CONTROL, true),
+        ])
     }
 }
 
@@ -719,13 +729,15 @@ mod tests {
     #[test]
     fn s22_the_clipboard_goes_back_only_while_it_holds_miftahs_text() {
         let current = |text: &'static str| move || Some(text.to_owned());
-        // Unchanged since Miftah's paste: put back without even reading it.
-        assert!(should_restore(true, Some("مرحبا"), || unreachable!()));
+        let own = Some("مرحبا");
+        // Unchanged since Miftah's paste, or still Miftah's window's: put back without reading.
+        assert!(should_restore(true, false, own, || unreachable!()));
+        assert!(should_restore(false, true, own, || unreachable!()));
         // Re-set with the same text by an app or clipboard tool: still Miftah's.
-        assert!(should_restore(false, Some("مرحبا"), current("مرحبا")));
-        // The user copied something new: theirs, left alone.
-        assert!(!should_restore(false, Some("مرحبا"), current("ORIGINAL")));
-        assert!(!should_restore(false, Some("مرحبا"), || None));
-        assert!(!should_restore(false, None, current("مرحبا")));
+        assert!(should_restore(false, false, own, current("مرحبا")));
+        // The user copied something new while the app pasted, or after: theirs, left alone.
+        assert!(!should_restore(false, false, own, current("ORIGINAL")));
+        assert!(!should_restore(false, false, own, || None));
+        assert!(!should_restore(false, false, None, current("مرحبا")));
     }
 }

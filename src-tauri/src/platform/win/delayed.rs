@@ -121,7 +121,7 @@ impl Owner {
         let deadline = Instant::now() + SETTLE_WAIT;
         loop {
             pump();
-            if RENDERED.get() {
+            if RENDERED.get() || !offered() {
                 return;
             }
             // SAFETY: opened with this window as owner and closed again; the data is set only
@@ -160,7 +160,8 @@ pub fn expect_paste() {
 }
 
 /// Answers requests until a target took the offered text, but no sooner than `minimum`, or until
-/// `timeout`. Returns whether a target took it.
+/// `timeout`. Returns whether a target took it. Stops early once something else replaced the
+/// offer: the app can't paste Miftah's text any more.
 pub fn wait_until_taken(minimum: Duration, timeout: Duration) -> bool {
     let start = Instant::now();
     loop {
@@ -169,12 +170,17 @@ pub fn wait_until_taken(minimum: Duration, timeout: Duration) -> bool {
         if TAKEN.get() && elapsed >= minimum {
             return true;
         }
-        if elapsed >= timeout {
+        if elapsed >= timeout || !offered() {
             return TAKEN.get();
         }
         let until = if TAKEN.get() { minimum } else { timeout };
         wait_for_message(until.saturating_sub(elapsed));
     }
+}
+
+/// Whether Miftah's text is still on offer: cleared when anything empties the clipboard.
+fn offered() -> bool {
+    OFFER.with_borrow(Option::is_some)
 }
 
 /// The process of the window in front, and of the window with the keyboard focus in it.
@@ -207,8 +213,9 @@ fn target_processes() -> [u32; 2] {
 /// ask first.
 fn render() {
     OFFER.with_borrow(|offer| {
-        if let Some(bytes) = offer {
-            set_memory(u32::from(CF_UNICODETEXT.0), bytes);
+        if let Some(bytes) = offer
+            && set_memory(u32::from(CF_UNICODETEXT.0), bytes)
+        {
             RENDERED.set(true);
         }
     });
