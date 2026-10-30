@@ -78,6 +78,29 @@
       "unknownPack": "That word pack isn't installed."
     }
   },
+  "myWords": {
+    "title": "My words",
+    "hint": "Words Miftah never converts, such as names and abbreviations. They stay exactly as you typed them.",
+    "label": "Word to add",
+    "placeholder": "Type a word",
+    "add": "Add",
+    "remove": "Remove {word}",
+    "added": "Added {word}",
+    "already": "{word} is already in My words",
+    "removed": "Removed {word}",
+    "empty": "No words yet.",
+    "errors": {
+      "saveFailed": "Couldn't save My words: {reason}",
+      "emptyWord": "Type a word first.",
+      "wordHasSpace": "Add one word at a time, without spaces.",
+      "wordTooLong": "A word can be at most {max} characters.",
+      "listFull": "My words is full ({max} words). Remove one to add another."
+    },
+    "notice": {
+      "recovered": "Your my-words.json file was damaged, so My words started empty. The old file was kept as my-words.bak.json.",
+      "unavailable": "Miftah couldn't read my-words.json, so changes to My words apply now but won't be saved. Restart Miftah to try again."
+    }
+  },
   "placeholder": {
     "soon": "This section arrives in a later update."
   },

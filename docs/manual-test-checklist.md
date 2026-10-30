@@ -18,6 +18,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S11 `اثممخ` → `hello`, keyboard switches to English (every test app)
 - [ ] S14 `ىهلاف` → `night`, and S15 `شلامث` → `able`
 - [ ] S26 Words tab: English pack off → `ىهلاف` gives `nibt`; on again → `night`
+- [ ] S27 My words: add `API`, then `lvpfh API` → `مرحبا API`
+- [ ] S28 My words survive a restart; removing a word works; `my-words.json` appears only after the
+      first change
 - [ ] S19 Converting twice returns the original text
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored

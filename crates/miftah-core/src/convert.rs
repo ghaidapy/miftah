@@ -125,11 +125,28 @@ pub struct Conversion {
 /// of an ambiguous word converted into that layout. Spacing, and characters neither keyboard
 /// types (emoji, symbols), are kept exactly. Work is linear in the text's length.
 pub fn convert(text: &str, layouts: &[Layout; 2], lexicons: [&dyn Lexicon; 2]) -> Conversion {
+    convert_keeping(text, layouts, lexicons, &|_| false)
+}
+
+/// Like [`convert`], but every word (a run without spaces) that `keep` accepts stays exactly as
+/// typed: My words (FR-4.2). A kept word doesn't count toward which keyboard its neighbours came
+/// from, nor toward the keyboard to switch to.
+pub fn convert_keeping(
+    text: &str,
+    layouts: &[Layout; 2],
+    lexicons: [&dyn Lexicon; 2],
+    keep: &dyn Fn(&str) -> bool,
+) -> Conversion {
     let tokens = split_words(text);
+    let kept: Vec<bool> = tokens
+        .iter()
+        .map(|token| !is_space(token) && keep(token))
+        .collect();
     let telling: Vec<Option<usize>> = tokens
         .iter()
-        .map(|token| {
-            if is_space(token) {
+        .zip(&kept)
+        .map(|(token, &kept)| {
+            if kept || is_space(token) {
                 None
             } else {
                 source_of(token, layouts)
@@ -140,8 +157,8 @@ pub fn convert(text: &str, layouts: &[Layout; 2], lexicons: [&dyn Lexicon; 2]) -
 
     let mut converted = String::with_capacity(text.len());
     let mut into = [0usize; 2];
-    for (token, source) in tokens.iter().zip(sources) {
-        let Some(source) = source else {
+    for ((token, source), kept) in tokens.iter().zip(sources).zip(kept) {
+        let Some(source) = source.filter(|_| !kept) else {
             converted.push_str(token);
             continue;
         };
@@ -452,6 +469,23 @@ pub(crate) mod tests {
     #[test]
     fn s16_ambiguous_with_no_known_word_uses_the_one_key_reading() {
         assert_eq!(convert_plain("ىهلاف").text, "nibt");
+    }
+
+    #[test]
+    fn s27_my_words_stay_as_typed() {
+        let mine = crate::my_words::MyWords::new(["API", "مفتاح", "C++"].map(str::to_owned));
+        let keep = |token: &str| mine.contains(token);
+        let convert_mine =
+            |text: &str| convert_keeping(text, &us_and_arabic(), [&NoLexicon, &NoLexicon], &keep);
+        assert_eq!(convert_mine("lvpfh API").text, "مرحبا API");
+        assert_eq!(convert_mine("(API), lvpfh").text, "(API), مرحبا");
+        assert_eq!(convert_mine("lvpfh (C++),").text, "مرحبا (C++),");
+        assert_eq!(convert_mine("مفتاح اثممخ").text, "مفتاح hello");
+        // A kept word isn't counted: the text was converted into Arabic only.
+        assert_eq!(convert_mine("API lvpfh").target, Some(1));
+        assert_eq!(convert_mine("API").target, None);
+        // Not listed, it's converted: Shift+A, P and I on Arabic 101.
+        assert_eq!(convert_plain("lvpfh API").text, "مرحبا \u{650}؛÷");
     }
 
     #[test]
