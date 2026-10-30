@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingRow from "../components/SettingRow.svelte";
+  import TryIt from "../components/TryIt.svelte";
   import { app, selectTab } from "../lib/app.svelte";
   import { t } from "../lib/i18n.svelte";
 </script>
@@ -30,6 +31,8 @@
     {/snippet}
   </SettingRow>
 {/if}
+
+<TryIt />
 
 <SettingRow label={t("home.running")} description={t("home.closeHint")} />
 
