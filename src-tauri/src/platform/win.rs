@@ -19,6 +19,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use super::InstalledLayout;
 
+mod delayed;
 pub mod desktop;
 
 const LAYOUTS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";

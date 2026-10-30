@@ -137,8 +137,10 @@ sequenceDiagram
   M->>A: UI Automation, read the selected text
   A-->>M: "lvpfh"
   M->>M: convert with your key map + word packs
-  M->>W: SendInput, unicode "مرحبا"
+  M->>W: save the clipboard, offer "مرحبا" on it, Ctrl+V
+  A->>M: read the clipboard (Windows asks Miftah for the text)
   W->>A: the selection is replaced
+  M->>W: put the clipboard back
   M->>W: switch this app's keyboard to Arabic
   Note over U,A: About a tenth of a second. Keep typing in Arabic.
 ```

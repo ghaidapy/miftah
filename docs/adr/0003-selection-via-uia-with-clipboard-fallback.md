@@ -28,11 +28,21 @@ Windows clipboard history.
   character. A paste arrives whole, is one Ctrl+Z, and does nothing where nothing can be edited,
   while typed letters could also trigger an app's or a web page's own keyboard shortcuts. The
   cost is that the clipboard is used every time; it's saved first and put back after.
-- Miftah's own clipboard writes carry `ExcludeClipboardContentFromMonitorProcessing` (honoured by
-  clipboard managers too) as well as `CanIncludeInClipboardHistory` and
-  `CanUploadToCloudClipboard` set to 0, and the clipboard is put back while it still holds
-  Miftah's text, even if something re-set that same text meanwhile (maintainer QA found the
-  converted text left on the clipboard after a paste in Notepad).
+- **The paste is offered by delayed rendering.** Miftah's message-only window owns the clipboard
+  and offers the text without its data; when the app in front reads it, Windows asks the window
+  for the data, and only then (or after 2 s, if the app never reads it because nothing is
+  editable there) does Miftah put the user's clipboard back. A guessed wait could be missed by a
+  slow app, which would then paste the user's old clipboard over the selection. Before the
+  window stops answering, any data nobody asked for is handed over, so no app reading the
+  clipboard later can hang on it.
+- Miftah's paste carries `ExcludeClipboardContentFromMonitorProcessing` and `Clipboard Viewer
+Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
+  `CanUploadToCloudClipboard` set to 0 (for Windows). The user's original, put back, carries only
+  the last two, so clipboard tools and remote-desktop clipboard sharing still see it. The
+  clipboard is put back while it still holds Miftah's text, even if something re-set that same
+  text meanwhile (maintainer QA found the converted text left on the clipboard after a paste in
+  Notepad, which some process had re-set). A tool that re-sets the text without these markers
+  can still add it to Win+V history.
 - **Terminals are left alone** (S29). There Ctrl+C stops the running program and a paste lands at
   the prompt, where line breaks run as commands. Their window classes are data
   (`data/terminal-windows.json`); in them the shortcut sends nothing and the window explains why.
@@ -47,7 +57,8 @@ Windows clipboard history.
 - The clipboard is put back on every path, a panic included, but only if nothing newer was
   copied meanwhile. Opening it for the restore retries for up to 1 s, as the app or clipboard
   history may be reading it just then. The restore is kept out of clipboard history so the
-  original doesn't appear twice.
+  original doesn't appear twice. When the markers are set doesn't matter: nothing else can open
+  the clipboard while Miftah holds it, and watchers hear of the change when it's closed.
 - Apps that copy the whole current line when nothing is selected (some code editors) and also
   lack UI Automation text support would have that line pasted back converted. Most apps,
   including those editors, report their selection through UI Automation, so this only affects
@@ -55,16 +66,18 @@ Windows clipboard history.
 
 ## Consequences
 
-- Most apps never see a clipboard change.
+- Every conversion uses the clipboard briefly: it's saved, holds the result for the paste, and is
+  put back. Apps that watch the clipboard and ignore the markers see the change.
 - In fallback apps, the target app's own Ctrl+C may still appear in clipboard history; Miftah's
   writes do not.
-- Apps running as administrator can't be read or typed into from a normal process (UIPI); Miftah
-  says so instead of failing silently (S24).
+- Apps running as administrator can't be read or pasted into from a normal process (UIPI);
+  Miftah says so instead of failing silently (S24).
 - The restore is close to, not exactly, what was there: memory formats and enhanced metafiles are
   put back; GDI-only formats are rebuilt by Windows from the bitmap and metafile copies; for OLE
   stream formats (such as dragged-out file contents) only the first item survives. Saving
-  renders formats an app had only promised, which can take a moment for a large spreadsheet
-  copy.
-- After a paste Miftah waits 300 ms before putting the clipboard back. An app that reads the
-  clipboard later than that (a remote desktop session, a busy app) could paste the restored
-  original instead.
+  renders formats an app had only promised: after copying a large Excel range or a big
+  screenshot, a conversion can take a moment, and Excel's "copied" border disappears.
+- Where Ctrl+V means something other than paste (Emacs, Vim-style modes) or pasting is blocked
+  by policy, the conversion does nothing; text is pasted as plain text.
+- If Miftah's clipboard window can't be created, it falls back to a fixed 300 ms wait before
+  putting the clipboard back, which a slow app could miss.
