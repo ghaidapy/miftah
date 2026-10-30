@@ -16,7 +16,10 @@
   },
   "tray": {
     "open": "Open Miftah",
-    "quit": "Quit"
+    "quit": "Quit",
+    "pause": "Pause Miftah",
+    "resume": "Resume Miftah",
+    "pausedTooltip": "Miftah (paused)"
   },
   "home": {
     "running": "Miftah is running in the notification area.",
@@ -34,6 +37,11 @@
       "result": "Converted text",
       "copy": "Copy",
       "copied": "Copied"
+    },
+    "power": {
+      "label": "Miftah",
+      "on": "Turn off to stop Miftah everywhere; its shortcut goes back to other apps.",
+      "off": "Miftah is off. Turn it on here or from the tray menu."
     }
   },
   "keyboard": {
@@ -103,7 +111,8 @@
       "Shift": "Shift",
       "Win": "Win",
       "Space": "Space"
-    }
+    },
+    "paused": "Miftah is off, so this shortcut does nothing right now."
   },
   "manual": {
     "dismiss": "Dismiss",

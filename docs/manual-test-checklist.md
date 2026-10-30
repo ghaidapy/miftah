@@ -50,6 +50,10 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S33 Esc while recording cancels; so do Cancel, clicking another app, and closing the window
 - [ ] While recording, pressing the current shortcut shows its keys instead of converting
 - [ ] S34 Reset to default restores Ctrl+Alt+Space
+- [ ] S37 Home → Miftah off: the shortcut converts nothing and reaches other apps again; the tray
+      tooltip says paused; on again: it converts
+- [ ] S38 Tray → Pause Miftah, then Resume Miftah: Home's switch follows with the window open; quit
+      while paused and reopen: still off
 - [ ] A custom shortcut survives a restart; Arabic UI: keys stay in left-to-right order
 
 ## D · Auto mode

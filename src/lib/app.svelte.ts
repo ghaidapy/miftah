@@ -3,8 +3,10 @@ import {
   DEFAULT_UI,
   getSettings,
   listenForNotices,
+  listenForState,
   type Notice,
   rememberTab,
+  setPaused,
   setUiSettings,
   type SettingsView,
   takeNotice,
@@ -30,6 +32,8 @@ export const app = $state({
     registered: true,
     defaultKeys: ["Ctrl", "Alt", "Space"],
   } as SettingsView["shortcut"],
+  /** Miftah is turned off (FR-6.2), from Home or the tray. */
+  paused: false,
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });
@@ -55,6 +59,7 @@ export async function loadApp(): Promise<void> {
     app.keyboardReviewed = view.keyboardReviewed;
     app.keyboardStatus = view.keyboardStatus;
     app.shortcut = view.shortcut;
+    app.paused = view.paused;
     // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
     // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
     if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
@@ -69,9 +74,30 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
+  // Pause from the tray changes what Home shows.
+  await listenForState(() => void refreshState()).catch(() => {});
   // Listen first, then take: a notice sent in between is still picked up.
   await listenForNotices(() => void showNotice()).catch(() => {});
   await showNotice();
+}
+
+/** Reads what the app changed on its own: Miftah turned off or on from the tray. */
+async function refreshState(): Promise<void> {
+  const view = await getSettings().catch(() => null);
+  if (!view) return;
+  app.paused = view.paused;
+  app.shortcut = view.shortcut;
+}
+
+/** Turns Miftah on or off (FR-6.2, S37). A failed save leaves it as it was and says so. */
+export async function setOn(on: boolean): Promise<void> {
+  try {
+    app.shortcut = await setPaused(!on);
+    app.paused = !on;
+    app.saveError = "";
+  } catch (error) {
+    app.saveError = String(error);
+  }
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */

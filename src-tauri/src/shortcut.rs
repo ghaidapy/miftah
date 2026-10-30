@@ -1,7 +1,8 @@
 //! The conversion shortcut (FR-5.1): registered with Windows at start, so no keyboard hook is
 //! needed (ADR 0002). Each press goes to one worker thread, started on the first press, which
 //! runs the manual-conversion flow (F3) and reports what the user needs to know. The user can
-//! record another shortcut on Home (FR-6, F6); its rules are in [`keys`].
+//! record another shortcut on Home (FR-6, F6); its rules are in [`keys`]. While Miftah is turned
+//! off (FR-6.2) the shortcut is let go, so its keys reach other apps.
 
 pub mod keys;
 
@@ -21,7 +22,7 @@ use self::keys::ShortcutError;
 use crate::manual::{self, Outcome};
 use crate::platform::{self, InstalledLayout, SystemDesktop};
 use crate::settings::Settings;
-use crate::{AppState, commands, keyboard, lock, window};
+use crate::{AppState, commands, keyboard, lock, tray, window};
 
 /// What the window tells the user after a press of the shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -110,12 +111,14 @@ fn held(state: &AppState) -> Option<Hotkey> {
         .flatten()
 }
 
-/// Takes the shortcut from Windows at start. Fails when another app already holds it.
+/// Takes the shortcut from Windows at start, unless Miftah is off. Fails when another app
+/// already holds it.
 pub fn register(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let registered = current(&state).is_some_and(|hotkey| app.take(hotkey));
+    let registered =
+        !state.settings().paused && current(&state).is_some_and(|hotkey| app.take(hotkey));
     state
         .shortcut
         .registered
@@ -146,7 +149,8 @@ pub fn stop_recording(app: &AppHandle) {
     if !state.shortcut.recording.swap(false, Ordering::AcqRel) {
         return;
     }
-    let registered = current(&state).is_some_and(|hotkey| app.take(hotkey));
+    let registered =
+        !state.settings().paused && current(&state).is_some_and(|hotkey| app.take(hotkey));
     state
         .shortcut
         .registered
@@ -179,8 +183,56 @@ pub fn change(app: &AppHandle, text: &str) -> Result<(), ShortcutError> {
         return Err(ShortcutError::SaveFailed);
     }
     state.shortcut.recording.store(false, Ordering::Release);
-    state.shortcut.registered.store(true, Ordering::Release);
+    // While Miftah is off, taking it only checked that it's free.
+    let paused = state.settings().paused;
+    if paused {
+        app.release(next);
+    }
+    state.shortcut.registered.store(!paused, Ordering::Release);
     Ok(())
+}
+
+/// Turns Miftah off or on (FR-6.2, S37, S38): the choice is saved, the shortcut let go or taken
+/// back, and the tray and an open window follow.
+pub fn set_paused(app: &AppHandle, paused: bool) -> Result<(), String> {
+    let Some(state) = app.try_state::<AppState>() else {
+        return Ok(());
+    };
+    let held = held(&state);
+    state.update(|settings| {
+        settings.paused = paused;
+        Ok::<_, Infallible>(())
+    })?;
+    let recording = state.shortcut.recording.load(Ordering::Acquire);
+    let registered = follow_pause(app, paused, held, current(&state), recording);
+    state
+        .shortcut
+        .registered
+        .store(registered, Ordering::Release);
+    tray::relabel(app, state.lang());
+    let _ = app.emit_to(window::LABEL, "state", ());
+    Ok(())
+}
+
+/// Puts Windows' side in line with `paused`: lets `held` go, or takes `current` back unless Home
+/// is recording a new one. Returns whether Miftah holds the shortcut afterwards.
+fn follow_pause(
+    hotkeys: &impl Hotkeys,
+    paused: bool,
+    held: Option<Hotkey>,
+    current: Option<Hotkey>,
+    recording: bool,
+) -> bool {
+    if paused {
+        if let Some(hotkey) = held {
+            hotkeys.release(hotkey);
+        }
+        return false;
+    }
+    if held.is_some() {
+        return true;
+    }
+    !recording && current.is_some_and(|hotkey| hotkeys.take(hotkey))
 }
 
 /// Puts `next` in place of `held`, the shortcut Miftah holds now, if any (F6). `false`, with
@@ -202,6 +254,13 @@ fn pressed(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
+    // Only while Miftah holds it: a press can't slip through while it's off or recording, even
+    // if letting the shortcut go had failed.
+    if !state.shortcut.registered.load(Ordering::Acquire)
+        || state.shortcut.recording.load(Ordering::Acquire)
+    {
+        return;
+    }
     if state.shortcut.converting.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -381,6 +440,40 @@ mod tests {
             *windows.calls.borrow(),
             ["take Ctrl+Alt+Space", "release Ctrl+Shift+K"]
         );
+    }
+
+    #[test]
+    fn s37_turning_miftah_off_lets_the_shortcut_go() {
+        let windows = Fake::new(&[]);
+        let held = Some(hotkey("Ctrl+Alt+Space"));
+        assert!(!follow_pause(&windows, true, held, held, false));
+        assert_eq!(*windows.calls.borrow(), ["release Ctrl+Alt+Space"]);
+    }
+
+    #[test]
+    fn s37_turning_it_on_takes_the_shortcut_back() {
+        let windows = Fake::new(&[]);
+        assert!(follow_pause(
+            &windows,
+            false,
+            None,
+            Some(hotkey("Ctrl+Alt+Space")),
+            false
+        ));
+        assert_eq!(*windows.calls.borrow(), ["take Ctrl+Alt+Space"]);
+    }
+
+    #[test]
+    fn turning_it_on_while_recording_or_taken_elsewhere_holds_nothing() {
+        let current = Some(hotkey("Ctrl+Alt+Space"));
+        let windows = Fake::new(&[]);
+        assert!(!follow_pause(&windows, false, None, current, true));
+        assert!(
+            windows.calls.borrow().is_empty(),
+            "recording takes it back itself"
+        );
+        let windows = Fake::new(&["Ctrl+Alt+Space"]);
+        assert!(!follow_pause(&windows, false, None, current, false));
     }
 
     #[test]

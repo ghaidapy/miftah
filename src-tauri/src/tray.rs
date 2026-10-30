@@ -2,33 +2,60 @@
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
 use crate::i18n::{self, Lang};
-use crate::window;
+use crate::{AppState, shortcut, window};
 
 const ID: &str = "main";
 const OPEN: &str = "open";
+const PAUSE: &str = "pause";
 const QUIT: &str = "quit";
 
+/// Whether Miftah is turned off (FR-6.2).
+fn paused(app: &AppHandle) -> bool {
+    app.try_state::<AppState>()
+        .is_some_and(|state| state.settings().paused)
+}
+
 fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
+    let pause = if paused(app) {
+        "tray.resume"
+    } else {
+        "tray.pause"
+    };
     Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, OPEN, i18n::text(lang, "tray.open"), true, None::<&str>)?,
+            &MenuItem::with_id(app, PAUSE, i18n::text(lang, pause), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, i18n::text(lang, "tray.quit"), true, None::<&str>)?,
         ],
     )
 }
 
+/// The tooltip says when Miftah is off.
+fn tooltip(app: &AppHandle, lang: Lang) -> String {
+    let key = if paused(app) {
+        "tray.pausedTooltip"
+    } else {
+        "app.name"
+    };
+    i18n::text(lang, key)
+}
+
 pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .menu(&menu(app, lang)?)
         .show_menu_on_left_click(false)
-        .tooltip(i18n::text(lang, "app.name"))
+        .tooltip(tooltip(app, lang))
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN => window::show(app),
+            // A failed save changes nothing, and the menu keeps offering the same item.
+            PAUSE => {
+                let _ = shortcut::set_paused(app, !paused(app));
+            }
             QUIT => app.exit(0),
             _ => {}
         })
@@ -49,12 +76,12 @@ pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Re-labels the tray after a language change.
+/// Re-labels the tray after a language change, or Miftah being turned off or on.
 pub fn relabel(app: &AppHandle, lang: Lang) {
     if let Some(tray) = app.tray_by_id(ID) {
         if let Ok(menu) = menu(app, lang) {
             let _ = tray.set_menu(Some(menu));
         }
-        let _ = tray.set_tooltip(Some(i18n::text(lang, "app.name")));
+        let _ = tray.set_tooltip(Some(tooltip(app, lang)));
     }
 }

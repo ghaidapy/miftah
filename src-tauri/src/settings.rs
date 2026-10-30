@@ -138,6 +138,8 @@ pub struct Settings {
     pub words: WordsSettings,
     pub manual: ManualSettings,
     pub convert: ConvertSettings,
+    /// Miftah is turned off (FR-6.2): its shortcut goes back to other apps until it's on again.
+    pub paused: bool,
 }
 
 impl Default for Settings {
@@ -149,6 +151,7 @@ impl Default for Settings {
             words: WordsSettings::default(),
             manual: ManualSettings::default(),
             convert: ConvertSettings::default(),
+            paused: false,
         }
     }
 }
@@ -324,5 +327,6 @@ mod tests {
             settings.manual.shortcut, "Ctrl+Alt+Space",
             "a file from before FR-6 gets the default shortcut"
         );
+        assert!(!settings.paused, "a file from before FR-6.2 is on");
     }
 }
