@@ -10,22 +10,20 @@
   let error = $state("");
 
   let started = 0; // the last action started
-  let shown = 0; // the action whose result is on screen
 
-  /** Like the Words tab: each response is a full snapshot, and an older one never wins. */
+  /** Changes show at once, so only the latest action's reply may replace what's on screen. */
   async function run(action: () => Promise<ConvertSettings>): Promise<void> {
     const id = ++started;
     error = "";
     try {
       const next = await action();
-      if (id < shown) return;
-      shown = id;
-      settings = next;
+      if (id === started) settings = next;
     } catch (failure) {
       if (id !== started) return;
       error = t("notice.saveFailed", { reason: String(failure) });
-      // Show what's stored again, not the change that failed.
-      settings = await getConvertSettings().catch(() => settings);
+      // Show what's stored again, not the change that failed, unless a newer one came meanwhile.
+      const stored = await getConvertSettings().catch(() => null);
+      if (stored && id === started) settings = stored;
     }
   }
 

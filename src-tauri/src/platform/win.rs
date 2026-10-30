@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(keymap[&0x23].normal, "h");
         assert_eq!(keymap[&0x27].normal, ";");
         assert_eq!(us.name, "US");
-        assert_eq!(us.layout_language(), "en", "whatever it's listed under");
+        assert_eq!(us.layout_locale, "en-US", "whatever it's listed under");
     }
 
     #[test]
@@ -273,6 +273,10 @@ mod tests {
         assert_eq!(keymap[&0x30].normal, "لا", "B types two characters");
         assert_eq!(keymap[&0x27].normal, "ك");
         assert_eq!(arabic.primary_language(), "ar");
-        assert_eq!(arabic.layout_language(), "ar");
+        assert!(
+            arabic.layout_locale.starts_with("ar-"),
+            "{}",
+            arabic.layout_locale
+        );
     }
 }

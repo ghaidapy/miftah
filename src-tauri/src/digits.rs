@@ -39,11 +39,21 @@ fn table() -> &'static Table {
     })
 }
 
-/// How a keyboard of `language` (`ar`, `en`) writes numbers; `None` if the data names a system it
-/// doesn't list.
-pub fn for_language(language: &str) -> Option<Digits> {
+/// How a keyboard made for `locale` (`ar-SA`, `ku-Arab-IQ`) writes numbers. The most specific
+/// entry in the data wins: `ku-Arab` (Central Kurdish, Arabic script) before `ku`. `None` if the
+/// data names a system it doesn't list.
+pub fn for_locale(locale: &str) -> Option<Digits> {
     let table = table();
-    let name = table.languages.get(language).unwrap_or(&table.default);
+    let mut tag = locale;
+    let name = loop {
+        if let Some(name) = table.languages.get(tag) {
+            break name;
+        }
+        match tag.rfind('-') {
+            Some(end) => tag = &tag[..end],
+            None => break &table.default,
+        }
+    };
     let own = table.systems.get(name)?;
     let known: Vec<[char; 10]> = table.systems.values().copied().collect();
     Some(Digits::new(*own, &known))
@@ -55,11 +65,21 @@ mod tests {
 
     #[test]
     fn s18_arabic_writes_arabic_indic_digits_and_english_western_ones() {
-        let arabic = for_language("ar").expect("ar");
-        let english = for_language("en").expect("en");
+        let arabic = for_locale("ar-SA").expect("ar");
+        let english = for_locale("en-US").expect("en");
         assert_eq!(arabic.apply("2026"), "٢٠٢٦");
         assert_eq!(english.apply("٢٠٢٦"), "2026");
         assert_eq!(english.apply("۲۰۲۶"), "2026", "Persian digits are read too");
+    }
+
+    #[test]
+    fn the_most_specific_language_tag_wins() {
+        let digits = |locale: &str| for_locale(locale).expect(locale).apply("12");
+        assert_eq!(digits("ku-Arab-IQ"), "١٢", "Central Kurdish, Arabic script");
+        assert_eq!(digits("ku-Latn-TR"), "12", "Kurmanji, Latin script");
+        assert_eq!(digits("fa-AF"), "۱۲", "Dari");
+        assert_eq!(digits("fa-IR"), "۱۲");
+        assert_eq!(digits("fr-FR"), "12", "not listed: the default");
     }
 
     #[test]

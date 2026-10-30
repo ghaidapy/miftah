@@ -273,12 +273,12 @@ pub fn converter_from<'s>(
     // Numbers follow the converted text when that's on (FR-7).
     let layouts = if settings.convert.swap_numbers {
         let [first, second] = layouts;
-        let [first_language, second_language] = keyboard::languages(&settings.keyboard, installed)?;
-        let numbered =
-            |layout: convert::Layout, language: &str| match digits::for_language(language) {
-                Some(digits) => layout.with_digits(digits),
-                None => layout,
-            };
+        let [first_language, second_language] = keyboard::locales(&settings.keyboard, installed)?;
+        let numbered = |layout: convert::Layout, language: &str| match digits::for_locale(language)
+        {
+            Some(digits) => layout.with_digits(digits),
+            None => layout,
+        };
         [
             numbered(first, &first_language),
             numbered(second, &second_language),
