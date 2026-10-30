@@ -243,19 +243,22 @@ flowchart TD
   SC -->|no| KEEP
   SC -->|yes| C2{"other is a known word?"}
   C2 -->|no| KEEP
-  C2 -->|yes| MK{"A mark after a letter inside the word?"}
+  C2 -->|yes| MK{"A mark past the first character, in typed or other?"}
   MK -->|yes| KEEP
-  MK -->|no| CHK{"After the hook returns: the text before the cursor ends with typed + space at a word start, and no key came since?"}
+  MK -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, and no key came since?"}
   CHK -->|no| RSET(["Do nothing, start over (reset)"])
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
-  PA -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V; other + space offered on the clipboard. Switch keyboard once the app has read it"]
+  PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
+  OFFER --> REP{"Right before sending: no key since, same window and focus, no modifier down?"}
+  REP -->|no| BACK(["Put the clipboard back, do nothing, reset"])
+  REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
   SWK -->|yes| RE{"Right before sending: no key since, same window and focus, no modifier down, Caps Lock off?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput: Backspaces for typed + space, the same keys, a space"]
   FIXP --> AFT
-  FIX --> AFT{"Within 250 ms the text before the cursor ends with other + space?"}
+  FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space?"}
   AFT -->|no| RSET
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
@@ -268,11 +271,13 @@ flowchart TD
 flowchart TD
   HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Last word still next to the cursor?"}
   LW -->|no| NOP(["Nothing happens"])
-  LW -->|yes| WAS{"How was it last changed?"}
+  LW -->|yes| MK9{"Text to delete or type has a mark past its first character? (ADR 0008)"}
+  MK9 -->|yes| SEL(["Nothing happens: select the word and press the shortcut"])
+  MK9 -->|no| WAS{"How was it last changed?"}
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Remember: changed by shortcut"]
+  UNDO --> T["Carried out with F8's checks and steps (ADR 0008). Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
