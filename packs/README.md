@@ -1,11 +1,12 @@
 # Word packs
 
 Each folder is one word pack (FR-4, [ADR 0004](../docs/adr/0004-word-packs-as-fst.md)). Miftah
-loads every folder that has a `manifest.json`; a new language is a new folder, with no code change.
+loads every folder that has a `manifest.json` whose `id` is the folder's name; a new language is a
+new folder, with no code change. Each keyboard uses the pack whose `letters` its keys type the
+most, whatever language Windows lists the keyboard under.
 
 - `manifest.json`: the pack's description.
-  - `id`: the folder name. `language`: the primary language it serves (`en`, `ar`); a keyboard of
-    that language uses it.
+  - `id`: the folder's name. `language`: the language it covers (`en`, `ar`).
   - `name`: the pack's name in each interface language.
   - `normalization`: how words are compared, applied alike when building and looking up.
     - `lowercase`: compare in lower case.
@@ -15,8 +16,9 @@ loads every folder that has a `manifest.json`; a new language is a new folder, w
       digits) splits a word into parts, and every part must be known. A letter outside this set
       makes the text unknown.
 
-    Characters are single characters or ranges such as `"a-z"`. Escapes such as `"ً"` keep
-    invisible marks readable, so Prettier leaves this folder alone.
+    Characters are single characters or ranges such as `"a-z"`. Invisible marks are written as
+    JSON escapes (a backslash, `u` and the code point, as in the Arabic manifest) so they stay
+    readable; Prettier leaves this folder alone because it would turn them back into raw marks.
   - `source`: shown in the Words tab, which the data's license requires.
   - `build`: used only by `cargo xtask build-packs`. It holds the pinned frequency list (`url`,
     `sha256`) and how many words to keep (`limit`).

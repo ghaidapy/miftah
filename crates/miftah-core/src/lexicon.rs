@@ -26,7 +26,8 @@ use crate::convert::Lexicon;
 pub struct Manifest {
     /// Also the name of the pack's folder, for example `en`.
     pub id: String,
-    /// The primary language it serves (`en`, `ar`): a keyboard of that language uses the pack.
+    /// The language it covers (`en`, `ar`). A keyboard uses the pack whose letters it types the
+    /// most ([`Normalization::count_letters`]), not the pack of the language Windows lists it under.
     pub language: String,
     /// The pack's name in each interface language.
     pub name: BTreeMap<String, String>,
@@ -101,6 +102,16 @@ impl Normalization {
             }
         }
         normalized
+    }
+
+    /// How many of a text's characters are the pack's letters once normalized. Summed over what a
+    /// keyboard's keys type, it picks the keyboard's pack by what it types, whatever language
+    /// Windows lists it under.
+    pub fn count_letters(&self, text: &str) -> usize {
+        self.apply(text)
+            .chars()
+            .filter(|&c| self.is_letter(c))
+            .count()
     }
 
     fn replaced(&self, c: char) -> char {
@@ -277,6 +288,25 @@ mod tests {
         assert_eq!(list.rank("night's"), Some(2));
         assert_eq!(list.rank("it's"), Some(1));
         assert_eq!(list.rank("night-light"), None, "light isn't known");
+    }
+
+    #[test]
+    fn letters_are_counted_after_normalization() {
+        let (en, ar) = (english().normalization, arabic().normalization);
+        assert_eq!(
+            en.count_letters("Q"),
+            1,
+            "Shift letters count once lower-cased"
+        );
+        assert_eq!(en.count_letters("ض"), 0);
+        assert_eq!(ar.count_letters("لا"), 2);
+        assert_eq!(ar.count_letters("أ"), 1, "أ counts as ا");
+        assert_eq!(
+            ar.count_letters("\u{64e}"),
+            0,
+            "a diacritic alone isn't a letter"
+        );
+        assert_eq!(ar.count_letters("q;"), 0);
     }
 
     #[test]

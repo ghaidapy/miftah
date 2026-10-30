@@ -74,10 +74,29 @@ fn build_pack(folder: &Path, sources: &Path) -> Result {
         .map_err(|error| error.to_string())
         .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
         .map_err(|error| format!("{}: {error}", path.display()))?;
+    // The app only loads a pack whose id is its folder's name.
+    if folder.file_name().and_then(|name| name.to_str()) != Some(manifest.id.as_str()) {
+        return Err(format!(
+            "{}: id {:?} must be the folder's name",
+            path.display(),
+            manifest.id
+        ));
+    }
     let Some(build) = manifest.build else {
         println!("{}: no build source, skipped", manifest.id);
         return Ok(());
     };
+    if build.sha256.len() != 64
+        || !build
+            .sha256
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err(format!(
+            "{}: build.sha256 must be 64 lowercase hex digits",
+            manifest.id
+        ));
+    }
 
     let source = sources.join(format!("{}-{}.txt", manifest.id, &build.sha256[..12]));
     if !source.exists() {
@@ -103,11 +122,14 @@ fn build_pack(folder: &Path, sources: &Path) -> Result {
         .map_err(|error| format!("{}: {error}", manifest.id))?
         .len();
 
-    // Written beside the old file and renamed over it, so an interrupted build leaves no half file.
+    // Written beside the old file and renamed over it, so an interrupted build leaves no half file;
+    // a failed one removes its partial file, which would otherwise ship with the packs.
     let target = folder.join("words.fst");
     let partial = folder.join("words.fst.partial");
-    fs::write(&partial, &fst).map_err(|error| format!("{}: {error}", partial.display()))?;
-    fs::rename(&partial, &target).map_err(|error| format!("{}: {error}", target.display()))?;
+    if let Err(error) = fs::write(&partial, &fst).and_then(|()| fs::rename(&partial, &target)) {
+        let _ = fs::remove_file(&partial);
+        return Err(format!("{}: {error}", target.display()));
+    }
     println!(
         "{}: {count} words, {} KiB",
         manifest.id,

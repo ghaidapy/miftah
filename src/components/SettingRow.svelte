@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
 
   // One Windows 11-style settings card: label and description at the start, control at the end.
+  // With a `labelId`, the description gets `${labelId}-description` so a control can point to it.
   let {
     label,
     description,
@@ -13,7 +14,11 @@
 <div class="row">
   <div class="text">
     <span class="label" id={labelId}>{label}</span>
-    {#if description}<span class="description">{description}</span>{/if}
+    {#if description}
+      <span class="description" id={labelId ? `${labelId}-description` : undefined}>
+        {description}
+      </span>
+    {/if}
   </div>
   {@render control?.()}
 </div>
