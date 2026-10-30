@@ -95,6 +95,7 @@
     "notice": {
       "selectFirst": "Select some text first, then press {shortcut}. Miftah converts the selected text.",
       "adminApp": "Miftah can't convert text in apps running as administrator. Windows doesn't allow it.",
+      "terminal": "Miftah doesn't convert text in terminal windows: its copy and paste keys could stop a running program or run a command there.",
       "chooseKeyboards": "Choose your two keyboards on the Keyboard tab first.",
       "convertFailed": "Miftah couldn't replace the selected text. Try again, or use the Try it box on Home."
     }

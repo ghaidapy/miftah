@@ -65,8 +65,9 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
+  // Listen first, then take: a notice sent in between is still picked up.
+  await listenForNotices(() => void showNotice()).catch(() => {});
   await showNotice();
-  void listenForNotices(() => void showNotice()).catch(() => {});
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */

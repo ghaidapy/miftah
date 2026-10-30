@@ -3,10 +3,15 @@
 //! worker thread, which [`WinDesktop::new`] initialises for COM.
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use serde::Deserialize;
 use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL};
+use windows::Win32::Graphics::Gdi::{
+    DeleteEnhMetaFile, GetEnhMetaFileBits, HENHMETAFILE, SetEnhMetaFileBits,
+};
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL,
     TOKEN_QUERY, TokenIntegrityLevel,
@@ -35,40 +40,63 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
     KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY,
-    VK_C, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_V,
+    VK_C, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
+};
 use windows::core::{Interface, w};
 
-use crate::manual::{Desktop, Selection};
+use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 
-/// Keys that must be up before anything is sent, or the app would see Ctrl+Alt+letters.
-const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN];
+/// Keys that must be up before anything is sent: with a modifier down the app would see
+/// Ctrl+Alt+letters, and the shortcut's own key (Space) would repeat over the selection.
+const KEYS: [VIRTUAL_KEY; 6] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_SPACE];
 /// How long the app gets to copy the selection after Ctrl+C (ADR 0003).
 const COPY_WAIT: Duration = Duration::from_millis(300);
 /// How long the app gets to read pasted text before the clipboard is put back.
 const PASTE_SETTLE: Duration = Duration::from_millis(300);
+/// How long to keep trying to open the clipboard, which another program can hold for a moment.
+/// Putting it back tries longer: right after a paste the app, or Windows' clipboard history,
+/// is likely to be reading it.
+const OPEN_WAIT: Duration = Duration::from_millis(100);
+const RESTORE_OPEN_WAIT: Duration = Duration::from_secs(1);
 const STEP: Duration = Duration::from_millis(10);
 /// UI Automation calls into a hung app give up after this, instead of Windows' default seconds.
 const UIA_TIMEOUT_MS: u32 = 1000;
 /// Clipboard formats holding GDI objects or app-owned handles rather than memory: they can't be
-/// copied and put back. Windows re-creates bitmaps from the device-independent copy it keeps.
-const HANDLE_FORMATS: [u16; 8] = [
+/// copied and put back. Windows re-creates bitmaps and old-style metafiles from the
+/// device-independent bitmap and the enhanced metafile, which are kept.
+const HANDLE_FORMATS: [u16; 7] = [
     CF_BITMAP.0,
     CF_METAFILEPICT.0,
     CF_PALETTE.0,
-    CF_ENHMETAFILE.0,
     CF_OWNERDISPLAY.0,
     CF_DSPBITMAP.0,
     CF_DSPMETAFILEPICT.0,
     CF_DSPENHMETAFILE.0,
 ];
 
-/// The clipboard's contents: each memory format and its bytes.
-pub struct SavedClipboard(Vec<(u32, Vec<u8>)>);
+/// The terminal window classes listed in `data/terminal-windows.json`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalWindows {
+    window_classes: HashSet<String>,
+}
+
+/// One saved clipboard format.
+enum Data {
+    Memory(Vec<u8>),
+    /// An enhanced metafile (Office's vector pictures), kept as its bits.
+    EnhancedMetafile(Vec<u8>),
+}
+
+/// The clipboard's contents: each format Miftah can put back, and its data.
+pub struct SavedClipboard(Vec<(u32, Data)>);
 
 pub struct WinDesktop {
     automation: Option<IUIAutomation>,
+    terminals: HashSet<String>,
     /// Whether Miftah changed the clipboard since saving it, and its sequence number after that
     /// change: it's put back only if still unchanged since, so a newer copy is never overwritten.
     changed: Cell<bool>,
@@ -94,21 +122,33 @@ impl WinDesktop {
                 let _ = automation.SetTransactionTimeout(UIA_TIMEOUT_MS);
             }
         }
+        let terminals = serde_json::from_str::<TerminalWindows>(include_str!(
+            "../../../../data/terminal-windows.json"
+        ))
+        .map(|list| list.window_classes)
+        .unwrap_or_default();
         Self {
             automation,
+            terminals,
             changed: Cell::new(false),
             own_sequence: Cell::new(0),
         }
+    }
+
+    /// Marks the clipboard as changed by Miftah, now: it's put back only if it stays like this.
+    fn mark_changed(&self) {
+        self.changed.set(true);
+        self.own_sequence.set(sequence());
     }
 }
 
 impl Desktop for WinDesktop {
     type Saved = SavedClipboard;
 
-    fn wait_for_modifiers(&self, timeout: Duration) -> bool {
+    fn wait_for_keys(&self, timeout: Duration) -> bool {
         let start = Instant::now();
         loop {
-            if !MODIFIERS.into_iter().any(is_down) {
+            if !KEYS.into_iter().any(is_down) {
                 return true;
             }
             if start.elapsed() >= timeout {
@@ -144,6 +184,15 @@ impl Desktop for WinDesktop {
         target.is_none_or(|level| level > own)
     }
 
+    fn target_is_terminal(&self) -> bool {
+        let mut name = [0u16; 256];
+        // SAFETY: the buffer's length is passed with it; a null window gives 0 characters.
+        let length = unsafe { GetClassNameW(GetForegroundWindow(), &mut name) };
+        let length = usize::try_from(length).unwrap_or_default().min(name.len());
+        self.terminals
+            .contains(&String::from_utf16_lossy(&name[..length]))
+    }
+
     fn read_selection(&self) -> Selection {
         let Some(automation) = &self.automation else {
             return Selection::Unknown;
@@ -151,15 +200,19 @@ impl Desktop for WinDesktop {
         // SAFETY: COM calls on this thread's apartment; every result is checked.
         unsafe {
             let Ok(element) = automation.GetFocusedElement() else {
-                return Selection::Unknown;
+                return Selection::Unreadable;
             };
-            let Ok(pattern) =
-                element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
-            else {
-                return Selection::Unknown;
-            };
+            // An unsupported pattern comes back as a null interface, which `windows` reports as
+            // an empty error (code 0). Any other error is a failure, such as a hung app: then
+            // nothing is tried, as Ctrl+C would land late and overwrite the clipboard.
+            let pattern =
+                match element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
+                    Ok(pattern) => pattern,
+                    Err(error) if error.code().is_ok() => return Selection::Unknown,
+                    Err(_) => return Selection::Unreadable,
+                };
             let Ok(ranges) = pattern.GetSelection() else {
-                return Selection::Unknown;
+                return Selection::Unreadable;
             };
             let mut text = String::new();
             for index in 0..ranges.Length().unwrap_or(0) {
@@ -178,7 +231,7 @@ impl Desktop for WinDesktop {
     }
 
     fn save_clipboard(&self) -> Option<SavedClipboard> {
-        let _open = ClipboardOpen::open()?;
+        let _open = ClipboardOpen::within(OPEN_WAIT)?;
         let mut formats = Vec::new();
         let mut format = 0;
         loop {
@@ -187,14 +240,8 @@ impl Desktop for WinDesktop {
             if format == 0 {
                 break;
             }
-            if !holds_memory(format) {
-                continue;
-            }
-            // SAFETY: the clipboard is open; its handle is only read, never kept or freed.
-            if let Ok(handle) = unsafe { GetClipboardData(format) }
-                && let Some(bytes) = read_global(HGLOBAL(handle.0))
-            {
-                formats.push((format, bytes));
+            if let Some(data) = read_format(format) {
+                formats.push((format, data));
             }
         }
         self.changed.set(false);
@@ -204,7 +251,7 @@ impl Desktop for WinDesktop {
 
     fn copy_selection(&self) -> Option<String> {
         let before = sequence();
-        if !send_shortcut(VK_C) {
+        if !self.send_shortcut(VK_C) {
             return None;
         }
         let deadline = Instant::now() + COPY_WAIT;
@@ -224,9 +271,8 @@ impl Desktop for WinDesktop {
             }
             seen = now;
         }
-        self.changed.set(true);
         let text = read_text();
-        self.own_sequence.set(sequence());
+        self.mark_changed();
         text
     }
 
@@ -235,12 +281,12 @@ impl Desktop for WinDesktop {
             .encode_utf16()
             .flat_map(|unit| [unicode_key(unit, false), unicode_key(unit, true)])
             .collect();
-        send(&inputs)
+        self.wait_for_keys(MODIFIER_WAIT) && send(&inputs)
     }
 
     fn paste_text(&self, text: &str) -> bool {
-        {
-            let Some(_open) = ClipboardOpen::open() else {
+        let written = {
+            let Some(_open) = ClipboardOpen::within(OPEN_WAIT) else {
                 return false;
             };
             // SAFETY: the clipboard is open.
@@ -252,14 +298,13 @@ impl Desktop for WinDesktop {
                 .chain([0])
                 .flat_map(u16::to_le_bytes)
                 .collect();
-            if !set_data(u32::from(CF_UNICODETEXT.0), &bytes) {
-                return false;
-            }
+            let written = set_memory(u32::from(CF_UNICODETEXT.0), &bytes);
             keep_out_of_history();
-        }
-        self.changed.set(true);
-        self.own_sequence.set(sequence());
-        if !send_shortcut(VK_V) {
+            written
+        };
+        // Emptied, so changed even if the write failed: the user's contents must go back.
+        self.mark_changed();
+        if !written || !self.send_shortcut(VK_V) {
             return false;
         }
         // The app reads the clipboard after it handles Ctrl+V: let it, before the user's
@@ -272,18 +317,48 @@ impl Desktop for WinDesktop {
         if !self.changed.get() || sequence() != self.own_sequence.get() {
             return;
         }
-        let Some(_open) = ClipboardOpen::open() else {
+        let Some(_open) = ClipboardOpen::within(RESTORE_OPEN_WAIT) else {
             return;
         };
         // SAFETY: the clipboard is open.
         unsafe {
             let _ = EmptyClipboard();
         }
-        for (format, bytes) in &saved.0 {
-            set_data(*format, bytes);
+        for (format, data) in &saved.0 {
+            match data {
+                Data::Memory(bytes) => {
+                    set_memory(*format, bytes);
+                }
+                Data::EnhancedMetafile(bits) => set_enhanced_metafile(bits),
+            }
         }
         // The original is already in clipboard history; putting it back mustn't add it again.
         keep_out_of_history();
+    }
+}
+
+impl WinDesktop {
+    /// Ctrl plus a letter key, pressed and released, once no key is down any more.
+    fn send_shortcut(&self, letter: VIRTUAL_KEY) -> bool {
+        let key = |key: VIRTUAL_KEY, up: bool| {
+            // SAFETY: plain conversion.
+            let scan = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) };
+            let flags = if up {
+                KEYEVENTF_KEYUP
+            } else {
+                KEYBD_EVENT_FLAGS(0)
+            };
+            keyboard_input(key, u16::try_from(scan).unwrap_or(0), flags)
+        };
+        // Checked again here: the user may press a key while the app copies, and Ctrl+Shift+V
+        // means something else in many apps.
+        self.wait_for_keys(MODIFIER_WAIT)
+            && send(&[
+                key(VK_CONTROL, false),
+                key(letter, false),
+                key(letter, true),
+                key(VK_CONTROL, true),
+            ])
     }
 }
 
@@ -354,26 +429,29 @@ fn is_editable(element: &IUIAutomationElement) -> bool {
     }
 }
 
-/// Holds the clipboard open; closes it when dropped. Another program can hold it for a moment,
-/// so opening retries briefly.
+/// Holds the clipboard open; closes it when dropped, also while unwinding.
 struct ClipboardOpen;
 
 impl ClipboardOpen {
-    fn open() -> Option<Self> {
-        for _ in 0..10 {
+    /// Opens the clipboard, retrying while another program holds it, for up to `wait`.
+    fn within(wait: Duration) -> Option<Self> {
+        let deadline = Instant::now() + wait;
+        loop {
             // SAFETY: no owner window; closed by `Drop`.
             if unsafe { OpenClipboard(None) }.is_ok() {
                 return Some(Self);
             }
+            if Instant::now() >= deadline {
+                return None;
+            }
             thread::sleep(STEP);
         }
-        None
     }
 }
 
 impl Drop for ClipboardOpen {
     fn drop(&mut self) {
-        // SAFETY: opened by `open`.
+        // SAFETY: opened by `within`.
         unsafe {
             let _ = CloseClipboard();
         }
@@ -385,12 +463,29 @@ fn sequence() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
-fn holds_memory(format: u32) -> bool {
+/// A clipboard format's data, if it's one Miftah can put back. The clipboard must be open.
+fn read_format(format: u32) -> Option<Data> {
     let private_or_gdi = u32::from(CF_PRIVATEFIRST.0)..=u32::from(CF_GDIOBJLAST.0);
-    !HANDLE_FORMATS
+    if HANDLE_FORMATS
         .iter()
         .any(|&handle| u32::from(handle) == format)
-        && !private_or_gdi.contains(&format)
+        || private_or_gdi.contains(&format)
+    {
+        return None;
+    }
+    // SAFETY: the clipboard is open; its handle is only read, never kept or freed.
+    let handle = unsafe { GetClipboardData(format) }.ok()?;
+    if format == u32::from(CF_ENHMETAFILE.0) {
+        let metafile = HENHMETAFILE(handle.0);
+        // SAFETY: the first call reports the size; the second fills a buffer of that size.
+        unsafe {
+            let size = GetEnhMetaFileBits(metafile, None);
+            let mut bits = vec![0u8; usize::try_from(size).ok()?];
+            GetEnhMetaFileBits(metafile, Some(&mut bits));
+            return Some(Data::EnhancedMetafile(bits));
+        }
+    }
+    read_global(HGLOBAL(handle.0)).map(Data::Memory)
 }
 
 /// Copies a clipboard memory block.
@@ -411,7 +506,7 @@ fn read_global(memory: HGLOBAL) -> Option<Vec<u8>> {
 
 /// The clipboard's text, up to its terminating NUL.
 fn read_text() -> Option<String> {
-    let _open = ClipboardOpen::open()?;
+    let _open = ClipboardOpen::within(OPEN_WAIT)?;
     // SAFETY: the clipboard is open.
     let handle = unsafe { GetClipboardData(u32::from(CF_UNICODETEXT.0)) }.ok()?;
     let bytes = read_global(HGLOBAL(handle.0))?;
@@ -424,8 +519,8 @@ fn read_text() -> Option<String> {
     Some(String::from_utf16_lossy(&units))
 }
 
-/// Puts one format on the open clipboard, which then owns the memory.
-fn set_data(format: u32, bytes: &[u8]) -> bool {
+/// Puts one memory format on the open clipboard, which then owns the memory.
+fn set_memory(format: u32, bytes: &[u8]) -> bool {
     // SAFETY: the memory is allocated, filled and handed to the clipboard, or freed on failure.
     unsafe {
         let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else {
@@ -446,6 +541,20 @@ fn set_data(format: u32, bytes: &[u8]) -> bool {
     }
 }
 
+/// Puts an enhanced metafile back on the open clipboard, which then owns it.
+fn set_enhanced_metafile(bits: &[u8]) {
+    // SAFETY: the metafile is created from its bits and handed to the clipboard, or deleted.
+    unsafe {
+        let metafile = SetEnhMetaFileBits(bits);
+        if metafile.is_invalid() {
+            return;
+        }
+        if SetClipboardData(u32::from(CF_ENHMETAFILE.0), Some(HANDLE(metafile.0))).is_err() {
+            let _ = DeleteEnhMetaFile(Some(metafile));
+        }
+    }
+}
+
 /// Marks what's on the open clipboard as not for Windows' clipboard history or cloud clipboard.
 fn keep_out_of_history() {
     for name in [
@@ -455,7 +564,7 @@ fn keep_out_of_history() {
         // SAFETY: a constant, null-terminated name.
         let format = unsafe { RegisterClipboardFormatW(name) };
         if format != 0 {
-            set_data(format, &0u32.to_le_bytes());
+            set_memory(format, &0u32.to_le_bytes());
         }
     }
 }
@@ -482,26 +591,6 @@ fn unicode_key(unit: u16, up: bool) -> INPUT {
         KEYEVENTF_UNICODE
     };
     keyboard_input(VIRTUAL_KEY(0), unit, flags)
-}
-
-/// Ctrl plus a letter key, pressed and released.
-fn send_shortcut(letter: VIRTUAL_KEY) -> bool {
-    let key = |key: VIRTUAL_KEY, up: bool| {
-        // SAFETY: plain conversion.
-        let scan = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) };
-        let flags = if up {
-            KEYEVENTF_KEYUP
-        } else {
-            KEYBD_EVENT_FLAGS(0)
-        };
-        keyboard_input(key, u16::try_from(scan).unwrap_or(0), flags)
-    };
-    send(&[
-        key(VK_CONTROL, false),
-        key(letter, false),
-        key(letter, true),
-        key(VK_CONTROL, true),
-    ])
 }
 
 /// Sends input in one batch, so nothing the user types can land in between.

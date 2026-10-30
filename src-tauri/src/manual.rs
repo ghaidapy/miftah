@@ -2,10 +2,15 @@
 //! selection is replaced by its conversion.
 //!
 //! This module is the flow. The Windows calls behind it live in `platform`, behind [`Desktop`], so
-//! every branch is tested here with a fake desktop. Two rules keep it safe: nothing is sent while
-//! the shortcut's keys are still down, and text is only typed into a field the app reports as
-//! editable. Anywhere else the result is pasted, which does nothing where nothing can be edited,
-//! while typed letters could trigger the app's own keyboard shortcuts.
+//! every branch is tested here with a fake desktop. Rules that keep it safe:
+//!
+//! - nothing is sent while the shortcut's keys are down;
+//! - apps running as administrator and terminals are left alone (in a terminal Ctrl+C stops the
+//!   running program and a paste lands at the prompt);
+//! - text is typed only into a field the app reports as editable. Elsewhere the result is pasted,
+//!   which does nothing where nothing can be edited, while typed letters could trigger the app's
+//!   own keyboard shortcuts;
+//! - a clipboard Miftah used is put back on every path, a panic included.
 
 use std::time::Duration;
 
@@ -26,8 +31,10 @@ pub enum Selection {
     Text { text: String, editable: bool },
     /// The app reports that nothing is selected.
     Empty,
-    /// The app can't say (it has no UI Automation text support): the clipboard is used instead.
+    /// The app has no UI Automation text support: the clipboard is used instead.
     Unknown,
+    /// UI Automation failed (a hung app, a vanished element): nothing is tried, not even Ctrl+C.
+    Unreadable,
 }
 
 /// How a press of the shortcut ended.
@@ -42,11 +49,13 @@ pub enum Outcome {
     NothingSelected,
     /// The app runs with higher rights than Miftah, so Windows won't let Miftah read or type (S24).
     AdminApp,
+    /// A terminal window: nothing was sent (S29).
+    Terminal,
     /// The shortcut's keys were still held after [`MODIFIER_WAIT`]: nothing was sent (S23).
     KeysHeld,
-    /// No pair of keyboards to convert between yet.
+    /// No pair of keyboards to convert between yet: nothing was read or sent.
     NoKeyboards,
-    /// Reading or writing failed. Nothing was typed, and a used clipboard was put back.
+    /// Reading or writing failed. Nothing more was sent, and a used clipboard was put back.
     Failed,
 }
 
@@ -56,16 +65,19 @@ pub trait Desktop {
     /// The clipboard's contents, kept to be put back after Miftah used the clipboard.
     type Saved;
 
-    /// Waits until Ctrl, Alt, Shift and Win are all up; `false` if they're still down at the end.
-    fn wait_for_modifiers(&self, timeout: Duration) -> bool;
+    /// Waits until Ctrl, Alt, Shift, Win and the shortcut's own key are all up; `false` if any is
+    /// still down at the end.
+    fn wait_for_keys(&self, timeout: Duration) -> bool;
     /// Whether the app in front runs with higher rights than Miftah.
     fn target_is_elevated(&self) -> bool;
+    /// Whether the window in front is a terminal.
+    fn target_is_terminal(&self) -> bool;
     fn read_selection(&self) -> Selection;
     /// `None` when the clipboard can't be opened: then Miftah doesn't touch it.
     fn save_clipboard(&self) -> Option<Self::Saved>;
     /// Copies the selection with Ctrl+C and returns it, if the app copied text in time.
     fn copy_selection(&self) -> Option<String>;
-    /// Types over the selection; `false` if Windows refused the input.
+    /// Types over the selection; `false` if a key is down again or Windows refused the input.
     fn type_text(&self, text: &str) -> bool;
     /// Pastes over the selection, kept out of clipboard history.
     fn paste_text(&self, text: &str) -> bool;
@@ -79,36 +91,58 @@ pub fn types_cleanly(text: &str) -> bool {
     text.encode_utf16().count() <= MAX_TYPED_UNITS && !text.chars().any(char::is_control)
 }
 
-/// Runs the flow once. `convert` turns the selected text into its conversion, or `None` when no
-/// pair of keyboards is chosen.
+/// Runs the flow once. `convert` turns the selected text into its conversion; it's `None` when
+/// no pair of keyboards is chosen, which is checked before anything is read.
 pub fn convert_selection<D: Desktop>(
     desktop: &D,
-    convert: impl FnOnce(&str) -> Option<Conversion>,
+    convert: Option<impl FnOnce(&str) -> Conversion>,
 ) -> Outcome {
-    if !desktop.wait_for_modifiers(MODIFIER_WAIT) {
+    if !desktop.wait_for_keys(MODIFIER_WAIT) {
         return Outcome::KeysHeld;
     }
     if desktop.target_is_elevated() {
         return Outcome::AdminApp;
     }
-    let mut saved = None;
-    let outcome = replace_selection(desktop, convert, &mut saved);
-    if let Some(saved) = saved {
-        desktop.restore_clipboard(saved);
+    if desktop.target_is_terminal() {
+        return Outcome::Terminal;
     }
+    let Some(convert) = convert else {
+        return Outcome::NoKeyboards;
+    };
+    let mut restore = Restore {
+        desktop,
+        saved: None,
+    };
+    let outcome = replace_selection(desktop, convert, &mut restore.saved);
+    drop(restore);
     outcome
 }
 
-/// Reads, converts and writes. Anything saved from the clipboard is left in `saved` for the
-/// caller to put back, whatever happens here.
+/// Puts a used clipboard back when dropped: after the flow, and also while unwinding from a panic.
+struct Restore<'d, D: Desktop> {
+    desktop: &'d D,
+    saved: Option<D::Saved>,
+}
+
+impl<D: Desktop> Drop for Restore<'_, D> {
+    fn drop(&mut self) {
+        if let Some(saved) = self.saved.take() {
+            self.desktop.restore_clipboard(saved);
+        }
+    }
+}
+
+/// Reads, converts and writes. Anything saved from the clipboard is left in `saved`, to be put
+/// back whatever happens here.
 fn replace_selection<D: Desktop>(
     desktop: &D,
-    convert: impl FnOnce(&str) -> Option<Conversion>,
+    convert: impl FnOnce(&str) -> Conversion,
     saved: &mut Option<D::Saved>,
 ) -> Outcome {
     let (text, editable) = match desktop.read_selection() {
         Selection::Text { text, editable } if !text.is_empty() => (text, editable),
         Selection::Text { .. } | Selection::Empty => return Outcome::NothingSelected,
+        Selection::Unreadable => return Outcome::Failed,
         Selection::Unknown => {
             let Some(clipboard) = desktop.save_clipboard() else {
                 return Outcome::Failed;
@@ -121,9 +155,7 @@ fn replace_selection<D: Desktop>(
             }
         }
     };
-    let Some(conversion) = convert(&text) else {
-        return Outcome::NoKeyboards;
-    };
+    let conversion = convert(&text);
     if conversion.text == text {
         return Outcome::Unchanged;
     }
@@ -150,6 +182,7 @@ fn replace_selection<D: Desktop>(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::panic::{self, AssertUnwindSafe};
 
     use super::*;
 
@@ -161,6 +194,7 @@ mod tests {
     struct Fake {
         released: bool,
         elevated: bool,
+        terminal: bool,
         selection: Selection,
         clipboard_opens: bool,
         copied: Option<String>,
@@ -173,6 +207,7 @@ mod tests {
             Self {
                 released: true,
                 elevated: false,
+                terminal: false,
                 selection: Selection::Text {
                     text: "lvpfh".to_owned(),
                     editable: true,
@@ -198,12 +233,15 @@ mod tests {
     impl Desktop for Fake {
         type Saved = &'static str;
 
-        fn wait_for_modifiers(&self, timeout: Duration) -> bool {
+        fn wait_for_keys(&self, timeout: Duration) -> bool {
             assert_eq!(timeout, MODIFIER_WAIT);
             self.released
         }
         fn target_is_elevated(&self) -> bool {
             self.elevated
+        }
+        fn target_is_terminal(&self) -> bool {
+            self.terminal
         }
         fn read_selection(&self) -> Selection {
             self.log("read");
@@ -231,20 +269,20 @@ mod tests {
     }
 
     /// Stands in for the real conversion: Arabic for "lvpfh", otherwise the text upside down.
-    #[allow(
-        clippy::unnecessary_wraps,
-        reason = "it stands in for a conversion that can find no keyboards"
-    )]
-    fn convert(text: &str) -> Option<Conversion> {
+    fn convert(text: &str) -> Conversion {
         let converted = match text {
             "lvpfh" => "مرحبا".to_owned(),
             "same" => "same".to_owned(),
             other => other.chars().rev().collect(),
         };
-        Some(Conversion {
+        Conversion {
             text: converted,
             target: Some(1),
-        })
+        }
+    }
+
+    fn run(desktop: &Fake) -> Outcome {
+        convert_selection(desktop, Some(convert))
     }
 
     fn text(text: &str, editable: bool) -> Selection {
@@ -254,13 +292,12 @@ mod tests {
         }
     }
 
+    const NOTHING: [&str; 0] = [];
+
     #[test]
     fn s10_a_selection_in_an_editable_field_is_typed_over_without_the_clipboard() {
         let desktop = Fake::default();
-        assert_eq!(
-            convert_selection(&desktop, convert),
-            Outcome::Converted { target: Some(1) }
-        );
+        assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
         assert_eq!(desktop.calls(), ["read", "type مرحبا"]);
     }
 
@@ -270,10 +307,7 @@ mod tests {
             selection: text("lvpfh", false),
             ..Fake::default()
         };
-        assert_eq!(
-            convert_selection(&desktop, convert),
-            Outcome::Converted { target: Some(1) }
-        );
+        assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
         assert_eq!(
             desktop.calls(),
             ["read", "save", "paste مرحبا", "restore original clipboard"]
@@ -291,7 +325,7 @@ mod tests {
                 selection: text(&selected, true),
                 ..Fake::default()
             };
-            convert_selection(&desktop, convert);
+            run(&desktop);
             let calls = desktop.calls();
             assert_eq!(calls[1], "save");
             assert!(calls[2].starts_with("paste "), "{calls:?}");
@@ -314,10 +348,7 @@ mod tests {
                 selection,
                 ..Fake::default()
             };
-            assert_eq!(
-                convert_selection(&desktop, convert),
-                Outcome::NothingSelected
-            );
+            assert_eq!(run(&desktop), Outcome::NothingSelected);
             assert_eq!(desktop.calls(), ["read"]);
         }
     }
@@ -329,10 +360,7 @@ mod tests {
             copied: Some("lvpfh".to_owned()),
             ..Fake::default()
         };
-        assert_eq!(
-            convert_selection(&desktop, convert),
-            Outcome::Converted { target: Some(1) }
-        );
+        assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
         assert_eq!(
             desktop.calls(),
             [
@@ -346,20 +374,32 @@ mod tests {
     }
 
     #[test]
-    fn s21_when_the_copy_finds_nothing_the_clipboard_is_still_put_back() {
+    fn s21_the_clipboard_is_put_back_whatever_the_copy_finds() {
+        for (copied, outcome) in [
+            (None, Outcome::NothingSelected),
+            (Some("same"), Outcome::Unchanged),
+        ] {
+            let desktop = Fake {
+                selection: Selection::Unknown,
+                copied: copied.map(str::to_owned),
+                ..Fake::default()
+            };
+            assert_eq!(run(&desktop), outcome);
+            assert_eq!(
+                desktop.calls(),
+                ["read", "save", "copy", "restore original clipboard"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_failed_ui_automation_read_sends_nothing_not_even_ctrl_c() {
         let desktop = Fake {
-            selection: Selection::Unknown,
-            copied: None,
+            selection: Selection::Unreadable,
             ..Fake::default()
         };
-        assert_eq!(
-            convert_selection(&desktop, convert),
-            Outcome::NothingSelected
-        );
-        assert_eq!(
-            desktop.calls(),
-            ["read", "save", "copy", "restore original clipboard"]
-        );
+        assert_eq!(run(&desktop), Outcome::Failed);
+        assert_eq!(desktop.calls(), ["read"]);
     }
 
     #[test]
@@ -371,7 +411,7 @@ mod tests {
                 copied: Some("lvpfh".to_owned()),
                 ..Fake::default()
             };
-            assert_eq!(convert_selection(&desktop, convert), Outcome::Failed);
+            assert_eq!(run(&desktop), Outcome::Failed);
             assert_eq!(
                 desktop.calls(),
                 ["read", "save"],
@@ -386,8 +426,8 @@ mod tests {
             released: false,
             ..Fake::default()
         };
-        assert_eq!(convert_selection(&desktop, convert), Outcome::KeysHeld);
-        assert_eq!(desktop.calls(), Vec::<String>::new());
+        assert_eq!(run(&desktop), Outcome::KeysHeld);
+        assert_eq!(desktop.calls(), NOTHING);
     }
 
     #[test]
@@ -396,8 +436,20 @@ mod tests {
             elevated: true,
             ..Fake::default()
         };
-        assert_eq!(convert_selection(&desktop, convert), Outcome::AdminApp);
-        assert_eq!(desktop.calls(), Vec::<String>::new());
+        assert_eq!(run(&desktop), Outcome::AdminApp);
+        assert_eq!(desktop.calls(), NOTHING);
+    }
+
+    #[test]
+    fn s29_a_terminal_is_left_alone() {
+        let desktop = Fake {
+            terminal: true,
+            selection: Selection::Unknown,
+            copied: Some("lvpfh".to_owned()),
+            ..Fake::default()
+        };
+        assert_eq!(run(&desktop), Outcome::Terminal);
+        assert_eq!(desktop.calls(), NOTHING, "no Ctrl+C, no paste");
     }
 
     #[test]
@@ -406,35 +458,57 @@ mod tests {
             selection: text("same", true),
             ..Fake::default()
         };
-        assert_eq!(convert_selection(&desktop, convert), Outcome::Unchanged);
+        assert_eq!(run(&desktop), Outcome::Unchanged);
         assert_eq!(desktop.calls(), ["read"]);
     }
 
     #[test]
-    fn without_keyboards_nothing_is_sent() {
+    fn without_keyboards_nothing_is_read_or_sent() {
         let desktop = Fake {
             selection: Selection::Unknown,
             copied: Some("lvpfh".to_owned()),
             ..Fake::default()
         };
-        assert_eq!(convert_selection(&desktop, |_| None), Outcome::NoKeyboards);
         assert_eq!(
-            desktop.calls(),
-            ["read", "save", "copy", "restore original clipboard"]
+            convert_selection(&desktop, None::<fn(&str) -> Conversion>),
+            Outcome::NoKeyboards
         );
+        assert_eq!(desktop.calls(), NOTHING);
     }
 
     #[test]
     fn a_refused_write_is_reported_and_the_clipboard_put_back() {
+        for selection in [text("lvpfh", false), Selection::Unknown] {
+            let desktop = Fake {
+                selection,
+                copied: Some("lvpfh".to_owned()),
+                writes_succeed: false,
+                ..Fake::default()
+            };
+            assert_eq!(run(&desktop), Outcome::Failed);
+            let calls = desktop.calls();
+            assert_eq!(
+                calls.last().map(String::as_str),
+                Some("restore original clipboard")
+            );
+            assert!(calls.iter().any(|call| call == "paste مرحبا"), "{calls:?}");
+        }
+    }
+
+    #[test]
+    fn s83_the_clipboard_is_put_back_even_when_the_conversion_panics() {
         let desktop = Fake {
-            selection: text("lvpfh", false),
-            writes_succeed: false,
+            selection: Selection::Unknown,
+            copied: Some("lvpfh".to_owned()),
             ..Fake::default()
         };
-        assert_eq!(convert_selection(&desktop, convert), Outcome::Failed);
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            convert_selection(&desktop, Some(|_: &str| -> Conversion { panic!("bug") }))
+        }));
+        assert!(result.is_err());
         assert_eq!(
             desktop.calls(),
-            ["read", "save", "paste مرحبا", "restore original clipboard"]
+            ["read", "save", "copy", "restore original clipboard"]
         );
     }
 }
