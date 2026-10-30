@@ -16,6 +16,11 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 - [ ] S10 `lvpfh` → `مرحبا`, keyboard switches to Arabic (every test app)
 - [ ] S11 `اثممخ` → `hello`, keyboard switches to English (every test app)
+- [ ] S13 `hello اثممخ` → `اثممخ hello`, keyboard stays as it was
+- [ ] S35 Convert tab: switch off → S10 converts and the keyboard stays; on again → it switches
+- [ ] S10 in a hosted Store app (the search box in Windows Settings): converts; note whether the
+      keyboard switches (ADR 0007)
+- [ ] S10 then type at once: the first letters after the shortcut come out in Arabic
 - [ ] S14 `ىهلاف` → `night`, and S15 `شلامث` → `able`
 - [ ] S26 Words tab: English pack off → `ىهلاف` gives `nibt`; on again → `night`
 - [ ] S27 My words: add `API`, then `lvpfh API` → `مرحبا API`

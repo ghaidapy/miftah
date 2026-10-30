@@ -1,5 +1,5 @@
-// Converting text to the other keyboard (FR-3). Outside the app (UI work in a plain browser)
-// the text comes back unchanged.
+// Converting text to the other keyboard (FR-3), and the Convert tab's settings (FR-5.2). Outside
+// the app (UI work in a plain browser) the text comes back unchanged and settings stay in memory.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 export interface ConvertView {
@@ -12,4 +12,22 @@ export interface ConvertView {
 export async function convertText(text: string): Promise<ConvertView> {
   if (!isTauri()) return { text, changed: false, target: null };
   return invoke<ConvertView>("convert_text", { text });
+}
+
+export interface ConvertSettings {
+  /** After the shortcut converts text, the app's keyboard switches to the result's language. */
+  switchKeyboard: boolean;
+}
+
+let sample: ConvertSettings = { switchKeyboard: true };
+
+export async function getConvertSettings(): Promise<ConvertSettings> {
+  return isTauri() ? invoke<ConvertSettings>("get_convert_settings") : sample;
+}
+
+/** Saves the settings and returns them as stored. */
+export async function setConvertSettings(convert: ConvertSettings): Promise<ConvertSettings> {
+  if (isTauri()) return invoke<ConvertSettings>("set_convert_settings", { convert });
+  sample = { ...convert };
+  return sample;
 }

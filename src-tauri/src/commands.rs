@@ -20,7 +20,7 @@ use crate::keyboard::{self, KeyboardError, KeyboardView};
 use crate::manual;
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
-use crate::settings::{self, LoadOutcome, UiSettings};
+use crate::settings::{self, ConvertSettings, LoadOutcome, Settings, UiSettings};
 use crate::shortcut::Notice;
 use crate::{tray, window};
 
@@ -207,9 +207,17 @@ pub struct ConvertView {
 pub fn converter(
     state: &AppState,
 ) -> Result<impl Fn(&str) -> convert::Conversion + '_, KeyboardError> {
-    let settings = state.settings();
-    let keymaps =
-        keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)?;
+    converter_from(state, &state.settings(), &platform::installed_layouts())
+}
+
+/// [`converter`] from settings and keyboards already read, so a press of the shortcut reads them
+/// once for everything it needs.
+pub fn converter_from<'s>(
+    state: &'s AppState,
+    settings: &Settings,
+    installed: &[InstalledLayout],
+) -> Result<impl Fn(&str) -> convert::Conversion + use<'s>, KeyboardError> {
+    let keymaps = keyboard::effective_keymaps(&settings.keyboard, installed, detect)?;
     let lexicons = [&keymaps[0], &keymaps[1]].map(|keymap| {
         packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
     });
@@ -251,6 +259,25 @@ pub fn set_pack_enabled(
 ) -> Result<Vec<PackView>, String> {
     state.update(|settings| packs::set_enabled(&state.packs, &mut settings.words, &id, enabled))?;
     Ok(packs::view(&state.packs, &state.settings().words))
+}
+
+/// The Convert tab's settings (FR-5.2).
+#[tauri::command]
+pub fn get_convert_settings(state: State<'_, AppState>) -> ConvertSettings {
+    state.settings().convert
+}
+
+/// Saves the Convert tab's settings (only when they changed) and returns them as stored.
+#[tauri::command]
+pub fn set_convert_settings(
+    state: State<'_, AppState>,
+    convert: ConvertSettings,
+) -> Result<ConvertSettings, String> {
+    state.update(|settings| {
+        settings.convert = convert;
+        Ok::<_, std::convert::Infallible>(())
+    })?;
+    Ok(state.settings().convert)
 }
 
 /// My words as the Words tab shows them (FR-4.2), with the limits its messages name.

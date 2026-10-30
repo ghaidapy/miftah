@@ -25,7 +25,7 @@ Flows are in [flows.md](flows.md).
 | S10 | Select `lvpfh` → shortcut                                                | It becomes `مرحبا`, and the keyboard switches to Arabic.                                                                                                                   | U M |
 | S11 | Select `اثممخ` → shortcut                                                | It becomes `hello`, and the keyboard switches to English.                                                                                                                  | U M |
 | S12 | Select `hgsghl ugd;l` → shortcut                                         | It becomes `السلام عليكم`.                                                                                                                                                 | U   |
-| S13 | Select `hello اثممخ` (mixed) → shortcut                                  | Each word flips: `اثممخ hello`.                                                                                                                                            | U   |
+| S13 | Select `hello اثممخ` (mixed) → shortcut                                  | Each word flips: `اثممخ hello`. Split evenly between the two languages, so the keyboard stays as it was.                                                                   | U M |
 | S14 | Select `ىهلاف` → shortcut                                                | It becomes `night`: لا is read as G+H because "night" is a word.                                                                                                           | U M |
 | S15 | Select `شلامث` → shortcut                                                | It becomes `able`: لا is read as B.                                                                                                                                        | U M |
 | S16 | Ambiguous لا where neither reading is a word                             | The one-key reading (B) is used.                                                                                                                                           | U   |
@@ -43,15 +43,16 @@ Flows are in [flows.md](flows.md).
 | S28 | Add or remove a word in My words, then restart Miftah                    | The list comes back as you left it. `my-words.json` is written only when the list changes; a damaged one is kept as `my-words.bak.json` and the Words tab says so.         | U M |
 | S29 | Select text in Windows Terminal, Git Bash, PuTTY or a console → shortcut | Nothing is sent (no Ctrl+C, which would stop a running program); Miftah's window explains it doesn't convert in terminals.                                                 | U M |
 
-## C · Custom shortcut
+## C · Custom shortcut and Convert settings
 
-| ID  | Given → When                             | Then                                                         | By  |
-| --- | ---------------------------------------- | ------------------------------------------------------------ | --- |
-| S30 | Home → Change → press Ctrl+Shift+K       | Saved and working immediately. The old shortcut is freed.    | M   |
-| S31 | Pick a shortcut another app already uses | "Another app uses this shortcut." The old one keeps working. | M   |
-| S32 | Press K alone                            | "Add Ctrl, Alt, Shift or Win." Nothing is saved.             | U   |
-| S33 | Press Esc while recording                | Cancelled. Nothing changes.                                  | M   |
-| S34 | Reset to default                         | Back to Ctrl+Alt+Space.                                      | M   |
+| ID  | Given → When                                                 | Then                                                             | By  |
+| --- | ------------------------------------------------------------ | ---------------------------------------------------------------- | --- |
+| S30 | Home → Change → press Ctrl+Shift+K                           | Saved and working immediately. The old shortcut is freed.        | M   |
+| S31 | Pick a shortcut another app already uses                     | "Another app uses this shortcut." The old one keeps working.     | M   |
+| S32 | Press K alone                                                | "Add Ctrl, Alt, Shift or Win." Nothing is saved.                 | U   |
+| S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                      | M   |
+| S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                          | M   |
+| S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default. | U M |
 
 ## D · Auto mode (opt-in)
 
