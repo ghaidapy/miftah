@@ -66,7 +66,9 @@ flowchart TD
   CFG -->|missing| DEF["Create defaults: Manual mode, Ctrl+Alt+Space"] --> PACKS
   CFG -->|corrupt| BAK["Keep a copy as settings.bak.json, load defaults, show a notice"] --> PACKS
   CFG -->|valid| PACKS["Memory-map the word packs"]
-  PACKS --> HK["Register the shortcut"]
+  PACKS --> OFF{"Miftah turned off? (FR-6.2)"}
+  OFF -->|"yes: the shortcut stays free for other apps"| MODE
+  OFF -->|no| HK["Register the shortcut"]
   HK --> HKOK{"Registered?"}
   HKOK -->|no| HKWARN["Tray badge + Home message: shortcut taken, pick another"] --> MODE
   HKOK -->|yes| MODE{"Mode = Auto?"}
@@ -190,6 +192,9 @@ flowchart TD
   OK2 -->|"no: Windows or another app has it"| R6(["Message: already in use. The current one stays"])
   OK2 -->|yes| SAVED
 ```
+
+While Miftah is off (FR-6.2), recording doesn't take the shortcut back when it ends, and a new
+shortcut is only checked for being free, then let go again until Miftah is turned on.
 
 ## F7 Auto mode: every key
 

@@ -22,7 +22,9 @@
   const description = $derived(
     recording
       ? t("shortcut.recording")
-      : t(app.shortcut.registered ? "shortcut.hint" : "shortcut.taken"),
+      : app.paused
+        ? t("shortcut.paused")
+        : t(app.shortcut.registered ? "shortcut.hint" : "shortcut.taken"),
   );
 
   function errorText(code: string): string {

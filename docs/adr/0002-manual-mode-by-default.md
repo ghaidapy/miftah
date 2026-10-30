@@ -42,5 +42,8 @@ predictable.
   converting. Esc, Cancel, leaving the window or closing it takes it back.
 - **The new shortcut is taken before the old one is let go.** When Windows or another app holds
   it, nothing changes. A shortcut that can't be saved isn't kept either.
+- **Turning Miftah off** (Home's switch, or Pause in the tray, FR-6.2) lets the shortcut go, so
+  its keys reach other apps, until it's turned on again. The choice is kept across restarts. A
+  shortcut changed while Miftah is off is only checked for being free, then let go again.
 - Ctrl+Alt+letter types characters on some keyboard layouts (AltGr). Miftah doesn't check for
   that; the default, Ctrl+Alt+Space, types nothing on any layout.
