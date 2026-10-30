@@ -235,7 +235,7 @@
 
   select.layout.second,
   .char.second {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .keyboard-scroll {
@@ -294,12 +294,13 @@
   }
 
   .char.edited {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     border-style: dashed;
   }
 
   .key.lit {
     background: var(--accent);
+    border-color: var(--accent-text);
   }
 
   .key.lit .cap,

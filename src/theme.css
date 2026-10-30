@@ -8,8 +8,12 @@
   --border: #e5e5e5;
   --text: #1a1a1a;
   --text-muted: #5d5d5d;
-  --accent: #005fb8;
-  --on-accent: #fff;
+
+  /* Miftah's neon green fills buttons and lit keys, always with black text. As text or a thin
+     line it is unreadable on a light surface, so those use a darker green of the same hue. */
+  --accent: #09ff00;
+  --on-accent: #000;
+  --accent-text: #0b7a00;
   --focus: #1a1a1a;
   --notice-bg: #fff4ce;
   --radius: 6px;
@@ -27,8 +31,7 @@
     --border: #3a3a3a;
     --text: #fff;
     --text-muted: #c5c5c5;
-    --accent: #60cdff;
-    --on-accent: #000;
+    --accent-text: #09ff00;
     --focus: #fff;
     --notice-bg: #433519;
 
@@ -43,8 +46,7 @@
   --border: #3a3a3a;
   --text: #fff;
   --text-muted: #c5c5c5;
-  --accent: #60cdff;
-  --on-accent: #000;
+  --accent-text: #09ff00;
   --focus: #fff;
   --notice-bg: #433519;
 
@@ -62,6 +64,7 @@
     --text-muted: CanvasText;
     --accent: Highlight;
     --on-accent: HighlightText;
+    --accent-text: Highlight;
     --focus: Highlight;
     --notice-bg: Canvas;
   }
