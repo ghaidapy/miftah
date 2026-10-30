@@ -100,8 +100,13 @@ flowchart TD
   EN -->|yes| REL["Wait until the shortcut keys are released (max 1.5 s; still held: send nothing)"]
   REL --> ADM{"Target app runs as administrator?"}
   ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
-  ADM -->|no| UIA{"Read the selection with UI Automation"}
+  ADM -->|no| TERM{"A terminal window?"}
+  TERM -->|yes| TERMSG["Message: Miftah doesn't convert in terminals"] --> NOP
+  TERM -->|no| KB{"Two keyboards chosen?"}
+  KB -->|no| KBMSG["Message: choose your keyboards first"] --> NOP
+  KB -->|yes| UIA{"Read the selection with UI Automation"}
   UIA -->|"got text"| CORE[["F5 Convert the text"]]
+  UIA -->|"failed (hung app)"| FAIL["Message: couldn't replace the text"] --> NOP
   UIA -->|"empty selection"| EMPTY
   UIA -->|"not supported by this app"| CB["Save clipboard, send Ctrl+C, wait for the copy (max 300 ms)"]
   CB --> CBT{"Got text?"}
@@ -318,8 +323,9 @@ None of these crash Miftah or block typing.
 | `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                      |
 | A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                  |
 | Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why. |
-| Shortcut taken by another app                    | Tray badge and a Home message, with a prompt to pick another (F6).                                         |
+| Shortcut taken by another app                    | Home says so (FR-5.1). FR-6 adds a tray badge and a prompt to pick another (F6).                           |
 | Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is typed.                            |
+| Shortcut pressed in a terminal                   | Nothing is sent; the window explains why (S29).                                                            |
 | Clipboard busy (another app holds it)            | Retries briefly. If it still fails, nothing changes and your clipboard is left untouched.                  |
 | Internal error in a shortcut or key handler      | Caught, nothing typed, and Miftah keeps running. Logged only if you turned the error log on.               |
 

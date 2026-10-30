@@ -24,9 +24,13 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S19 Converting twice returns the original text
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
-- [ ] S22 Over 200 characters: one paste, one Ctrl+Z undoes it, nothing new in Win+V history
-- [ ] S23 Holding Ctrl+Alt: Miftah waits for release, no stray shortcut
-- [ ] S24 Admin app: message shown, nothing typed
+- [ ] S22 Over 200 characters or with line breaks: one paste, one Ctrl+Z undoes it, nothing new in
+      Win+V history; text selected on a web page (not in a field) is pasted, not typed
+- [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
+      held longer: nothing happens
+- [ ] S24 Admin app: the window opens with the message, nothing typed
+- [ ] S29 Windows Terminal, Git Bash, PuTTY: nothing sent (a running program keeps running), the
+      window explains why
 
 ## C · Custom shortcut
 
