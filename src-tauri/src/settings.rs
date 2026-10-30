@@ -100,6 +100,22 @@ pub struct ManualSettings {
     pub hint_shown: bool,
 }
 
+/// The Convert tab (FR-5.2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConvertSettings {
+    /// After the shortcut converts text, the app's keyboard switches to the result's language.
+    pub switch_keyboard: bool,
+}
+
+impl Default for ConvertSettings {
+    fn default() -> Self {
+        Self {
+            switch_keyboard: true,
+        }
+    }
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -109,6 +125,7 @@ pub struct Settings {
     pub keyboard: KeyboardSettings,
     pub words: WordsSettings,
     pub manual: ManualSettings,
+    pub convert: ConvertSettings,
 }
 
 impl Default for Settings {
@@ -119,6 +136,7 @@ impl Default for Settings {
             keyboard: KeyboardSettings::default(),
             words: WordsSettings::default(),
             manual: ManualSettings::default(),
+            convert: ConvertSettings::default(),
         }
     }
 }
@@ -286,5 +304,9 @@ mod tests {
         assert_eq!(settings.ui.language, Language::Ar);
         assert_eq!(settings.ui.theme, Theme::System);
         assert_eq!(settings.ui.last_tab, "home");
+        assert!(
+            settings.convert.switch_keyboard,
+            "a file from before FR-5.2 gets the switch on"
+        );
     }
 }

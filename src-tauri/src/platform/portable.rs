@@ -43,6 +43,7 @@ impl Desktop for NoDesktop {
         false
     }
     fn restore_clipboard(&self, (): ()) {}
+    fn switch_keyboard(&self, _layout: isize) {}
 }
 
 pub fn installed_layouts() -> Vec<InstalledLayout> {

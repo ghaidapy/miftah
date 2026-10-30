@@ -1,5 +1,6 @@
 //! Manual conversion (FR-5.1, flow F3): select text in any app, press the shortcut, and the
-//! selection is replaced by its conversion.
+//! selection is replaced by its conversion. The app's keyboard then switches to the result's
+//! language, unless the user turned that off (FR-5.2).
 //!
 //! This module is the flow. The Windows calls behind it live in `platform`, behind [`Desktop`], so
 //! every branch is tested here with a fake desktop. Rules that keep it safe:
@@ -79,13 +80,18 @@ pub trait Desktop {
     /// Puts saved contents back, unless something other than Miftah's own text is on the
     /// clipboard by now.
     fn restore_clipboard(&self, saved: Self::Saved);
+    /// Asks the app to switch its keyboard to `layout` (Windows' handle), as Windows does when
+    /// the user switches.
+    fn switch_keyboard(&self, layout: isize);
 }
 
 /// Runs the flow once. `convert` turns the selected text into its conversion; it's `None` when
-/// no pair of keyboards is chosen, which is checked before anything is read.
+/// no pair of keyboards is chosen, which is checked before anything is read. `switch_to` holds
+/// the keyboards to switch to after converting, in pair order; `None` leaves the keyboard alone.
 pub fn convert_selection<D: Desktop>(
     desktop: &D,
     convert: Option<impl FnOnce(&str) -> Conversion>,
+    switch_to: Option<[isize; 2]>,
 ) -> Outcome {
     if !desktop.wait_for_keys(MODIFIER_WAIT) {
         return Outcome::KeysHeld;
@@ -103,7 +109,7 @@ pub fn convert_selection<D: Desktop>(
         desktop,
         saved: None,
     };
-    let outcome = replace_selection(desktop, convert, &mut restore.saved);
+    let outcome = replace_selection(desktop, convert, switch_to, &mut restore.saved);
     drop(restore);
     outcome
 }
@@ -127,6 +133,7 @@ impl<D: Desktop> Drop for Restore<'_, D> {
 fn replace_selection<D: Desktop>(
     desktop: &D,
     convert: impl FnOnce(&str) -> Conversion,
+    switch_to: Option<[isize; 2]>,
     saved: &mut Option<D::Saved>,
 ) -> Outcome {
     let text = match desktop.read_selection() {
@@ -154,12 +161,20 @@ fn replace_selection<D: Desktop>(
         };
         *saved = Some(clipboard);
     }
-    if desktop.paste_text(&conversion.text) {
-        Outcome::Converted {
-            target: conversion.target,
-        }
-    } else {
-        Outcome::Failed
+    if !desktop.paste_text(&conversion.text) {
+        return Outcome::Failed;
+    }
+    // The keyboard follows the result, so typing carries on in its language. A result split
+    // evenly between the two has no target, and the keyboard stays.
+    let layout = conversion
+        .target
+        .zip(switch_to)
+        .and_then(|(target, layouts)| layouts.get(target).copied());
+    if let Some(layout) = layout {
+        desktop.switch_keyboard(layout);
+    }
+    Outcome::Converted {
+        target: conversion.target,
     }
 }
 
@@ -243,31 +258,87 @@ mod tests {
         fn restore_clipboard(&self, saved: &'static str) {
             self.log(format!("restore {saved}"));
         }
-    }
-
-    /// Stands in for the real conversion: Arabic for "lvpfh", otherwise the text upside down.
-    fn convert(text: &str) -> Conversion {
-        let converted = match text {
-            "lvpfh" => "مرحبا".to_owned(),
-            "same" => "same".to_owned(),
-            other => other.chars().rev().collect(),
-        };
-        Conversion {
-            text: converted,
-            target: Some(1),
+        fn switch_keyboard(&self, layout: isize) {
+            self.log(format!("switch {layout:#x}"));
         }
     }
 
+    /// Stands in for the real conversion: Arabic for "lvpfh", English for "اثممخ", one word each
+    /// way for the mixed text, otherwise the text upside down (into Arabic).
+    fn convert(text: &str) -> Conversion {
+        let (converted, target) = match text {
+            "lvpfh" => ("مرحبا".to_owned(), Some(1)),
+            "اثممخ" => ("hello".to_owned(), Some(0)),
+            "hello اثممخ" => ("اثممخ hello".to_owned(), None),
+            "same" => ("same".to_owned(), Some(1)),
+            other => (other.chars().rev().collect(), Some(1)),
+        };
+        Conversion {
+            text: converted,
+            target,
+        }
+    }
+
+    /// Windows' handles for the pair: US English, then Arabic (101).
+    const KEYBOARDS: [isize; 2] = [0x0409_0409, 0x0401_0401];
+
     fn run(desktop: &Fake) -> Outcome {
-        convert_selection(desktop, Some(convert))
+        convert_selection(desktop, Some(convert), Some(KEYBOARDS))
     }
 
     const NOTHING: [&str; 0] = [];
 
     #[test]
-    fn s10_a_selection_is_pasted_over_and_the_clipboard_put_back() {
+    fn s10_a_selection_is_pasted_over_the_keyboard_switched_and_the_clipboard_put_back() {
         let desktop = Fake::default();
         assert_eq!(run(&desktop), Outcome::Converted { target: Some(1) });
+        assert_eq!(
+            desktop.calls(),
+            [
+                "read",
+                "save",
+                "paste مرحبا",
+                "switch 0x4010401",
+                "restore original clipboard"
+            ]
+        );
+    }
+
+    #[test]
+    fn s11_english_text_switches_to_the_english_keyboard() {
+        let desktop = Fake {
+            selection: Selection::Text("اثممخ".to_owned()),
+            ..Fake::default()
+        };
+        assert_eq!(run(&desktop), Outcome::Converted { target: Some(0) });
+        assert!(desktop.calls().contains(&"switch 0x4090409".to_owned()));
+    }
+
+    #[test]
+    fn s13_an_evenly_mixed_result_leaves_the_keyboard_alone() {
+        let desktop = Fake {
+            selection: Selection::Text("hello اثممخ".to_owned()),
+            ..Fake::default()
+        };
+        assert_eq!(run(&desktop), Outcome::Converted { target: None });
+        assert_eq!(
+            desktop.calls(),
+            [
+                "read",
+                "save",
+                "paste اثممخ hello",
+                "restore original clipboard"
+            ]
+        );
+    }
+
+    #[test]
+    fn s35_with_switching_turned_off_the_keyboard_stays() {
+        let desktop = Fake::default();
+        assert_eq!(
+            convert_selection(&desktop, Some(convert), None),
+            Outcome::Converted { target: Some(1) }
+        );
         assert_eq!(
             desktop.calls(),
             ["read", "save", "paste مرحبا", "restore original clipboard"]
@@ -290,6 +361,7 @@ mod tests {
                     "read".to_owned(),
                     "save".to_owned(),
                     format!("paste {reversed}"),
+                    "switch 0x4010401".to_owned(),
                     "restore original clipboard".to_owned()
                 ]
             );
@@ -323,6 +395,7 @@ mod tests {
                 "save",
                 "copy",
                 "paste مرحبا",
+                "switch 0x4010401",
                 "restore original clipboard"
             ]
         );
@@ -425,7 +498,7 @@ mod tests {
             ..Fake::default()
         };
         assert_eq!(
-            convert_selection(&desktop, None::<fn(&str) -> Conversion>),
+            convert_selection(&desktop, None::<fn(&str) -> Conversion>, None),
             Outcome::NoKeyboards
         );
         assert_eq!(desktop.calls(), NOTHING);
@@ -447,6 +520,10 @@ mod tests {
                 Some("restore original clipboard")
             );
             assert!(calls.iter().any(|call| call == "paste مرحبا"), "{calls:?}");
+            assert!(
+                !calls.iter().any(|call| call.starts_with("switch")),
+                "no switch without a paste: {calls:?}"
+            );
         }
     }
 
@@ -458,7 +535,11 @@ mod tests {
             ..Fake::default()
         };
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            convert_selection(&desktop, Some(|_: &str| -> Conversion { panic!("bug") }))
+            convert_selection(
+                &desktop,
+                Some(|_: &str| -> Conversion { panic!("bug") }),
+                Some(KEYBOARDS),
+            )
         }));
         assert!(result.is_err());
         assert_eq!(

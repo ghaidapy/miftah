@@ -15,7 +15,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::manual::{self, Outcome};
 use crate::platform::{self, SystemDesktop};
-use crate::{AppState, commands, lock, window};
+use crate::{AppState, commands, keyboard, lock, window};
 
 /// What the window tells the user after a press of the shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -113,7 +113,11 @@ fn start_worker(app: AppHandle) -> Sender<()> {
                 // (S83).
                 let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
                     let state = app.state::<AppState>();
-                    manual::convert_selection(&desktop, commands::converter(&state).ok())
+                    manual::convert_selection(
+                        &desktop,
+                        commands::converter(&state).ok(),
+                        switch_to(&state),
+                    )
                 }))
                 .unwrap_or(Outcome::Failed);
                 app.state::<AppState>()
@@ -125,6 +129,15 @@ fn start_worker(app: AppHandle) -> Sender<()> {
             }
         });
     sender
+}
+
+/// The keyboards to switch to after converting, unless the user turned that off (FR-5.2).
+fn switch_to(state: &AppState) -> Option<[isize; 2]> {
+    let settings = state.settings();
+    if !settings.convert.switch_keyboard {
+        return None;
+    }
+    keyboard::handles(&settings.keyboard, &platform::installed_layouts()).ok()
 }
 
 /// Tells the user what they need to know about a press, in the window.

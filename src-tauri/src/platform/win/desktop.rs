@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     DeleteEnhMetaFile, GetEnhMetaFileBits, HENHMETAFILE, SetEnhMetaFileBits,
 };
@@ -42,7 +42,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
+    GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    PostMessageW, WM_INPUTLANGCHANGEREQUEST,
 };
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
@@ -380,6 +381,36 @@ impl Desktop for WinDesktop {
         }
         // Set last, so these markers win over any the original carried.
         keep_out(Keep::Restored);
+    }
+
+    fn switch_keyboard(&self, layout: isize) {
+        // The request goes where Windows sends it when the user switches: the window with the
+        // keyboard focus. With Windows' default input setting the switch then applies everywhere.
+        // SAFETY: plain query.
+        let window = focus_window().unwrap_or_else(|| unsafe { GetForegroundWindow() });
+        // SAFETY: a posted message; a window that's gone never gets it.
+        unsafe {
+            let _ = PostMessageW(
+                Some(window),
+                WM_INPUTLANGCHANGEREQUEST,
+                WPARAM(0),
+                LPARAM(layout),
+            );
+        }
+    }
+}
+
+/// The window with the keyboard focus in the app in front, if Windows reports one.
+pub(super) fn focus_window() -> Option<HWND> {
+    // SAFETY: plain queries; the info's size is set as Windows requires.
+    unsafe {
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let mut info = GUITHREADINFO {
+            cbSize: u32::try_from(size_of::<GUITHREADINFO>()).ok()?,
+            ..GUITHREADINFO::default()
+        };
+        GetGUIThreadInfo(thread, &raw mut info).ok()?;
+        (!info.hwndFocus.is_invalid()).then_some(info.hwndFocus)
     }
 }
 

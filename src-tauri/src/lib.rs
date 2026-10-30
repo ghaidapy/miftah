@@ -192,6 +192,8 @@ pub fn run() {
             commands::convert_text,
             commands::get_packs,
             commands::set_pack_enabled,
+            commands::get_convert_settings,
+            commands::set_convert_settings,
             commands::get_my_words,
             commands::add_my_word,
             commands::remove_my_word,

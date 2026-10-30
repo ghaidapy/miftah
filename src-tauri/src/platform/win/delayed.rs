@@ -21,15 +21,15 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::System::Threading::{GetCurrentThreadId, INFINITE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GUITHREADINFO,
-    GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, HWND_MESSAGE, MSG,
-    MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, PostThreadMessageW,
-    QS_ALLINPUT, RegisterClassExW, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_DESTROYCLIPBOARD, WM_NULL, WM_RENDERALLFORMATS, WM_RENDERFORMAT, WNDCLASSEXW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetForegroundWindow,
+    GetWindowThreadProcessId, HWND_MESSAGE, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx,
+    PM_REMOVE, PeekMessageW, PostThreadMessageW, QS_ALLINPUT, RegisterClassExW, TranslateMessage,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_DESTROYCLIPBOARD, WM_NULL, WM_RENDERALLFORMATS,
+    WM_RENDERFORMAT, WNDCLASSEXW,
 };
 use windows::core::{PCWSTR, w};
 
-use super::desktop::set_memory;
+use super::desktop::{focus_window, set_memory};
 
 const CLASS_NAME: PCWSTR = w!("MiftahClipboardOwner");
 /// How long settling keeps trying to open the clipboard, answering requests meanwhile.
@@ -192,21 +192,9 @@ fn target_processes() -> [u32; 2] {
         unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) };
         process
     };
-    // SAFETY: plain queries; the info's size is set as Windows requires.
-    unsafe {
-        let front = GetForegroundWindow();
-        let thread = GetWindowThreadProcessId(front, None);
-        let mut info = GUITHREADINFO {
-            cbSize: u32::try_from(size_of::<GUITHREADINFO>()).unwrap_or(0),
-            ..GUITHREADINFO::default()
-        };
-        let focus = if GetGUIThreadInfo(thread, &raw mut info).is_ok() {
-            process_of(info.hwndFocus)
-        } else {
-            0
-        };
-        [process_of(front), focus]
-    }
+    // SAFETY: plain query.
+    let front = unsafe { GetForegroundWindow() };
+    [process_of(front), focus_window().map_or(0, process_of)]
 }
 
 /// Puts the offered text on the clipboard, which whoever asked holds open. Only a target app's

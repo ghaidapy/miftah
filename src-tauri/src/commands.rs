@@ -20,7 +20,7 @@ use crate::keyboard::{self, KeyboardError, KeyboardView};
 use crate::manual;
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
-use crate::settings::{self, LoadOutcome, UiSettings};
+use crate::settings::{self, ConvertSettings, LoadOutcome, UiSettings};
 use crate::shortcut::Notice;
 use crate::{tray, window};
 
@@ -251,6 +251,25 @@ pub fn set_pack_enabled(
 ) -> Result<Vec<PackView>, String> {
     state.update(|settings| packs::set_enabled(&state.packs, &mut settings.words, &id, enabled))?;
     Ok(packs::view(&state.packs, &state.settings().words))
+}
+
+/// The Convert tab's settings (FR-5.2).
+#[tauri::command]
+pub fn get_convert_settings(state: State<'_, AppState>) -> ConvertSettings {
+    state.settings().convert
+}
+
+/// Saves the Convert tab's settings (only when they changed) and returns them as stored.
+#[tauri::command]
+pub fn set_convert_settings(
+    state: State<'_, AppState>,
+    convert: ConvertSettings,
+) -> Result<ConvertSettings, String> {
+    state.update(|settings| {
+        settings.convert = convert;
+        Ok::<_, std::convert::Infallible>(())
+    })?;
+    Ok(state.settings().convert)
 }
 
 /// My words as the Words tab shows them (FR-4.2), with the limits its messages name.

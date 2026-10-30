@@ -145,15 +145,34 @@ pub fn effective_keymaps(
     installed: &[InstalledLayout],
     detect: impl Fn(&InstalledLayout) -> Keymap,
 ) -> Result<[Keymap; 2], KeyboardError> {
+    Ok(
+        chosen(settings, installed)?
+            .map(|(choice, layout)| choice.overrides.apply(&detect(layout))),
+    )
+}
+
+/// Windows' handles for both chosen layouts: the keyboards to switch to after converting (FR-5.2).
+pub fn handles(
+    settings: &KeyboardSettings,
+    installed: &[InstalledLayout],
+) -> Result<[isize; 2], KeyboardError> {
+    Ok(chosen(settings, installed)?.map(|(_, layout)| layout.hkl))
+}
+
+/// The pair and the installed layout each of its choices names.
+fn chosen<'a>(
+    settings: &'a KeyboardSettings,
+    installed: &'a [InstalledLayout],
+) -> Result<[(&'a LayoutChoice, &'a InstalledLayout); 2], KeyboardError> {
     let [first, second] = settings.pair.as_ref().ok_or(KeyboardError::NoPair)?;
-    let keymap = |choice: &LayoutChoice| {
+    let find = |choice: &'a LayoutChoice| {
         installed
             .iter()
             .find(|layout| layout.id == choice.id)
-            .map(|layout| choice.overrides.apply(&detect(layout)))
+            .map(|layout| (choice, layout))
             .ok_or(KeyboardError::NotInstalled)
     };
-    Ok([keymap(first)?, keymap(second)?])
+    Ok([find(first)?, find(second)?])
 }
 
 /// Records what a key types on one layer, as an edit on top of what Windows reports.
@@ -505,6 +524,31 @@ mod tests {
         assert_eq!(keymaps[1][&0x23].normal, "آ");
         assert_eq!(
             effective_keymaps(&settings, &[us()], fake_detect),
+            Err(KeyboardError::NotInstalled)
+        );
+    }
+
+    #[test]
+    fn s10_the_keyboards_to_switch_to_follow_the_pair() {
+        let installed = [
+            InstalledLayout {
+                hkl: 0x0409_0409,
+                ..us()
+            },
+            InstalledLayout {
+                hkl: 0x0c01_0401,
+                ..arabic()
+            },
+        ];
+        let mut settings = KeyboardSettings::default();
+        assert_eq!(handles(&settings, &installed), Err(KeyboardError::NoPair));
+        ensure_pair(&mut settings, &installed);
+        assert_eq!(
+            handles(&settings, &installed),
+            Ok([0x0409_0409, 0x0c01_0401])
+        );
+        assert_eq!(
+            handles(&settings, &installed[..1]),
             Err(KeyboardError::NotInstalled)
         );
     }
