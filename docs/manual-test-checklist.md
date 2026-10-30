@@ -16,6 +16,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 - [ ] S10 `lvpfh` → `مرحبا`, keyboard switches to Arabic (every test app)
 - [ ] S11 `اثممخ` → `hello`, keyboard switches to English (every test app)
+- [ ] S17 Convert tab: numbers off (the default), `lvpfh 2026` → `مرحبا 2026`
+- [ ] S18 Numbers on: `lvpfh 2026` → `مرحبا ٢٠٢٦`, then `١٢٣ اثممخ` → `123 hello`, by shortcut and in
+      the Try it box
 - [ ] S13 `hello اثممخ` → `اثممخ hello`, keyboard stays as it was
 - [ ] S35 Convert tab: switch off → S10 converts and the keyboard stays; on again → it switches
 - [ ] S10 in a hosted Store app (the search box in Windows Settings): converts; note whether the
@@ -26,7 +29,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S27 My words: add `API`, then `lvpfh API` → `مرحبا API`
 - [ ] S28 My words survive a restart; removing a word works; `my-words.json` appears only after the
       first change
-- [ ] S19 Converting twice returns the original text
+- [ ] S19 Converting twice returns the original text (with Convert numbers on, numbers return in
+      the keyboard's digits)
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
 - [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one

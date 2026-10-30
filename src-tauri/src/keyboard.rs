@@ -159,6 +159,16 @@ pub fn handles(
     Ok(chosen(settings, installed)?.map(|(_, layout)| layout.hkl))
 }
 
+/// The language tag each chosen layout is made for (`ar-SA` for Arabic 101), for what's data per
+/// language, such as how numbers are written (FR-7). It's the keyboard's own language, not the one
+/// Windows lists it under: a US keyboard added under Arabic still writes English.
+pub fn locales(
+    settings: &KeyboardSettings,
+    installed: &[InstalledLayout],
+) -> Result<[String; 2], KeyboardError> {
+    Ok(chosen(settings, installed)?.map(|(_, layout)| layout.layout_locale.clone()))
+}
+
 /// The pair and the installed layout each of its choices names.
 fn chosen<'a>(
     settings: &'a KeyboardSettings,
@@ -308,6 +318,7 @@ mod tests {
             id: id.into(),
             name: id.into(),
             locale: locale.into(),
+            layout_locale: locale.into(),
             hkl: 0,
         }
     }
@@ -412,7 +423,21 @@ mod tests {
 
     /// The US keyboard installed under Arabic (Saudi Arabia): same keys as plain US.
     fn us_under_arabic() -> InstalledLayout {
-        layout("00000409:0401", "ar-SA")
+        InstalledLayout {
+            layout_locale: "en-US".into(),
+            ..layout("00000409:0401", "ar-SA")
+        }
+    }
+
+    #[test]
+    fn s18_numbers_follow_the_keyboard_not_the_language_windows_lists_it_under() {
+        let installed = [us_under_arabic(), arabic()];
+        let mut settings = KeyboardSettings::default();
+        ensure_pair(&mut settings, &installed);
+        assert_eq!(
+            locales(&settings, &installed),
+            Ok(["en-US".to_owned(), "ar-EG".to_owned()])
+        );
     }
 
     #[test]
