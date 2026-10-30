@@ -19,6 +19,8 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use super::InstalledLayout;
 
+pub mod desktop;
+
 const LAYOUTS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";
 /// `ToUnicodeEx` flag: don't change the keyboard state, so dead keys typed elsewhere aren't
 /// disturbed (Windows 10 1607 and later).

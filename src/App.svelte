@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { app, loadApp, selectTab } from "./lib/app.svelte";
   import { currentLang, t } from "./lib/i18n.svelte";
+  import { shortcutText } from "./lib/shortcut";
   import { nextTabIndex } from "./lib/tabs";
   import { tabs } from "./tabs/registry";
 
@@ -83,6 +84,19 @@
           aria-labelledby="tab-{active.id}"
           tabindex="-1"
         >
+          <!-- Always present, so screen readers announce a notice when it appears in it. -->
+          <div class="notice-slot" role="status">
+            {#if app.notice}
+              <div class="notice with-action">
+                <span>
+                  {t(`manual.notice.${app.notice}`, { shortcut: shortcutText(app.shortcut.keys) })}
+                </span>
+                <button type="button" class="button" onclick={() => (app.notice = null)}>
+                  {t("manual.dismiss")}
+                </button>
+              </div>
+            {/if}
+          </div>
           {#if app.loadError}
             <p class="notice" role="alert">{t("notice.loadFailed", { reason: app.loadError })}</p>
           {:else if app.readOnly}
@@ -177,6 +191,19 @@
 
   .panel:focus {
     outline: none;
+  }
+
+  /* Empty, it takes no room: the negative margin cancels the panel's gap after it. */
+  .notice-slot:empty {
+    margin-block-end: -6px;
+  }
+
+  .with-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   @media (forced-colors: active) {

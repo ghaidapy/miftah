@@ -5,12 +5,16 @@ use serde::Serialize;
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
+pub use win::desktop::WinDesktop as SystemDesktop;
+#[cfg(windows)]
 pub use win::{detect_keymap, installed_layouts, open_language_settings};
 
 #[cfg(not(windows))]
 mod portable;
 #[cfg(not(windows))]
-pub use portable::{detect_keymap, installed_layouts, open_language_settings};
+pub use portable::{
+    NoDesktop as SystemDesktop, detect_keymap, installed_layouts, open_language_settings,
+};
 
 /// A keyboard layout installed in Windows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

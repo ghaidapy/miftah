@@ -20,6 +20,33 @@ Windows clipboard history.
    excluded from clipboard history and cloud clipboard.
 4. Wait for the shortcut's modifier keys to be released (max 400 ms) before sending any input.
 
+### Amended with FR-5.1 (2026-10-30)
+
+- Typing is used only where UI Automation reports an **editable** field (a value that isn't
+  read-only, or an edit box), and only for results without line breaks or tabs. Elsewhere Miftah
+  pastes: in ordinary apps a paste does nothing where nothing can be edited, while typed letters
+  could trigger an app's or a web page's own keyboard shortcuts. Text read through the clipboard
+  fallback is always pasted back.
+- **Terminals are left alone** (S29). There Ctrl+C stops the running program and a paste lands at
+  the prompt, where line breaks run as commands. Their window classes are data
+  (`data/terminal-windows.json`); in them the shortcut sends nothing and the window explains why.
+- The wait for the shortcut's keys is **up to 1.5 s**, and includes its own key (Space), which
+  would otherwise repeat over the selection. People often hold Ctrl+Alt longer than 400 ms. If a
+  key is still down after that, nothing is sent; the keys are checked again before every
+  keystroke Miftah sends.
+- If UI Automation fails rather than reporting no text support (a hung app, a vanished element),
+  nothing is tried: a late Ctrl+C would overwrite the clipboard after Miftah gave up.
+- The keyboards are checked before anything is read, so the clipboard isn't touched when there's
+  nothing to convert with.
+- The clipboard is put back on every path, a panic included, but only if nothing newer was
+  copied meanwhile. Opening it for the restore retries for up to 1 s, as the app or clipboard
+  history may be reading it just then. The restore is kept out of clipboard history so the
+  original doesn't appear twice.
+- Apps that copy the whole current line when nothing is selected (some code editors) and also
+  lack UI Automation text support would have that line pasted back converted. Most apps,
+  including those editors, report their selection through UI Automation, so this only affects
+  the fallback.
+
 ## Consequences
 
 - Most apps never see a clipboard change.
@@ -27,3 +54,11 @@ Windows clipboard history.
   writes do not.
 - Apps running as administrator can't be read or typed into from a normal process (UIPI); Miftah
   says so instead of failing silently (S24).
+- The restore is close to, not exactly, what was there: memory formats and enhanced metafiles are
+  put back; GDI-only formats are rebuilt by Windows from the bitmap and metafile copies; for OLE
+  stream formats (such as dragged-out file contents) only the first item survives. Saving
+  renders formats an app had only promised, which can take a moment for a large spreadsheet
+  copy.
+- After a paste Miftah waits 300 ms before putting the clipboard back. An app that reads the
+  clipboard later than that (a remote desktop session, a busy app) could paste the restored
+  original instead.

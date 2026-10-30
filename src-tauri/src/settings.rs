@@ -92,6 +92,14 @@ pub struct WordsSettings {
     pub disabled_packs: BTreeSet<String>,
 }
 
+/// Manual conversion (FR-5.1).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ManualSettings {
+    /// The "select text first" hint was shown; it appears only once (S20).
+    pub hint_shown: bool,
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -100,6 +108,7 @@ pub struct Settings {
     pub ui: UiSettings,
     pub keyboard: KeyboardSettings,
     pub words: WordsSettings,
+    pub manual: ManualSettings,
 }
 
 impl Default for Settings {
@@ -109,6 +118,7 @@ impl Default for Settings {
             ui: UiSettings::default(),
             keyboard: KeyboardSettings::default(),
             words: WordsSettings::default(),
+            manual: ManualSettings::default(),
         }
     }
 }
