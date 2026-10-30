@@ -117,8 +117,8 @@ flowchart TD
   CORE --> DIFF{"Anything to change?"}
   DIFF -->|no| RESTORE
   DIFF -->|yes| PASTE["Save the clipboard, paste the result over the selection (kept out of clipboard history)"] --> SW
-  SW{"Switch keyboard after converting?"}
-  SW -->|yes| LANG["Switch the app's keyboard to the result's language"] --> RESTORE
+  SW{"Switch keyboard after converting? (Convert tab, on by default)"}
+  SW -->|yes| LANG["Ask the app to switch to the keyboard most of the result was converted into (an even split keeps it)"] --> RESTORE
   SW -->|no| RESTORE["Put your original clipboard back if it was used"] --> DONE(["Done"])
 ```
 
@@ -140,8 +140,8 @@ sequenceDiagram
   M->>W: save the clipboard, offer "مرحبا" on it, Ctrl+V
   A->>M: read the clipboard (Windows asks Miftah for the text)
   W->>A: the selection is replaced
+  M->>A: switch your keyboard to Arabic (WM_INPUTLANGCHANGEREQUEST)
   M->>W: put the clipboard back
-  M->>W: switch this app's keyboard to Arabic
   Note over U,A: About a tenth of a second; the clipboard is back a moment later. Keep typing in Arabic.
 ```
 
