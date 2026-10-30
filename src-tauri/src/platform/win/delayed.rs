@@ -4,8 +4,9 @@
 //! then, instead of after a guessed wait that a slow app could miss.
 //!
 //! While the window owns the clipboard, any app reading it waits for the window to answer. So the
-//! worker thread answers at every moment: during a conversion through [`pump_for`], and between
-//! conversions through [`wait_for_press`], which sleeps until a press or a message arrives.
+//! worker thread keeps answering: during a conversion through [`pump_for`], and between
+//! conversions through [`wait_for_press`], which sleeps until a press or a message arrives. Only
+//! UI Automation calls (up to 1 s each) don't answer; see ADR 0003.
 
 use std::cell::{Cell, RefCell};
 use std::sync::mpsc::{Receiver, TryRecvError};
