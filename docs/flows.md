@@ -72,7 +72,7 @@ flowchart TD
   HK --> HKOK{"Registered?"}
   HKOK -->|no| HKWARN["Tray badge + Home message: shortcut taken, pick another"] --> MODE
   HKOK -->|yes| MODE{"Mode = Auto?"}
-  MODE -->|yes| HOOK["Start keyboard hook + focus watcher"] --> TRAY
+  MODE -->|"yes, and Miftah is on"| HOOK["Start the keyboard and mouse hooks on their own thread"] --> TRAY
   MODE -->|no| TRAY["Show tray icon"]
   TRAY --> FIRST{"First run?"}
   FIRST -->|yes| WINO[["F2 Open window on Home: Check your keys"]] --> IDLE
@@ -198,7 +198,11 @@ shortcut is only checked for being free, then let go again until Miftah is turne
 
 ## F7 Auto mode: every key
 
-Runs only when Auto mode is on. A mouse click also resets the word buffer.
+Runs only while Auto mode is on and Miftah is on: the hooks start and stop with them, and nothing
+else watches typing. A mouse click, Caps Lock on, or a keyboard outside your two also stop the word.
+The hook only tells the engine about each key and returns at once; any fix is carried out on
+Miftah's worker thread (ADR 0008). Until FR-8.5, apps on the paste list (Windows 11 Notepad) get
+no fix.
 
 ```mermaid
 flowchart TD

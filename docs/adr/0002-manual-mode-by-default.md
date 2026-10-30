@@ -45,5 +45,9 @@ predictable.
 - **Turning Miftah off** (Home's switch, or Pause in the tray, FR-6.2) lets the shortcut go, so
   its keys reach other apps, until it's turned on again. The choice is kept across restarts. A
   shortcut changed while Miftah is off is only checked for being free, then let go again.
+- **Auto mode's hooks (FR-8.3)** are a keyboard and a mouse `WH_*_LL` hook on their own thread,
+  started when Auto mode is turned on with Miftah on, and removed when either goes off. They never
+  hold back or change an event; keys Miftah sends are ignored, and fixes run on the worker thread
+  (ADR 0008).
 - Ctrl+Alt+letter types characters on some keyboard layouts (AltGr). Miftah doesn't check for
   that; the default, Ctrl+Alt+Space, types nothing on any layout.
