@@ -1,5 +1,5 @@
 //! The desktop behind manual conversion (FR-5.1, ADR 0003): which app is in front and its rights,
-//! what's selected in it (UI Automation), the clipboard, and typed or pasted input. Used from one
+//! what's selected in it (UI Automation), the clipboard, and the paste. Used from one
 //! worker thread, which [`WinDesktop::new`] initialises for COM.
 
 use std::cell::{Cell, RefCell};
@@ -45,8 +45,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
 };
-use windows::core::{Interface, PWSTR, w};
+use windows::core::{Interface, PCWSTR, PWSTR, w};
 
+use super::delayed::Owner;
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 
 /// Keys that must be up before anything is sent: with a modifier down the app would see
@@ -54,7 +55,10 @@ use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 const KEYS: [VIRTUAL_KEY; 6] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_SPACE];
 /// How long the app gets to copy the selection after Ctrl+C (ADR 0003).
 const COPY_WAIT: Duration = Duration::from_millis(300);
-/// How long the app gets to read pasted text before the clipboard is put back.
+/// How long the app in front gets to take the pasted text. One that never does (nothing editable
+/// there) gets the clipboard back after this.
+const PASTE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Without the clipboard window, the fixed time the app gets to read the paste.
 const PASTE_SETTLE: Duration = Duration::from_millis(300);
 /// How long to keep trying to open the clipboard, which another program can hold for a moment.
 /// Putting it back tries longer: right after a paste the app, or Windows' clipboard history,
@@ -105,6 +109,8 @@ pub struct SavedClipboard(Vec<(u32, Data)>);
 pub struct WinDesktop {
     automation: Option<IUIAutomation>,
     terminals: TerminalWindows,
+    /// The window that owns the clipboard while a paste is on it (delayed rendering).
+    owner: Option<Owner>,
     /// Whether Miftah changed the clipboard since saving it; its sequence number after that
     /// change; and the text it left there (its paste, or the app's copy). The clipboard is put
     /// back only while it still holds that: unchanged since, or the same text set again (some
@@ -136,6 +142,7 @@ impl WinDesktop {
         Self {
             automation,
             terminals: terminal_windows(),
+            owner: Owner::new(),
             changed: Cell::new(false),
             own_sequence: Cell::new(0),
             own_text: RefCell::new(None),
@@ -247,7 +254,7 @@ impl Desktop for WinDesktop {
     }
 
     fn save_clipboard(&self) -> Option<SavedClipboard> {
-        let _open = ClipboardOpen::within(OPEN_WAIT)?;
+        let _open = ClipboardOpen::within(OPEN_WAIT, None)?;
         let mut formats = Vec::new();
         let mut format = 0;
         loop {
@@ -294,33 +301,43 @@ impl Desktop for WinDesktop {
     }
 
     fn paste_text(&self, text: &str) -> bool {
+        let bytes: Vec<u8> = text
+            .encode_utf16()
+            .chain([0])
+            .flat_map(u16::to_le_bytes)
+            .collect();
         let written = {
-            let Some(_open) = ClipboardOpen::within(OPEN_WAIT) else {
+            let owner = self.owner.as_ref().map(Owner::window);
+            let Some(_open) = ClipboardOpen::within(OPEN_WAIT, owner) else {
                 return false;
             };
             // SAFETY: the clipboard is open.
             unsafe {
                 let _ = EmptyClipboard();
             }
-            // The markers go first, so nothing watching the clipboard ever sees the text without
-            // them.
-            keep_out_of_history();
-            let bytes: Vec<u8> = text
-                .encode_utf16()
-                .chain([0])
-                .flat_map(u16::to_le_bytes)
-                .collect();
-            set_memory(u32::from(CF_UNICODETEXT.0), &bytes)
+            keep_out(Keep::Paste);
+            match &self.owner {
+                // Offered without its data: the app's read tells Miftah it took the paste.
+                Some(owner) => owner.offer(bytes, foreground_process()),
+                None => set_memory(u32::from(CF_UNICODETEXT.0), &bytes),
+            }
         };
-        // Emptied, so changed even if the write failed: the user's contents must go back.
-        self.mark_changed(Some(text.to_owned()));
-        if !written || !self.send_shortcut(VK_V) {
-            return false;
+        let pasted = written && self.send_shortcut(VK_V);
+        match &self.owner {
+            Some(owner) => {
+                if pasted {
+                    owner.wait_until_taken(PASTE_TIMEOUT);
+                }
+                owner.settle();
+            }
+            // Without the window, the app gets a fixed time to read the clipboard.
+            None if pasted => thread::sleep(PASTE_SETTLE),
+            None => {}
         }
-        // The app reads the clipboard after it handles Ctrl+V: let it, before the user's
-        // contents go back.
-        thread::sleep(PASTE_SETTLE);
-        true
+        // Emptied, so changed even if the write or the paste failed: the user's contents must go
+        // back. Marked now, after any data was handed over.
+        self.mark_changed(Some(text.to_owned()));
+        pasted
     }
 
     /// Must not panic: it also runs while unwinding from a panic, where a second panic would end
@@ -329,17 +346,15 @@ impl Desktop for WinDesktop {
         if !self.changed.get() {
             return;
         }
-        let Some(_open) = ClipboardOpen::within(RESTORE_OPEN_WAIT) else {
+        let Some(_open) = ClipboardOpen::within(RESTORE_OPEN_WAIT, None) else {
             return;
         };
-        let unchanged = sequence() == self.own_sequence.get();
-        let same_text = || {
-            self.own_text
-                .borrow()
-                .as_deref()
-                .is_some_and(|own| open_clipboard_text().as_deref() == Some(own))
-        };
-        if !unchanged && !same_text() {
+        let own_text = self.own_text.borrow();
+        if !should_restore(
+            sequence() == self.own_sequence.get(),
+            own_text.as_deref(),
+            open_clipboard_text,
+        ) {
             return;
         }
         // SAFETY: the clipboard is open.
@@ -354,10 +369,28 @@ impl Desktop for WinDesktop {
                 Data::EnhancedMetafile(bits) => set_enhanced_metafile(bits),
             }
         }
-        // The original is already in clipboard history; putting it back mustn't add it again.
         // Set last, so these markers win over any the original carried.
-        keep_out_of_history();
+        keep_out(Keep::Restored);
     }
+}
+
+/// Whether to put the user's clipboard back, given that Miftah changed it: only while it still
+/// holds what Miftah left there, unchanged since or the same text set again (some apps and
+/// clipboard tools re-set what they read). A newer copy is never overwritten.
+fn should_restore(
+    unchanged: bool,
+    own_text: Option<&str>,
+    current_text: impl FnOnce() -> Option<String>,
+) -> bool {
+    unchanged || own_text.is_some_and(|own| current_text().as_deref() == Some(own))
+}
+
+/// The process of the window in front.
+fn foreground_process() -> u32 {
+    let mut process = 0u32;
+    // SAFETY: plain queries; without a foreground window the process id stays 0.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&raw mut process)) };
+    process
 }
 
 impl WinDesktop {
@@ -471,12 +504,13 @@ fn token_integrity(token: HANDLE) -> Option<u32> {
 struct ClipboardOpen;
 
 impl ClipboardOpen {
-    /// Opens the clipboard, retrying while another program holds it, for up to `wait`.
-    fn within(wait: Duration) -> Option<Self> {
+    /// Opens the clipboard, retrying while another program holds it, for up to `wait`. After
+    /// emptying it, `owner` becomes its owner (the window that answers delayed rendering).
+    fn within(wait: Duration, owner: Option<HWND>) -> Option<Self> {
         let deadline = Instant::now() + wait;
         loop {
-            // SAFETY: no owner window; closed by `Drop`.
-            if unsafe { OpenClipboard(None) }.is_ok() {
+            // SAFETY: a window of this thread or none; closed by `Drop`.
+            if unsafe { OpenClipboard(owner) }.is_ok() {
                 return Some(Self);
             }
             if Instant::now() >= deadline {
@@ -547,7 +581,7 @@ fn read_global(memory: HGLOBAL) -> Option<Vec<u8>> {
 
 /// The clipboard's text, up to its terminating NUL.
 fn read_text() -> Option<String> {
-    let _open = ClipboardOpen::within(OPEN_WAIT)?;
+    let _open = ClipboardOpen::within(OPEN_WAIT, None)?;
     open_clipboard_text()
 }
 
@@ -566,7 +600,7 @@ fn open_clipboard_text() -> Option<String> {
 }
 
 /// Puts one memory format on the open clipboard, which then owns the memory.
-fn set_memory(format: u32, bytes: &[u8]) -> bool {
+pub(super) fn set_memory(format: u32, bytes: &[u8]) -> bool {
     // SAFETY: the memory is allocated, filled and handed to the clipboard, or freed on failure.
     unsafe {
         let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else {
@@ -601,15 +635,33 @@ fn set_enhanced_metafile(bits: &[u8]) {
     }
 }
 
-/// Marks what's on the open clipboard as not for Windows' clipboard history, cloud clipboard or
-/// clipboard tools. `ExcludeClipboardContentFromMonitorProcessing` is the one clipboard managers
-/// honour as well; the other two are Windows' own, set to 0.
-fn keep_out_of_history() {
-    for name in [
-        w!("ExcludeClipboardContentFromMonitorProcessing"),
-        w!("CanIncludeInClipboardHistory"),
-        w!("CanUploadToCloudClipboard"),
-    ] {
+/// What Miftah's clipboard writes are kept out of.
+#[derive(Clone, Copy)]
+enum Keep {
+    /// Miftah's paste: Windows' clipboard history and cloud clipboard, and clipboard tools.
+    Paste,
+    /// The user's own contents put back: already in history, so kept out of it and of the cloud
+    /// clipboard, but left visible to clipboard tools and remote-desktop clipboard sharing.
+    Restored,
+}
+
+/// Marks what's on the open clipboard. Windows' own markers take a DWORD of 0; the markers for
+/// clipboard tools (`ExcludeClipboardContentFromMonitorProcessing`, honoured by Windows too, and
+/// the older `Clipboard Viewer Ignore`) need only be there.
+fn keep_out(keep: Keep) {
+    let names: &[PCWSTR] = match keep {
+        Keep::Paste => &[
+            w!("ExcludeClipboardContentFromMonitorProcessing"),
+            w!("Clipboard Viewer Ignore"),
+            w!("CanIncludeInClipboardHistory"),
+            w!("CanUploadToCloudClipboard"),
+        ],
+        Keep::Restored => &[
+            w!("CanIncludeInClipboardHistory"),
+            w!("CanUploadToCloudClipboard"),
+        ],
+    };
+    for &name in names {
         // SAFETY: a constant, null-terminated name.
         let format = unsafe { RegisterClipboardFormatW(name) };
         if format != 0 {
@@ -664,5 +716,18 @@ mod tests {
                 .all(|name| *name == name.to_lowercase()),
             "program names are compared in lower case"
         );
+    }
+
+    #[test]
+    fn s22_the_clipboard_goes_back_only_while_it_holds_miftahs_text() {
+        let current = |text: &'static str| move || Some(text.to_owned());
+        // Unchanged since Miftah's paste: put back without even reading it.
+        assert!(should_restore(true, Some("مرحبا"), || unreachable!()));
+        // Re-set with the same text by an app or clipboard tool: still Miftah's.
+        assert!(should_restore(false, Some("مرحبا"), current("مرحبا")));
+        // The user copied something new: theirs, left alone.
+        assert!(!should_restore(false, Some("مرحبا"), current("ORIGINAL")));
+        assert!(!should_restore(false, Some("مرحبا"), || None));
+        assert!(!should_restore(false, None, current("مرحبا")));
     }
 }

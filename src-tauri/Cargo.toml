@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "miftah"
 description = "Miftah desktop app"
 version.workspace = true
@@ -38,6 +38,7 @@ windows = { version = "0.62", features = [
   "Win32_Security",
   "Win32_System_Com",
   "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
   "Win32_System_Memory",
   "Win32_System_Ole",
   "Win32_System_Registry",

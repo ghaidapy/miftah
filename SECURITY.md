@@ -3,7 +3,10 @@
 ## What Miftah does with your input
 
 - **Manual mode (default):** Miftah registers one system shortcut. It does not watch your typing.
-  When you press the shortcut, it reads the selected text, converts it and types the result back.
+  When you press the shortcut, it reads the selected text, converts it and pastes the result back.
+  For the paste it uses the clipboard for a moment: what you had copied is saved first and put
+  back right after, and Miftah's text is marked to stay out of clipboard history, cloud sync and
+  clipboard managers.
 - **Auto mode (opt-in):** Miftah installs a keyboard hook to see the current word. It keeps only the
   current and last word in memory, pauses in password fields, and removes the hook when Auto mode
   is turned off.

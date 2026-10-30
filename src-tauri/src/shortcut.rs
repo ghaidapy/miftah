@@ -99,7 +99,7 @@ fn start_worker(app: AppHandle) -> Sender<()> {
         .spawn(move || {
             let desktop = SystemDesktop::new();
             for () in presses {
-                // A failure anywhere is caught: nothing more is typed and Miftah keeps running
+                // A failure anywhere is caught: nothing more is sent and Miftah keeps running
                 // (S83).
                 let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
                     let state = app.state::<AppState>();
