@@ -17,8 +17,6 @@ use std::time::Duration;
 
 use miftah_core::convert::Conversion;
 
-/// The shortcut, until FR-6 lets the user record another.
-pub const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+Space";
 /// How long to wait for the shortcut's keys to be let go before giving up (S23).
 pub const MODIFIER_WAIT: Duration = Duration::from_millis(1500);
 
@@ -62,8 +60,8 @@ pub trait Desktop {
     /// The clipboard's contents, kept to be put back after Miftah used the clipboard.
     type Saved;
 
-    /// Waits until Ctrl, Alt, Shift, Win and the shortcut's own key are all up; `false` if any is
-    /// still down at the end.
+    /// Waits until no key is down: the shortcut's, whichever it is, and any other; `false` if one
+    /// still is at the end.
     fn wait_for_keys(&self, timeout: Duration) -> bool;
     /// Whether the app in front runs with higher rights than Miftah.
     fn target_is_elevated(&self) -> bool;

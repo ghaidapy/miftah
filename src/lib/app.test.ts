@@ -8,7 +8,11 @@ const ipc = vi.hoisted(() => {
     version: "test",
     keyboardReviewed: true,
     keyboardStatus: "ready",
-    shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true },
+    shortcut: {
+      keys: ["Ctrl", "Alt", "Space"],
+      registered: true,
+      defaultKeys: ["Ctrl", "Alt", "Space"],
+    },
   });
   return {
     loaded,

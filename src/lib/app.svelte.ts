@@ -25,7 +25,11 @@ export const app = $state({
   readOnly: false,
   loadError: "",
   saveError: "",
-  shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true } as SettingsView["shortcut"],
+  shortcut: {
+    keys: ["Ctrl", "Alt", "Space"],
+    registered: true,
+    defaultKeys: ["Ctrl", "Alt", "Space"],
+  } as SettingsView["shortcut"],
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });

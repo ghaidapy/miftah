@@ -17,11 +17,10 @@ use tauri::{AppHandle, State};
 use crate::AppState;
 use crate::i18n::{self, Lang};
 use crate::keyboard::{self, KeyboardError, KeyboardView};
-use crate::manual;
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
 use crate::settings::{self, ConvertSettings, LoadOutcome, Settings, UiSettings};
-use crate::shortcut::Notice;
+use crate::shortcut::{self, Notice};
 use crate::{tray, window};
 
 #[derive(Serialize)]
@@ -38,14 +37,52 @@ pub struct SettingsView {
     shortcut: ShortcutView,
 }
 
-/// The conversion shortcut as Home shows it (FR-5.1).
+/// The conversion shortcut as Home shows it (FR-5.1, FR-6).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutView {
     /// The keys, for example `["Ctrl", "Alt", "Space"]`.
-    keys: Vec<&'static str>,
-    /// Windows accepted it; otherwise another app holds it.
+    keys: Vec<String>,
+    /// Windows gave it to Miftah; otherwise another app holds it.
     registered: bool,
+    /// The keys Reset brings back.
+    default_keys: Vec<&'static str>,
+}
+
+fn shortcut_view(state: &AppState) -> ShortcutView {
+    ShortcutView {
+        keys: shortcut::current_text(state)
+            .split('+')
+            .map(str::to_owned)
+            .collect(),
+        registered: state.shortcut.registered.load(Ordering::Acquire),
+        default_keys: shortcut::keys::DEFAULT.split('+').collect(),
+    }
+}
+
+/// Home starts recording a new shortcut: the current one stops working until it ends (F6).
+#[tauri::command]
+pub fn start_shortcut_recording(app: AppHandle) {
+    shortcut::start_recording(&app);
+}
+
+/// Recording ended without a new shortcut: the current one works again (S33).
+#[tauri::command]
+pub fn stop_shortcut_recording(app: AppHandle, state: State<'_, AppState>) -> ShortcutView {
+    shortcut::stop_recording(&app);
+    shortcut_view(&state)
+}
+
+/// Makes `keys` (as Home writes them, `Ctrl+Shift+K`) the conversion shortcut (S30). Refused
+/// with a code the UI translates, and the current shortcut kept (S31, S32).
+#[tauri::command]
+pub fn set_shortcut(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    keys: String,
+) -> Result<ShortcutView, String> {
+    shortcut::change(&app, &keys).map_err(|error| error.code().to_owned())?;
+    Ok(shortcut_view(&state))
 }
 
 #[tauri::command]
@@ -58,10 +95,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         ui: settings.ui,
         outcome: state.take_outcome(),
         version: app.package_info().version.to_string(),
-        shortcut: ShortcutView {
-            keys: manual::DEFAULT_SHORTCUT.split('+').collect(),
-            registered: state.shortcut.registered.load(Ordering::Relaxed),
-        },
+        shortcut: shortcut_view(&state),
     }
 }
 
