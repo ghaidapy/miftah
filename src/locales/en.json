@@ -81,7 +81,21 @@
   "shortcut": {
     "label": "Shortcut",
     "hint": "Select text in any app and press this to convert it.",
-    "taken": "Another app is using this shortcut, so it doesn't work right now. Quit that app and restart Miftah.",
+    "taken": "Another app is using this shortcut, so it doesn't work right now. Choose another with Change.",
+    "change": "Change",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "recording": "Press the new shortcut: Ctrl, Alt or Win with another key. Esc cancels.",
+    "pressKeys": "Press keys…",
+    "changed": "Shortcut changed to {shortcut}.",
+    "errors": {
+      "unknownKey": "Miftah can't use that key in a shortcut. Try a letter, a number or F1 to F12.",
+      "needsModifier": "Add Ctrl, Alt or Win.",
+      "usedByMiftah": "Miftah sends this shortcut itself to copy and paste. Choose another.",
+      "usedByWindows": "Windows needs this shortcut. Choose another.",
+      "taken": "Windows or another app already uses this shortcut. Choose another.",
+      "saveFailed": "Couldn't save the shortcut, so the old one stays."
+    },
     "keys": {
       "Ctrl": "Ctrl",
       "Alt": "Alt",
