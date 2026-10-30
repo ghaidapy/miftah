@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { app } from "../lib/app.svelte";
   import { t } from "../lib/i18n.svelte";
   import { setShortcut, startShortcutRecording, stopShortcutRecording } from "../lib/ipc";
@@ -10,7 +10,9 @@
   // current shortcut is let go so its keys reach this window. Esc, Cancel, leaving the window or
   // this tab ends recording with the current shortcut back.
   let recording = $state(false);
-  let busy = false; // a shortcut is being checked: further keys wait
+  let busy = $state(false); // a shortcut is being checked: keys and buttons wait
+  let changeButton = $state<HTMLButtonElement>();
+  let cancelButton = $state<HTMLButtonElement>();
   let pressed = $state<string[]>([]);
   let error = $state("");
   let status = $state("");
@@ -29,11 +31,25 @@
     return text === key ? t("notice.saveFailed", { reason: code }) : text;
   }
 
-  function listen(on: boolean): void {
-    const method = on ? window.addEventListener : window.removeEventListener;
-    method("keydown", onKeyDown, true);
-    method("keyup", onKeyUp, true);
-    method("blur", onBlur);
+  function listen(): void {
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
+  }
+
+  function unlisten(): void {
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("keyup", onKeyUp, true);
+    window.removeEventListener("blur", onBlur);
+  }
+
+  /** Recording ended: Change gets the focus back, for keyboard and screen-reader users. */
+  async function end(): Promise<void> {
+    unlisten();
+    recording = false;
+    pressed = [];
+    await tick();
+    changeButton?.focus();
   }
 
   async function start(): Promise<void> {
@@ -41,16 +57,16 @@
     status = "";
     pressed = [];
     recording = true;
-    listen(true);
+    listen();
+    await tick();
+    cancelButton?.focus();
     await startShortcutRecording();
   }
 
   async function cancel(): Promise<void> {
     if (!recording) return;
-    listen(false);
-    recording = false;
-    pressed = [];
     error = "";
+    await end();
     app.shortcut = await stopShortcutRecording();
   }
 
@@ -59,9 +75,8 @@
     busy = true;
     try {
       app.shortcut = await setShortcut(keys.join("+"));
-      listen(false);
-      recording = false;
       error = "";
+      await end();
       status = t("shortcut.changed", { shortcut: shortcutText(app.shortcut.keys) });
     } catch (failure) {
       error = errorText(String(failure));
@@ -94,9 +109,14 @@
     void cancel();
   }
 
+  // A window reloaded while recording, or left on another tab, gets the shortcut back.
+  onMount(() => {
+    void stopShortcutRecording().then((view) => (app.shortcut = view));
+  });
+
   onDestroy(() => {
-    listen(false);
-    if (recording) void stopShortcutRecording();
+    unlisten();
+    if (recording) void stopShortcutRecording().then((view) => (app.shortcut = view));
   });
 </script>
 
@@ -113,15 +133,26 @@
         {/each}
       </span>
       {#if recording}
-        <button type="button" class="button" onclick={() => void cancel()}>
+        <button type="button" class="button" bind:this={cancelButton} onclick={() => void cancel()}>
           {t("shortcut.cancel")}
         </button>
       {:else}
-        <button type="button" class="button" onclick={() => void start()}>
+        <button
+          type="button"
+          class="button"
+          bind:this={changeButton}
+          disabled={busy}
+          onclick={() => void start()}
+        >
           {t("shortcut.change")}
         </button>
         {#if !isDefault}
-          <button type="button" class="button" onclick={() => void apply(app.shortcut.defaultKeys)}>
+          <button
+            type="button"
+            class="button"
+            disabled={busy}
+            onclick={() => void apply(app.shortcut.defaultKeys)}
+          >
             {t("shortcut.reset")}
           </button>
         {/if}
@@ -132,6 +163,7 @@
 {#if error}
   <p class="notice" role="alert">{error}</p>
 {/if}
+<!-- Always present, so screen readers announce what it says; the keycaps show it already. -->
 <p class="status" role="status">{status}</p>
 
 <style>
@@ -175,12 +207,12 @@
   }
 
   .status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
     margin: 0;
-    color: var(--text-muted);
-    font-size: 0.9em;
-  }
-
-  .status:empty {
-    display: none;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

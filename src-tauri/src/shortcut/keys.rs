@@ -18,6 +18,9 @@ const MODIFIERS: [(Modifiers, &str); 4] = [
     (Modifiers::SUPER, "Win"),
 ];
 
+/// Keys the shortcut library registers as other keys: Numpad = as E, Numpad Enter as Enter.
+const MISREAD_KEYS: [Code; 2] = [Code::NumpadEqual, Code::NumpadEnter];
+
 /// Why a shortcut was refused. Sent to the UI as a code it translates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShortcutError {
@@ -29,9 +32,11 @@ pub enum ShortcutError {
     UsedByMiftah,
     /// A shortcut Windows needs.
     UsedByWindows,
+    /// A shortcut apps use everywhere, such as undo or save.
+    UsedByApps,
     /// Windows or another app already holds it (S31).
     Taken,
-    /// It works, but couldn't be saved for next time.
+    /// It couldn't be saved for next time, so the old one was kept.
     SaveFailed,
 }
 
@@ -42,6 +47,7 @@ impl ShortcutError {
             Self::NeedsModifier => "needsModifier",
             Self::UsedByMiftah => "usedByMiftah",
             Self::UsedByWindows => "usedByWindows",
+            Self::UsedByApps => "usedByApps",
             Self::Taken => "taken",
             Self::SaveFailed => "saveFailed",
         }
@@ -61,11 +67,13 @@ pub fn parse(text: &str) -> Result<Shortcut, ShortcutError> {
             mods |= *modifier;
         } else if key.is_none() && !token.is_empty() {
             // One token on its own is read as a key name (K, 1, Space, F5, ArrowUp).
-            key = Some(
-                Shortcut::from_str(token)
-                    .map_err(|_| ShortcutError::UnknownKey)?
-                    .key,
-            );
+            let code = Shortcut::from_str(token)
+                .map_err(|_| ShortcutError::UnknownKey)?
+                .key;
+            if MISREAD_KEYS.contains(&code) {
+                return Err(ShortcutError::UnknownKey);
+            }
+            key = Some(code);
         } else {
             return Err(ShortcutError::UnknownKey);
         }
@@ -103,7 +111,8 @@ fn key_name(key: Code) -> String {
 
 /// Checks a shortcut against Miftah's rules (S32) and returns it ready to register. It needs Ctrl,
 /// Alt or Win: with Shift alone it would take a capital letter or a symbol from every app. It
-/// can't be one Miftah sends itself or one Windows needs (`data/reserved-shortcuts.json`).
+/// can't be one Miftah sends itself, one Windows needs, or one apps use everywhere
+/// (`data/reserved-shortcuts.json`).
 pub fn check(text: &str) -> Result<Shortcut, ShortcutError> {
     let shortcut = parse(text)?;
     if !shortcut
@@ -119,6 +128,9 @@ pub fn check(text: &str) -> Result<Shortcut, ShortcutError> {
     if reserved.windows.iter().any(|taken| same(taken, &shortcut)) {
         return Err(ShortcutError::UsedByWindows);
     }
+    if reserved.apps.iter().any(|taken| same(taken, &shortcut)) {
+        return Err(ShortcutError::UsedByApps);
+    }
     Ok(shortcut)
 }
 
@@ -132,6 +144,7 @@ pub fn same(a: &Shortcut, b: &Shortcut) -> bool {
 struct Reserved {
     miftah: Vec<Shortcut>,
     windows: Vec<Shortcut>,
+    apps: Vec<Shortcut>,
 }
 
 #[derive(Default, Deserialize)]
@@ -139,6 +152,7 @@ struct Reserved {
 struct ReservedFile {
     miftah: Vec<String>,
     windows: Vec<String>,
+    apps: Vec<String>,
 }
 
 fn reserved() -> &'static Reserved {
@@ -151,6 +165,7 @@ fn reserved() -> &'static Reserved {
         Reserved {
             miftah: read(file.miftah),
             windows: read(file.windows),
+            apps: read(file.apps),
         }
     })
 }
@@ -201,6 +216,8 @@ mod tests {
         assert_eq!(check("Ctrl+C").err(), Some(ShortcutError::UsedByMiftah));
         assert_eq!(check("Alt+F4").err(), Some(ShortcutError::UsedByWindows));
         assert_eq!(check("Alt+Tab").err(), Some(ShortcutError::UsedByWindows));
+        assert_eq!(check("Ctrl+Z").err(), Some(ShortcutError::UsedByApps));
+        assert_eq!(check("Ctrl+Tab").err(), Some(ShortcutError::UsedByApps));
         // Only the exact keys: Windows matches a shortcut's modifiers exactly.
         assert!(check("Ctrl+Shift+V").is_ok());
     }
@@ -212,7 +229,8 @@ mod tests {
                 .expect("valid JSON");
         assert_eq!(reserved().miftah.len(), file.miftah.len());
         assert_eq!(reserved().windows.len(), file.windows.len());
-        assert!(!file.miftah.is_empty() && !file.windows.is_empty());
+        assert_eq!(reserved().apps.len(), file.apps.len());
+        assert!(!file.miftah.is_empty() && !file.windows.is_empty() && !file.apps.is_empty());
     }
 
     #[test]
@@ -224,6 +242,8 @@ mod tests {
             "Ctrl+K+L",
             "Ctrl+NoSuchKey",
             "Ctrl++K",
+            "Ctrl+NumpadEqual",
+            "Ctrl+NumpadEnter",
         ] {
             assert_eq!(
                 parse(keys).err(),

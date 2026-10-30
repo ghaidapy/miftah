@@ -28,11 +28,16 @@ predictable.
 ## Amended with FR-6 (2026-10-30)
 
 - **The user can record another shortcut** on Home. It's stored in `settings.json` as Home shows
-  it (`Ctrl+Shift+K`), by physical key, so it's the same in every keyboard layout.
+  it (`Ctrl+Shift+K`), naming each key by its place on a US keyboard, and Windows matches it by
+  that key's code. Arabic 101 and 102 give their keys the US codes, so the shortcut stays on the
+  same keys whichever of the two keyboards is on. Layouts that move letters (French AZERTY) give
+  a letter key another code, so there it may sit on a different key than the one recorded.
 - **A shortcut needs Ctrl, Alt or Win.** Shift alone would take a capital letter or a symbol from
   every app. Shortcuts Miftah sends itself (Ctrl+C, Ctrl+V) would start another conversion
-  instead of copying or pasting, and some Windows needs (Alt+Tab, Alt+F4) it doesn't protect from
-  other apps: both are refused, from a data list (`data/reserved-shortcuts.json`).
+  instead of copying or pasting; some Windows needs (Alt+Tab, Alt+F4) it doesn't protect from
+  other apps; and apps use some everywhere (Ctrl+Z, Ctrl+S, Ctrl+Tab). All are refused, from a
+  data list (`data/reserved-shortcuts.json`). The shortcut library registers Numpad = as E and
+  Numpad Enter as Enter, so those two keys are refused too.
 - **While Home records, the current shortcut is let go,** so pressing it shows its keys instead of
   converting. Esc, Cancel, leaving the window or closing it takes it back.
 - **The new shortcut is taken before the old one is let go.** When Windows or another app holds

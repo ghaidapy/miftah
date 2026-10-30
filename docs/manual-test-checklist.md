@@ -35,7 +35,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S22 Copy cells in Excel, convert a word in another app, paste in Excel: the cells paste;
       also in VS Code and a busy app, the converted text (not your old clipboard) is pasted
 - [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
-      held longer: nothing happens
+      held longer: nothing happens. With a custom shortcut (Ctrl+Shift+K), let go of Ctrl and
+      Shift last-but-one and hold K: no `k` lands in the text
 - [ ] S24 Admin app: the window opens with the message, nothing pasted
 - [ ] S29 Windows Terminal, Git Bash, PuTTY: nothing sent (a running program keeps running), the
       window explains why
@@ -43,7 +44,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 ## C · Custom shortcut
 
 - [ ] S30 Change to Ctrl+Shift+K: works immediately, old shortcut freed
-- [ ] S31 Shortcut used by another app (or Win+L): message shown; Esc → the old shortcut works again
+- [ ] S31 A shortcut another running app holds (one set in a hotkey tool, say): message shown;
+      Esc → the old shortcut works again
 - [ ] S32 K alone, then Shift+K: "Add Ctrl, Alt or Win."; S36 Ctrl+V and Alt+F4 refused with their reason
 - [ ] S33 Esc while recording cancels; so do Cancel, clicking another app, and closing the window
 - [ ] While recording, pressing the current shortcut shows its keys instead of converting
