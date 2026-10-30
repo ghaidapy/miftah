@@ -60,8 +60,41 @@ pub fn current_thread() -> u32 {
 }
 
 /// No window to answer for, so the worker simply blocks until the next press.
-pub fn wait_for_press(presses: &Receiver<()>) -> Option<()> {
+pub fn wait_for_press<T>(presses: &Receiver<T>) -> Option<T> {
     presses.recv().ok()
+}
+
+/// No keyboard hook outside Windows.
+pub struct HookHandle;
+
+pub fn start_hook(_handler: Box<dyn FnMut(crate::auto::HookEvent) + Send>) -> Option<HookHandle> {
+    None
+}
+
+pub fn paste_app_in_front() -> bool {
+    false
+}
+
+impl crate::auto::Screen for NoDesktop {
+    fn before_caret(&self, _chars: usize) -> Option<String> {
+        None
+    }
+    fn switch_keyboard(&self, _keyboard: isize, _wait: Duration) -> bool {
+        false
+    }
+    fn windows(&self) -> (isize, isize) {
+        (0, 0)
+    }
+    fn modifiers_down(&self) -> bool {
+        false
+    }
+    fn caps_lock(&self) -> bool {
+        false
+    }
+    fn send(&self, _erase: usize, _keys: &[miftah_core::auto::Key], _keyboard: isize) -> bool {
+        false
+    }
+    fn wait(&self, _duration: Duration) {}
 }
 
 pub fn wake(_thread: u32) {}

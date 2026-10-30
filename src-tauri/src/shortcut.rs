@@ -22,7 +22,7 @@ use self::keys::ShortcutError;
 use crate::manual::{self, Outcome};
 use crate::platform::{self, InstalledLayout, SystemDesktop};
 use crate::settings::Settings;
-use crate::{AppState, commands, keyboard, lock, tray, window};
+use crate::{AppState, auto, commands, keyboard, lock, tray, window};
 
 /// What the window tells the user after a press of the shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -50,7 +50,7 @@ pub struct Shortcut {
     recording: AtomicBool,
     /// A conversion is running: a press meanwhile is ignored.
     converting: AtomicBool,
-    worker: OnceLock<Sender<()>>,
+    worker: OnceLock<Sender<Job>>,
     /// The worker's thread id, to wake it for a press; 0 until it has started.
     worker_thread: AtomicU32,
     /// A notice waiting for the window to show it.
@@ -210,6 +210,8 @@ pub fn set_paused(app: &AppHandle, paused: bool) -> Result<(), String> {
         .registered
         .store(registered, Ordering::Release);
     tray::relabel(app, state.lang());
+    // Auto mode's hook stops while Miftah is off, and comes back with it.
+    auto::apply(app);
     let _ = app.emit_to(window::LABEL, "state", ());
     Ok(())
 }
@@ -250,6 +252,33 @@ fn replace(hotkeys: &impl Hotkeys, held: Option<Hotkey>, next: Hotkey) -> bool {
     true
 }
 
+/// Work for the worker thread, one at a time: a press of the shortcut, or an Auto mode fix.
+pub enum Job {
+    Press,
+    Fix(auto::Fix),
+}
+
+/// Hands a job to the worker, starting it first if needed.
+fn submit(app: &AppHandle, state: &AppState, job: Job) -> bool {
+    let worker = state
+        .shortcut
+        .worker
+        .get_or_init(|| start_worker(app.clone()));
+    if worker.send(job).is_err() {
+        return false;
+    }
+    // A worker that hasn't started yet finds the job as it starts.
+    platform::wake(state.shortcut.worker_thread.load(Ordering::Acquire));
+    true
+}
+
+/// Auto mode's fix, carried out on the worker after the hook has returned (ADR 0008).
+pub fn submit_fix(app: &AppHandle, fix: auto::Fix) {
+    if let Some(state) = app.try_state::<AppState>() {
+        submit(app, &state, Job::Fix(fix));
+    }
+}
+
 fn pressed(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -264,23 +293,16 @@ fn pressed(app: &AppHandle) {
     if state.shortcut.converting.swap(true, Ordering::AcqRel) {
         return;
     }
-    let worker = state
-        .shortcut
-        .worker
-        .get_or_init(|| start_worker(app.clone()));
-    if worker.send(()).is_err() {
+    if !submit(app, &state, Job::Press) {
         state.shortcut.converting.store(false, Ordering::Release);
-        return;
     }
-    // A worker that hasn't started yet finds the press as it starts.
-    platform::wake(state.shortcut.worker_thread.load(Ordering::Acquire));
 }
 
-/// A thread that sleeps until a press, with no work at all in between beyond answering requests
-/// for a paste it still has on the clipboard. UI Automation and the clipboard are used from it
-/// only.
-fn start_worker(app: AppHandle) -> Sender<()> {
-    let (sender, presses) = mpsc::channel::<()>();
+/// A thread that sleeps until a job, with no work at all in between beyond answering requests
+/// for a paste it still has on the clipboard. UI Automation, the clipboard and the keys Miftah
+/// sends are used from it only.
+fn start_worker(app: AppHandle) -> Sender<Job> {
+    let (sender, presses) = mpsc::channel::<Job>();
     let _ = thread::Builder::new()
         .name("miftah-convert".to_owned())
         .spawn(move || {
@@ -289,7 +311,17 @@ fn start_worker(app: AppHandle) -> Sender<()> {
                 .shortcut
                 .worker_thread
                 .store(platform::current_thread(), Ordering::Release);
-            while let Some(()) = platform::wait_for_press(&presses) {
+            while let Some(job) = platform::wait_for_press(&presses) {
+                if let Job::Fix(fix) = job {
+                    // A failure anywhere is caught, and the engine starts over (S83).
+                    let done = panic::catch_unwind(AssertUnwindSafe(|| {
+                        auto::run_fix(&app, &desktop, &fix);
+                    }));
+                    if done.is_err() {
+                        app.state::<AppState>().auto.reset();
+                    }
+                    continue;
+                }
                 // A failure anywhere is caught: nothing more is sent and Miftah keeps running
                 // (S83).
                 let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
@@ -304,10 +336,12 @@ fn start_worker(app: AppHandle) -> Sender<()> {
                     )
                 }))
                 .unwrap_or(Outcome::Failed);
-                app.state::<AppState>()
-                    .shortcut
-                    .converting
-                    .store(false, Ordering::Release);
+                let state = app.state::<AppState>();
+                // A conversion changed the text around the cursor: Auto mode starts over.
+                if matches!(outcome, Outcome::Converted { .. }) {
+                    state.auto.reset();
+                }
+                state.shortcut.converting.store(false, Ordering::Release);
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || report(&handle, outcome));
             }

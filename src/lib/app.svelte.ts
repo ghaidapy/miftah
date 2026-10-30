@@ -4,8 +4,10 @@ import {
   getSettings,
   listenForNotices,
   listenForState,
+  type AutoSettings,
   type Notice,
   rememberTab,
+  setAutoSettings,
   setPaused,
   setUiSettings,
   type SettingsView,
@@ -34,6 +36,8 @@ export const app = $state({
   } as SettingsView["shortcut"],
   /** Miftah is turned off (FR-6.2), from Home or the tray. */
   paused: false,
+  /** Auto mode (FR-8.3). */
+  auto: { enabled: false, shortest: 2 } as AutoSettings,
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });
@@ -60,6 +64,7 @@ export async function loadApp(): Promise<void> {
     app.keyboardStatus = view.keyboardStatus;
     app.shortcut = view.shortcut;
     app.paused = view.paused;
+    app.auto = view.auto;
     // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
     // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
     if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
@@ -87,6 +92,30 @@ async function refreshState(): Promise<void> {
   if (!view) return;
   app.paused = view.paused;
   app.shortcut = view.shortcut;
+  app.auto = view.auto;
+}
+
+/** Changes Auto mode's settings; a failed save leaves them as they were and says so. */
+export async function setAuto(patch: Partial<AutoSettings>): Promise<void> {
+  try {
+    app.auto = await setAutoSettings({ ...app.auto, ...patch });
+    app.saveError = "";
+  } catch (error) {
+    app.saveError = String(error);
+  }
+}
+
+/**
+ * Saves an Auto mode choice made in a `<select>`, then shows the stored value in it again: Svelte
+ * redraws a select only when its value changes, and a refused choice changes nothing.
+ */
+export async function chooseAuto(
+  select: { value: string },
+  patch: Partial<AutoSettings>,
+  shown: (auto: AutoSettings) => string,
+): Promise<void> {
+  await setAuto(patch);
+  select.value = shown(app.auto);
 }
 
 /** Turns Miftah on or off (FR-6.2, S37). A failed save leaves it as it was and says so. */

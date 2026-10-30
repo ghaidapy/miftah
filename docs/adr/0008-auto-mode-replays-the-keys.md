@@ -58,22 +58,24 @@ lost Shift (`queen`) is counted as a failure above.
     cursor through UI Automation, for up to 250 ms, until it ends with the engine's `expect` at a
     word start. Latin letters are compared ignoring case, ASCII only, so the character count
     (and with it the number of Backspaces) can't change. Otherwise nothing is done and the engine
-    resets.
+    drops the word.
   - **No marks to delete or write past the first character:** a `Replace` whose `expect` or
     `text` has a combining mark anywhere but its first character isn't carried out, as deleting
     such text wasn't tested (a mark first was tested only right after a space, so a word that
     starts with one counts only there). The engine decides this before it changes any state, so a
     word it won't touch is simply kept. The word can be converted by selecting it and pressing
     the shortcut, which pastes over the selection with no Backspaces.
-  - **Checked right before any `SendInput`:** the engine's last word is still this one (no key
-    came since), the same window and focus window are in front, and no Shift, Ctrl, Alt or Win is
-    down. Ctrl or Alt would turn the Backspaces into deleting words or undoing. If anything fails,
-    nothing is sent. For the shortcut (F9), Miftah first waits until its keys are released, as
+  - **Checked right before any `SendInput`:** the same window and focus window are in front, no
+    Shift, Ctrl, Alt or Win is down, and, last of all, the engine's last word is still this one (no
+    key came since). Ctrl or Alt would turn the Backspaces into deleting words or undoing. If
+    anything fails, nothing is sent. For the shortcut (F9), Miftah first waits until its keys are released, as
     manual conversion does (ADR 0003, up to 1.5 s), and then checks.
   - **Any key the user presses before then cancels it.** Nothing is held back or replayed on the
-    user's behalf.
-  - **Whatever stops a fix resets the engine** (a failed check, a refused switch, a skipped
-    paste), so it never remembers a change that wasn't made.
+    user's behalf. Keys other programs send (auto-type, an on-screen keyboard) end the word too;
+    Miftah's own keys carry a mark so the hook can tell them apart.
+  - **Whatever stops a fix makes the engine drop that word** (a failed check, a refused switch, a
+    skipped paste), so it never remembers a change that wasn't made. A word typed after it is
+    kept, so a key that cancels one fix doesn't cost the next word too.
   - **The waiting and checking run on Miftah's worker thread,** never in the keyboard hook, which
     only tells the engine about each key and returns at once.
 - **Replaying, for most apps:**
@@ -91,9 +93,10 @@ lost Shift (`queen`) is counted as a failure above.
   3. One `SendInput` carries the Backspaces and Ctrl+V; the keyboard switches once the app has
      read the paste (ADR 0007).
 - **The result is checked:** Miftah re-reads the text before the cursor until it ends with the new
-  word, for up to 250 ms, counted from when the paste was read for listed apps (Latin compared as
-  above). If it doesn't, it stops for that word: the engine resets, and the word can be selected
-  and converted with the shortcut.
+  word at a word start, for up to 250 ms, counted from when the paste was read for listed apps
+  (Latin compared as above). If it doesn't, it stops for that word: the engine drops it, and the
+  word can be selected and converted with the shortcut. Once the user types on, the check ends:
+  the fix went out in one batch ahead of their keys.
 
 ## Consequences
 

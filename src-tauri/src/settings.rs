@@ -131,6 +131,25 @@ impl Default for ConvertSettings {
     }
 }
 
+/// Auto mode (FR-8): off by default; Manual mode is the default (ADR 0002).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AutoSettings {
+    /// Fix each word typed in the wrong layout on Space.
+    pub enabled: bool,
+    /// The shortest word, in letters, that's fixed.
+    pub shortest: u8,
+}
+
+impl Default for AutoSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            shortest: 2,
+        }
+    }
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -143,6 +162,7 @@ pub struct Settings {
     pub convert: ConvertSettings,
     /// Miftah is turned off (FR-6.2): its shortcut goes back to other apps until it's on again.
     pub paused: bool,
+    pub auto: AutoSettings,
 }
 
 impl Default for Settings {
@@ -155,6 +175,7 @@ impl Default for Settings {
             manual: ManualSettings::default(),
             convert: ConvertSettings::default(),
             paused: false,
+            auto: AutoSettings::default(),
         }
     }
 }
@@ -331,5 +352,10 @@ mod tests {
             "a file from before FR-6 gets the default shortcut"
         );
         assert!(!settings.paused, "a file from before FR-6.2 is on");
+        assert_eq!(
+            settings.auto,
+            AutoSettings::default(),
+            "Manual mode, as before FR-8"
+        );
     }
 }
