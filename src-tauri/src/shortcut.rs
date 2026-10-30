@@ -1,7 +1,11 @@
 //! The conversion shortcut (FR-5.1): registered with Windows at start, so no keyboard hook is
 //! needed (ADR 0002). Each press goes to one worker thread, started on the first press, which
-//! runs the manual-conversion flow (F3) and reports what the user needs to know.
+//! runs the manual-conversion flow (F3) and reports what the user needs to know. The user can
+//! record another shortcut on Home (FR-6, F6); its rules are in [`keys`].
 
+pub mod keys;
+
+use std::convert::Infallible;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -11,8 +15,9 @@ use std::thread;
 use serde::Serialize;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Emitter, Manager, Wry};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut as Hotkey, ShortcutState};
 
+use self::keys::ShortcutError;
 use crate::manual::{self, Outcome};
 use crate::platform::{self, InstalledLayout, SystemDesktop};
 use crate::settings::Settings;
@@ -35,8 +40,11 @@ pub enum Notice {
 /// The shortcut's state, kept in [`AppState`].
 #[derive(Default)]
 pub struct Shortcut {
-    /// Windows accepted the shortcut at start; when another app holds it, Home says so.
+    /// Windows gave Miftah the shortcut; when another app holds it, Home says so.
     pub registered: AtomicBool,
+    /// Home is recording a new shortcut: the current one is let go meanwhile, so its keys reach
+    /// the window.
+    recording: AtomicBool,
     /// A conversion is running: a press meanwhile is ignored.
     converting: AtomicBool,
     worker: OnceLock<Sender<()>>,
@@ -63,18 +71,128 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .build()
 }
 
-/// Registers the shortcut with Windows. Fails when another app already holds it.
-pub fn register(app: &AppHandle) {
-    let registered = app
-        .global_shortcut()
-        .register(manual::DEFAULT_SHORTCUT)
-        .is_ok();
-    if let Some(state) = app.try_state::<AppState>() {
-        state
-            .shortcut
-            .registered
-            .store(registered, Ordering::Relaxed);
+/// Windows' shortcuts, behind a trait so the rules for changing Miftah's are tested with a fake.
+trait Hotkeys {
+    /// Takes `hotkey` for Miftah; `false` when Windows or another app holds it.
+    fn take(&self, hotkey: Hotkey) -> bool;
+    fn release(&self, hotkey: Hotkey);
+}
+
+impl Hotkeys for AppHandle {
+    fn take(&self, hotkey: Hotkey) -> bool {
+        self.global_shortcut().register(hotkey).is_ok()
     }
+
+    fn release(&self, hotkey: Hotkey) {
+        let _ = self.global_shortcut().unregister(hotkey);
+    }
+}
+
+/// The shortcut in the settings, or the default when the file holds one Miftah wouldn't accept.
+fn current(state: &AppState) -> Option<Hotkey> {
+    keys::check(&state.settings().manual.shortcut)
+        .or_else(|_| keys::check(keys::DEFAULT))
+        .ok()
+}
+
+/// The shortcut as Home shows it.
+pub fn current_text(state: &AppState) -> String {
+    current(state).map_or_else(|| keys::DEFAULT.to_owned(), |hotkey| keys::text(&hotkey))
+}
+
+/// The shortcut Miftah holds right now: none while recording, or when another app has it.
+fn held(state: &AppState) -> Option<Hotkey> {
+    let shortcut = &state.shortcut;
+    (shortcut.registered.load(Ordering::Acquire) && !shortcut.recording.load(Ordering::Acquire))
+        .then(|| current(state))
+        .flatten()
+}
+
+/// Takes the shortcut from Windows at start. Fails when another app already holds it.
+pub fn register(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let registered = current(&state).is_some_and(|hotkey| app.take(hotkey));
+    state
+        .shortcut
+        .registered
+        .store(registered, Ordering::Release);
+}
+
+/// Home starts recording a new shortcut (F6): the current one is let go, so pressing it reaches
+/// the window instead of converting.
+pub fn start_recording(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let held = held(&state);
+    if state.shortcut.recording.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    if let Some(hotkey) = held {
+        app.release(hotkey);
+    }
+}
+
+/// Recording ended without a new shortcut (Esc, or the window closed): the current one is taken
+/// back (S33).
+pub fn stop_recording(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    if !state.shortcut.recording.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    let registered = current(&state).is_some_and(|hotkey| app.take(hotkey));
+    state
+        .shortcut
+        .registered
+        .store(registered, Ordering::Release);
+}
+
+/// Makes `text` the conversion shortcut (S30): checked, taken from Windows, then saved, and it
+/// works at once. When it's refused, the current one stays as it was (S31), and recording, if
+/// on, goes on.
+pub fn change(app: &AppHandle, text: &str) -> Result<(), ShortcutError> {
+    let state = app.state::<AppState>();
+    let next = keys::check(text)?;
+    let held = held(&state);
+    if !replace(app, held, next) {
+        return Err(ShortcutError::Taken);
+    }
+    let saved = state.update(|settings| {
+        settings.manual.shortcut = keys::text(&next);
+        Ok::<_, Infallible>(())
+    });
+    if saved.is_err() {
+        // Not kept for next time, so not used now either: the old one comes back.
+        if held.is_none_or(|current| !keys::same(&current, &next)) {
+            app.release(next);
+            if let Some(current) = held {
+                app.take(current);
+            }
+        }
+        return Err(ShortcutError::SaveFailed);
+    }
+    state.shortcut.recording.store(false, Ordering::Release);
+    state.shortcut.registered.store(true, Ordering::Release);
+    Ok(())
+}
+
+/// Puts `next` in place of `held`, the shortcut Miftah holds now, if any (F6). `false`, with
+/// `held` kept, when Windows or another app has `next`.
+fn replace(hotkeys: &impl Hotkeys, held: Option<Hotkey>, next: Hotkey) -> bool {
+    if held.is_some_and(|current| keys::same(&current, &next)) {
+        return true;
+    }
+    if !hotkeys.take(next) {
+        return false;
+    }
+    if let Some(current) = held {
+        hotkeys.release(current);
+    }
+    true
 }
 
 fn pressed(app: &AppHandle) {
@@ -170,5 +288,91 @@ fn report(app: &AppHandle, outcome: Outcome) {
         window::show(app);
         // An open window picks the notice up now; a new one does as it loads.
         let _ = app.emit_to(window::LABEL, "notice", ());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+
+    /// Windows' shortcuts, with some held by other apps, recording what Miftah asked.
+    struct Fake {
+        taken_by_others: Vec<&'static str>,
+        calls: RefCell<Vec<String>>,
+    }
+
+    impl Fake {
+        fn new(taken_by_others: &[&'static str]) -> Self {
+            Self {
+                taken_by_others: taken_by_others.to_vec(),
+                calls: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl Hotkeys for Fake {
+        fn take(&self, hotkey: Hotkey) -> bool {
+            let text = keys::text(&hotkey);
+            self.calls.borrow_mut().push(format!("take {text}"));
+            !self.taken_by_others.contains(&text.as_str())
+        }
+
+        fn release(&self, hotkey: Hotkey) {
+            let text = keys::text(&hotkey);
+            self.calls.borrow_mut().push(format!("release {text}"));
+        }
+    }
+
+    fn hotkey(text: &str) -> Hotkey {
+        keys::check(text).expect(text)
+    }
+
+    #[test]
+    fn s30_the_new_shortcut_is_taken_before_the_old_one_is_let_go() {
+        let windows = Fake::new(&[]);
+        assert!(replace(
+            &windows,
+            Some(hotkey("Ctrl+Alt+Space")),
+            hotkey("Ctrl+Shift+K")
+        ));
+        assert_eq!(
+            *windows.calls.borrow(),
+            ["take Ctrl+Shift+K", "release Ctrl+Alt+Space"]
+        );
+    }
+
+    #[test]
+    fn s31_a_shortcut_another_app_holds_leaves_the_old_one_working() {
+        let windows = Fake::new(&["Ctrl+Shift+K"]);
+        assert!(!replace(
+            &windows,
+            Some(hotkey("Ctrl+Alt+Space")),
+            hotkey("Ctrl+Shift+K")
+        ));
+        assert_eq!(
+            *windows.calls.borrow(),
+            ["take Ctrl+Shift+K"],
+            "nothing let go"
+        );
+    }
+
+    #[test]
+    fn while_recording_the_old_shortcut_is_already_let_go() {
+        let windows = Fake::new(&[]);
+        assert!(replace(&windows, None, hotkey("Ctrl+Shift+K")));
+        assert_eq!(*windows.calls.borrow(), ["take Ctrl+Shift+K"]);
+    }
+
+    #[test]
+    fn s34_choosing_the_shortcut_already_held_changes_nothing() {
+        let windows = Fake::new(&[]);
+        assert!(replace(
+            &windows,
+            Some(hotkey("Ctrl+Alt+Space")),
+            hotkey(keys::DEFAULT)
+        ));
+        assert!(windows.calls.borrow().is_empty());
     }
 }

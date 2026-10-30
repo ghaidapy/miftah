@@ -1,0 +1,13 @@
+{
+  "description": "Shortcuts Miftah won't take for conversion (FR-6, F6, S32), written as Home shows them. \"miftah\": keys Miftah sends itself to copy and paste; as its own shortcut they would start another conversion instead. \"windows\": shortcuts Windows needs but doesn't stop other apps from taking.",
+  "miftah": ["Ctrl+C", "Ctrl+V"],
+  "windows": [
+    "Alt+Tab",
+    "Alt+Shift+Tab",
+    "Alt+Esc",
+    "Alt+F4",
+    "Alt+Space",
+    "Ctrl+Esc",
+    "Ctrl+Shift+Esc"
+  ]
+}

@@ -7,6 +7,7 @@ use std::path::Path;
 use miftah_core::keymap::Overrides;
 use serde::{Deserialize, Serialize};
 
+use crate::shortcut;
 pub use crate::store::LoadOutcome;
 use crate::store::{self, Files, Versioned};
 
@@ -93,11 +94,22 @@ pub struct WordsSettings {
 }
 
 /// Manual conversion (FR-5.1).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ManualSettings {
     /// The "select text first" hint was shown; it appears only once (S20).
     pub hint_shown: bool,
+    /// The conversion shortcut as Home shows it, such as `Ctrl+Alt+Space` (FR-6).
+    pub shortcut: String,
+}
+
+impl Default for ManualSettings {
+    fn default() -> Self {
+        Self {
+            hint_shown: false,
+            shortcut: shortcut::keys::DEFAULT.to_owned(),
+        }
+    }
 }
 
 /// The Convert tab (FR-5.2).
@@ -307,6 +319,10 @@ mod tests {
         assert!(
             settings.convert.switch_keyboard,
             "a file from before FR-5.2 gets the switch on"
+        );
+        assert_eq!(
+            settings.manual.shortcut, "Ctrl+Alt+Space",
+            "a file from before FR-6 gets the default shortcut"
         );
     }
 }

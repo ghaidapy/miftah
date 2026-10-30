@@ -17,8 +17,6 @@ use std::time::Duration;
 
 use miftah_core::convert::Conversion;
 
-/// The shortcut, until FR-6 lets the user record another.
-pub const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+Space";
 /// How long to wait for the shortcut's keys to be let go before giving up (S23).
 pub const MODIFIER_WAIT: Duration = Duration::from_millis(1500);
 
