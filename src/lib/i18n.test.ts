@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveLanguage, t } from "./i18n.svelte";
+import { formatNumber, resolveLanguage, t } from "./i18n.svelte";
 
 describe("resolveLanguage", () => {
   it("uses an explicit choice regardless of the system", () => {
@@ -28,5 +28,12 @@ describe("t", () => {
 
   it("falls back to the key for missing strings", () => {
     expect(t("no.such.key")).toBe("no.such.key");
+  });
+});
+
+describe("formatNumber", () => {
+  it("s50_arabic_shows_arabic_indic_digits", () => {
+    expect(formatNumber(150000, "ar")).toBe("١٥٠٬٠٠٠");
+    expect(formatNumber(150000, "en")).toBe("150,000");
   });
 });
