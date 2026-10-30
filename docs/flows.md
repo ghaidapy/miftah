@@ -97,7 +97,7 @@ flowchart LR
 flowchart TD
   HK(["Shortcut pressed"]) --> EN{"Miftah on?"}
   EN -->|no| NOP(["Nothing happens"])
-  EN -->|yes| REL["Wait until the shortcut keys are released (max 1.5 s; still held: send nothing)"]
+  EN -->|yes| REL["Wait until no key is down: the shortcut's, whichever it is, and any other (max 1.5 s; still held: send nothing)"]
   REL --> ADM{"Target app runs as administrator?"}
   ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
   ADM -->|no| TERM{"A terminal window?"}
@@ -133,7 +133,7 @@ sequenceDiagram
   U->>A: select "lvpfh"
   U->>W: Ctrl+Alt+Space
   W->>M: WM_HOTKEY
-  M->>W: wait for Ctrl and Alt to be released
+  M->>W: wait until every key is up
   M->>A: UI Automation, read the selected text
   A-->>M: "lvpfh"
   M->>M: convert with your key map + word packs
@@ -179,12 +179,16 @@ flowchart TD
   K -->|"modifiers only"| REC
   K -->|"no Ctrl, Alt or Win (Shift alone would take capitals)"| R1["Message: add Ctrl, Alt or Win"] --> REC
   K -->|"Ctrl+C, Ctrl+V (Miftah sends them)"| R2["Message: Miftah uses this one"] --> REC
+  K -->|"Ctrl+Z, Ctrl+S, Ctrl+Tab and others apps use everywhere (data list)"| R5["Message: apps use this one"] --> REC
   K -->|"Alt+Tab, Alt+F4 and others Windows needs (data list)"| R3["Message: Windows needs this one"] --> REC
   K -->|valid| TRY["Take the new shortcut from Windows"]
   TRY --> OK{"Taken?"}
   OK -->|"no: Windows or another app has it"| R4["Message: already in use"] --> REC
   OK -->|yes| SAVED(["Saved, works immediately"])
-  RESET(["Home: Reset (shown when not the default)"]) --> TRY2["Take Ctrl+Alt+Space, then let the current one go"] --> OK
+  RESET(["Home: Reset (shown when not the default)"]) --> TRY2["Take Ctrl+Alt+Space, then let the current one go"]
+  TRY2 --> OK2{"Taken?"}
+  OK2 -->|"no: Windows or another app has it"| R6(["Message: already in use. The current one stays"])
+  OK2 -->|yes| SAVED
 ```
 
 ## F7 Auto mode: every key

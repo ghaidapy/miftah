@@ -93,6 +93,7 @@
       "needsModifier": "Add Ctrl, Alt or Win.",
       "usedByMiftah": "Miftah sends this shortcut itself to copy and paste. Choose another.",
       "usedByWindows": "Windows needs this shortcut. Choose another.",
+      "usedByApps": "Apps use this shortcut everywhere, for things like undo, save or switching tabs. Choose another.",
       "taken": "Windows or another app already uses this shortcut. Choose another.",
       "saveFailed": "Couldn't save the shortcut, so the old one stays."
     },

@@ -63,7 +63,9 @@ Windows clipboard history.
 - The wait for the shortcut's keys is **up to 1.5 s**, and includes its own key (Space), which
   would otherwise repeat over the selection. People often hold Ctrl+Alt longer than 400 ms. If a
   key is still down after that, nothing is sent; the keys are checked again before every
-  keystroke Miftah sends.
+  keystroke Miftah sends. Since FR-6 it waits until **no key at all** is down (mouse buttons
+  aside): a custom shortcut's own key could be any key, and a key the user already holds for the
+  next word would turn Miftah's Ctrl into a shortcut of its own (Ctrl+A).
 - If UI Automation fails rather than reporting no text support (a hung app, a vanished element),
   nothing is tried: a late Ctrl+C would overwrite the clipboard after Miftah gave up.
 - The keyboards are checked before anything is read, so the clipboard isn't touched when there's

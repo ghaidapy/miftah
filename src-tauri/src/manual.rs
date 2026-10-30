@@ -60,8 +60,8 @@ pub trait Desktop {
     /// The clipboard's contents, kept to be put back after Miftah used the clipboard.
     type Saved;
 
-    /// Waits until Ctrl, Alt, Shift, Win and the shortcut's own key are all up; `false` if any is
-    /// still down at the end.
+    /// Waits until no key is down: the shortcut's, whichever it is, and any other; `false` if one
+    /// still is at the end.
     fn wait_for_keys(&self, timeout: Duration) -> bool;
     /// Whether the app in front runs with higher rights than Miftah.
     fn target_is_elevated(&self) -> bool;

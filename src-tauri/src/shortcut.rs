@@ -170,7 +170,8 @@ pub fn change(app: &AppHandle, text: &str) -> Result<(), ShortcutError> {
         if held.is_none_or(|current| !keys::same(&current, &next)) {
             app.release(next);
             if let Some(current) = held {
-                app.take(current);
+                let back = app.take(current);
+                state.shortcut.registered.store(back, Ordering::Release);
             }
         }
         return Err(ShortcutError::SaveFailed);
@@ -366,7 +367,21 @@ mod tests {
     }
 
     #[test]
-    fn s34_choosing_the_shortcut_already_held_changes_nothing() {
+    fn s34_reset_takes_the_default_back() {
+        let windows = Fake::new(&[]);
+        assert!(replace(
+            &windows,
+            Some(hotkey("Ctrl+Shift+K")),
+            hotkey(keys::DEFAULT)
+        ));
+        assert_eq!(
+            *windows.calls.borrow(),
+            ["take Ctrl+Alt+Space", "release Ctrl+Shift+K"]
+        );
+    }
+
+    #[test]
+    fn choosing_the_shortcut_already_held_changes_nothing() {
         let windows = Fake::new(&[]);
         assert!(replace(
             &windows,
