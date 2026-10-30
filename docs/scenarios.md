@@ -20,25 +20,27 @@ Flows are in [flows.md](flows.md).
 
 ## B · Manual conversion (default)
 
-| ID  | Given → When                                  | Then                                                                                         | By  |
-| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------- | --- |
-| S10 | Select `lvpfh` → shortcut                     | It becomes `مرحبا`, and the keyboard switches to Arabic.                                     | U M |
-| S11 | Select `اثممخ` → shortcut                     | It becomes `hello`, and the keyboard switches to English.                                    | U M |
-| S12 | Select `hgsghl ugd;l` → shortcut              | It becomes `السلام عليكم`.                                                                   | U   |
-| S13 | Select `hello اثممخ` (mixed) → shortcut       | Each word flips: `اثممخ hello`.                                                              | U   |
-| S14 | Select `ىهلاف` → shortcut                     | It becomes `night`: لا is read as G+H because "night" is a word.                             | U M |
-| S15 | Select `شلامث` → shortcut                     | It becomes `able`: لا is read as B.                                                          | U M |
-| S16 | Ambiguous لا where neither reading is a word  | The one-key reading (B) is used.                                                             | U   |
-| S17 | Numbers off: `lvpfh 2026`                     | `مرحبا 2026`                                                                                 | U   |
-| S18 | Numbers on: `lvpfh 2026`, then `١٢٣ اثممخ`    | `مرحبا ٢٠٢٦`, then `123 hello`                                                               | U   |
-| S19 | Convert, then convert the result again        | The original text comes back.                                                                | U M |
-| S20 | Manual mode, nothing selected → shortcut      | Nothing changes. The first time, a hint says to select text first.                           | M   |
-| S21 | An app without UI Automation text support     | The clipboard fallback converts the text, and the clipboard holds what it had before.        | M   |
-| S22 | A selection longer than 200 characters        | Inserted in one paste: one Ctrl+Z undoes it. Miftah's paste doesn't appear in Win+V history. | M   |
-| S23 | You're still holding Ctrl+Alt                 | Miftah waits until you let go, so no stray shortcut reaches the app.                         | M   |
-| S24 | Text in an app running as administrator       | A message explains Miftah can't convert there. Nothing is typed.                             | M   |
-| S25 | Emoji or symbols on neither keyboard (😀 € ©) | Those characters stay unchanged.                                                             | U   |
-| S26 | Words tab: English pack off, then `ىهلاف`     | It becomes `nibt`: with no word list, لا is read as one key. Back on, it's `night` again.    | U M |
+| ID  | Given → When                                          | Then                                                                                                                                                               | By  |
+| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| S10 | Select `lvpfh` → shortcut                             | It becomes `مرحبا`, and the keyboard switches to Arabic.                                                                                                           | U M |
+| S11 | Select `اثممخ` → shortcut                             | It becomes `hello`, and the keyboard switches to English.                                                                                                          | U M |
+| S12 | Select `hgsghl ugd;l` → shortcut                      | It becomes `السلام عليكم`.                                                                                                                                         | U   |
+| S13 | Select `hello اثممخ` (mixed) → shortcut               | Each word flips: `اثممخ hello`.                                                                                                                                    | U   |
+| S14 | Select `ىهلاف` → shortcut                             | It becomes `night`: لا is read as G+H because "night" is a word.                                                                                                   | U M |
+| S15 | Select `شلامث` → shortcut                             | It becomes `able`: لا is read as B.                                                                                                                                | U M |
+| S16 | Ambiguous لا where neither reading is a word          | The one-key reading (B) is used.                                                                                                                                   | U   |
+| S17 | Numbers off: `lvpfh 2026`                             | `مرحبا 2026`                                                                                                                                                       | U   |
+| S18 | Numbers on: `lvpfh 2026`, then `١٢٣ اثممخ`            | `مرحبا ٢٠٢٦`, then `123 hello`                                                                                                                                     | U   |
+| S19 | Convert, then convert the result again                | The original text comes back.                                                                                                                                      | U M |
+| S20 | Manual mode, nothing selected → shortcut              | Nothing changes. The first time, a hint says to select text first.                                                                                                 | M   |
+| S21 | An app without UI Automation text support             | The clipboard fallback converts the text, and the clipboard holds what it had before.                                                                              | M   |
+| S22 | A selection longer than 200 characters                | Inserted in one paste: one Ctrl+Z undoes it. Miftah's paste doesn't appear in Win+V history.                                                                       | M   |
+| S23 | You're still holding Ctrl+Alt                         | Miftah waits until you let go, so no stray shortcut reaches the app.                                                                                               | M   |
+| S24 | Text in an app running as administrator               | A message explains Miftah can't convert there. Nothing is typed.                                                                                                   | M   |
+| S25 | Emoji or symbols on neither keyboard (😀 € ©)         | Those characters stay unchanged.                                                                                                                                   | U   |
+| S26 | Words tab: English pack off, then `ىهلاف`             | It becomes `nibt`: with no word list, لا is read as one key. Back on, it's `night` again.                                                                          | U M |
+| S27 | Add `API` to My words, then convert `lvpfh API`       | `مرحبا API`: a word in My words stays exactly as typed, in any case and with punctuation around it (`(api),`).                                                     | U M |
+| S28 | Add or remove a word in My words, then restart Miftah | The list comes back as you left it. `my-words.json` is written only when the list changes; a damaged one is kept as `my-words.bak.json` and the Words tab says so. | U M |
 
 ## C · Custom shortcut
 
