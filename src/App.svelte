@@ -151,7 +151,7 @@
     inset-inline: calc(50% - 10px);
     block-size: 3px;
     content: "";
-    background: var(--accent);
+    background: var(--accent-text);
     border-radius: 2px;
   }
 
