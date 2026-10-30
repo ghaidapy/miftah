@@ -53,4 +53,19 @@
       />
     {/snippet}
   </SettingRow>
+
+  <SettingRow
+    label={t("convert.swapNumbers.label")}
+    description={t("convert.swapNumbers.description")}
+    labelId="swap-numbers"
+  >
+    {#snippet control()}
+      <Switch
+        checked={settings?.swapNumbers ?? false}
+        labelledby="swap-numbers"
+        describedby="swap-numbers-description"
+        onchange={(on) => change({ swapNumbers: on })}
+      />
+    {/snippet}
+  </SettingRow>
 {/if}
