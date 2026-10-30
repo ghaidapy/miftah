@@ -13,8 +13,9 @@ new languages or a Franco/عربيزي pack later without code changes.
 ## Decision
 
 - Each dictionary is a **word pack**: a folder `packs/<id>/` with a `manifest.json` (id, names in
-  English and Arabic, language, script, normalization rules, source, license) and a `words.fst`
-  file, a finite-state map from normalized word to frequency rank.
+  English and Arabic, language, normalization rules and letters, source, license) and a
+  `words.fst` file, a finite-state map from normalized word to frequency rank. A keyboard uses the
+  pack whose letters its keys type the most (format: [packs/README.md](../../packs/README.md)).
 - Packs are built by `cargo xtask build-packs` from the FrequencyWords lists (OpenSubtitles 2018,
   CC BY-SA 4.0) and committed, so builds are reproducible offline.
 - At runtime packs are **memory-mapped**, not read into the heap.

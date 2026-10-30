@@ -4,6 +4,7 @@
 mod commands;
 mod i18n;
 mod keyboard;
+mod packs;
 mod platform;
 mod settings;
 mod tray;
@@ -17,10 +18,12 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use settings::{LoadOutcome, Settings};
 
-/// Where settings live, their current value and how they were loaded.
+/// Where settings live, their current value and how they were loaded, and the word packs.
 pub struct AppState {
     dir: PathBuf,
     settings: Mutex<Settings>,
+    /// Loaded once at start; they never change while Miftah runs.
+    packs: Vec<packs::Pack>,
     /// Reported to the UI once: a recovery notice shouldn't repeat every time the window opens.
     outcome: Mutex<LoadOutcome>,
     /// The file existed but couldn't be read, so it must never be overwritten this session.
@@ -34,10 +37,16 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl AppState {
-    fn new(dir: PathBuf, settings: Settings, outcome: LoadOutcome) -> Self {
+    fn new(
+        dir: PathBuf,
+        settings: Settings,
+        outcome: LoadOutcome,
+        packs: Vec<packs::Pack>,
+    ) -> Self {
         Self {
             dir,
             settings: Mutex::new(settings),
+            packs,
             outcome: Mutex::new(outcome),
             read_only: outcome == LoadOutcome::Unavailable,
             tab_dirty: AtomicBool::new(false),
@@ -130,7 +139,9 @@ pub fn run() {
             commands::reset_keyboard,
             commands::mark_keyboard_reviewed,
             commands::open_language_settings,
-            commands::convert_text
+            commands::convert_text,
+            commands::get_packs,
+            commands::set_pack_enabled
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -149,8 +160,15 @@ pub fn run() {
                 // window just opens again next time.
                 let _ = settings::save(&dir, &settings);
             }
+            // Memory-mapped, so even large packs cost almost no private memory (F1, ADR 0004).
+            // Without them conversion still works, only without word lists (S82).
+            let packs = app
+                .path()
+                .resource_dir()
+                .map(|dir| packs::load(&dir.join("packs")))
+                .unwrap_or_default();
             let lang = i18n::current(settings.ui.language);
-            app.manage(AppState::new(dir, settings, outcome));
+            app.manage(AppState::new(dir, settings, outcome, packs));
             tray::create(app.handle(), lang)?;
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).

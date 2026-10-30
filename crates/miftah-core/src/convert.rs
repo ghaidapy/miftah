@@ -361,7 +361,7 @@ fn convert_word(word: &str, from: &Layout, to: &Layout, lexicon: &dyn Lexicon) -
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::keymap::KeyOutput;
 

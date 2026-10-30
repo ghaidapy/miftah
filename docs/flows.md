@@ -155,7 +155,7 @@ flowchart TD
   MANY --> RENDER
   RENDER --> PICK{"More than one candidate?"}
   PICK -->|no| DIG
-  PICK -->|yes| SCORE["Keep the known word with the best rank. None known: fewest keys"]
+  PICK -->|yes| SCORE["Keep the reading the target keyboard's word pack knows (the pack of the letters it types, if on), the most common first. None known: fewest keys"]
   SCORE --> DIG{"Convert numbers on?"}
   DIG -->|yes| NUM["0-9 to ٠-٩ toward Arabic, ٠-٩ and ۰-۹ to 0-9 toward English"] --> NEXT
   DIG -->|no| NEXT{"More words?"}
@@ -277,7 +277,7 @@ flowchart TD
   LQ -->|System| SYS["Windows display language: Arabic if ar, else English"]
   LQ -->|"English or العربية"| PICK["Use that language"]
   SYS --> APPLY
-  PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings, update tray menu"]
+  PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings and digits, update tray menu"]
   APPLY --> TQ{"Windows contrast theme on?"}
   TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color"]
   TQ -->|no| TH{"Theme setting"}

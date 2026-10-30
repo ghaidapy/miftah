@@ -25,4 +25,15 @@ describe("locales (S57)", () => {
       expect(value.trim(), key).not.toBe("");
     }
   });
+
+  it("names a numbering system the browser knows (S50)", () => {
+    for (const [lang, table] of [
+      ["en", en],
+      ["ar", ar],
+    ] as const) {
+      const digits = table.format.numberingSystem;
+      const resolved = new Intl.NumberFormat(`${lang}-u-nu-${digits}`).resolvedOptions();
+      expect(resolved.numberingSystem, lang).toBe(digits);
+    }
+  });
 });

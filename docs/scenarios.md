@@ -26,8 +26,8 @@ Flows are in [flows.md](flows.md).
 | S11 | Select `اثممخ` → shortcut                     | It becomes `hello`, and the keyboard switches to English.                                    | U M |
 | S12 | Select `hgsghl ugd;l` → shortcut              | It becomes `السلام عليكم`.                                                                   | U   |
 | S13 | Select `hello اثممخ` (mixed) → shortcut       | Each word flips: `اثممخ hello`.                                                              | U   |
-| S14 | Select `ىهلاف` → shortcut                     | It becomes `night`: لا is read as G+H because "night" is a word.                             | U   |
-| S15 | Select `شلامث` → shortcut                     | It becomes `able`: لا is read as B.                                                          | U   |
+| S14 | Select `ىهلاف` → shortcut                     | It becomes `night`: لا is read as G+H because "night" is a word.                             | U M |
+| S15 | Select `شلامث` → shortcut                     | It becomes `able`: لا is read as B.                                                          | U M |
 | S16 | Ambiguous لا where neither reading is a word  | The one-key reading (B) is used.                                                             | U   |
 | S17 | Numbers off: `lvpfh 2026`                     | `مرحبا 2026`                                                                                 | U   |
 | S18 | Numbers on: `lvpfh 2026`, then `١٢٣ اثممخ`    | `مرحبا ٢٠٢٦`, then `123 hello`                                                               | U   |
@@ -38,6 +38,7 @@ Flows are in [flows.md](flows.md).
 | S23 | You're still holding Ctrl+Alt                 | Miftah waits until you let go, so no stray shortcut reaches the app.                         | M   |
 | S24 | Text in an app running as administrator       | A message explains Miftah can't convert there. Nothing is typed.                             | M   |
 | S25 | Emoji or symbols on neither keyboard (😀 € ©) | Those characters stay unchanged.                                                             | U   |
+| S26 | Words tab: English pack off, then `ىهلاف`     | It becomes `nibt`: with no word list, لا is read as one key. Back on, it's `night` again.    | U M |
 
 ## C · Custom shortcut
 
@@ -64,17 +65,18 @@ Flows are in [flows.md](flows.md).
 
 ## E · Interface
 
-| ID  | Given → When                        | Then                                                                                | By  |
-| --- | ----------------------------------- | ----------------------------------------------------------------------------------- | --- |
-| S50 | General → Language → العربية        | The whole window mirrors right-to-left at once, Arabic text in Calibri, no restart. | M   |
-| S51 | The Keyboard tab in Arabic          | The key template keeps physical key order.                                          | M   |
-| S52 | Language = System on Arabic Windows | Miftah opens in Arabic.                                                             | M   |
-| S53 | Theme set to Light, Dark or System  | Switches instantly. System follows Windows.                                         | M   |
-| S54 | Turn on a Windows contrast theme    | Contrast colors are used. Icons, borders and focus rings stay visible.              | M   |
-| S55 | Use only the keyboard               | Every tab, control and the recorder is reachable, with a visible focus ring.        | M   |
-| S56 | Narrator on                         | Tab and control names are read in the current language.                             | M   |
-| S57 | Every build                         | Every string exists in both `en.json` and `ar.json`.                                | U   |
-| S58 | Close the window                    | Miftah stays in the tray. Opening it again returns to the last tab.                 | M   |
+| ID  | Given → When                        | Then                                                                                                                                                                                                                    | By  |
+| --- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| S50 | General → Language → العربية        | The whole window mirrors right-to-left at once, Arabic text in Calibri, no restart. Counts use Arabic-Indic digits (١٥٠٬٠٠٠); the key template still shows exactly what keys type, and version numbers stay as written. | U M |
+| S51 | The Keyboard tab in Arabic          | The key template keeps physical key order.                                                                                                                                                                              | M   |
+| S52 | Language = System on Arabic Windows | Miftah opens in Arabic.                                                                                                                                                                                                 | M   |
+| S53 | Theme set to Light, Dark or System  | Switches instantly. System follows Windows.                                                                                                                                                                             | M   |
+| S54 | Turn on a Windows contrast theme    | Contrast colors are used. Icons, borders and focus rings stay visible.                                                                                                                                                  | M   |
+| S55 | Use only the keyboard               | Every tab, control and the recorder is reachable, with a visible focus ring.                                                                                                                                            | M   |
+| S56 | Narrator on                         | Tab and control names are read in the current language.                                                                                                                                                                 | M   |
+| S57 | Every build                         | Every string exists in both `en.json` and `ar.json`.                                                                                                                                                                    | U   |
+| S58 | Close the window                    | Miftah stays in the tray. Opening it again returns to the last tab.                                                                                                                                                     | M   |
+| S59 | Open the Words tab                  | Each word pack shows its name, word count, source and license, with an on/off switch.                                                                                                                                   | M   |
 
 ## F · Performance and privacy
 
@@ -98,9 +100,9 @@ Flows are in [flows.md](flows.md).
 
 ## H · Errors and recovery
 
-| ID  | Given → When                                     | Then                                                                                            | By  |
-| --- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- | --- |
-| S80 | `settings.json` is damaged                       | Kept as `settings.bak.json`, defaults loaded, a notice on Home.                                 | U M |
-| S81 | A layout from your pair was removed from Windows | The Keyboard tab warns and asks for a new pair.                                                 | M   |
-| S82 | A word pack is missing or damaged                | Conversion still works (لا falls back to B). Auto mode is off for that language, with a reason. | U   |
-| S83 | An internal error during a shortcut or keystroke | Caught. Nothing is typed. Miftah keeps running.                                                 | U   |
+| ID  | Given → When                                     | Then                                                                                                     | By  |
+| --- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | --- |
+| S80 | `settings.json` is damaged                       | Kept as `settings.bak.json`, defaults loaded, a notice on Home.                                          | U M |
+| S81 | A layout from your pair was removed from Windows | The Keyboard tab warns and asks for a new pair.                                                          | M   |
+| S82 | A word pack is missing or damaged                | Conversion still works (لا falls back to B). The Words tab says why. Auto mode is off for that language. | U   |
+| S83 | An internal error during a shortcut or keystroke | Caught. Nothing is typed. Miftah keeps running.                                                          | U   |

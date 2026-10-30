@@ -16,6 +16,7 @@ use tauri::{AppHandle, State};
 use crate::AppState;
 use crate::i18n::{self, Lang};
 use crate::keyboard::{self, KeyboardError, KeyboardView};
+use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
 use crate::settings::{self, LoadOutcome, UiSettings};
 use crate::{tray, window};
@@ -175,17 +176,21 @@ pub struct ConvertView {
     target: Option<String>,
 }
 
-/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). Word packs
-/// (FR-4) will settle ambiguous keys; until then the one-key reading wins. Async, so it runs off
-/// the main thread and a long paste can't stall the window.
+/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). The word
+/// pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4); without
+/// one the one-key reading wins. Async, so it runs off the main thread and a long paste can't
+/// stall the window.
 #[tauri::command]
 pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
     let settings = state.settings();
     let keymaps =
         keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)
             .map_err(|error| error.to_string())?;
+    let lexicons = [&keymaps[0], &keymaps[1]].map(|keymap| {
+        packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
+    });
     let layouts = keymaps.map(convert::Layout::new);
-    let result = convert::convert(&text, &layouts, [&NoLexicon, &NoLexicon]);
+    let result = convert::convert(&text, &layouts, lexicons);
     let target = result
         .target
         .and_then(|index| settings.keyboard.pair.as_ref()?.get(index))
@@ -195,6 +200,22 @@ pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<Co
         text: result.text,
         target,
     })
+}
+
+/// The word packs for the Words tab (FR-4).
+#[tauri::command]
+pub fn get_packs(state: State<'_, AppState>) -> Vec<PackView> {
+    packs::view(&state.packs, &state.settings().words)
+}
+
+#[tauri::command]
+pub fn set_pack_enabled(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<Vec<PackView>, String> {
+    state.update(|settings| packs::set_enabled(&state.packs, &mut settings.words, &id, enabled))?;
+    Ok(packs::view(&state.packs, &state.settings().words))
 }
 
 /// Remembers the open tab in memory only; it's written once, when the window closes.

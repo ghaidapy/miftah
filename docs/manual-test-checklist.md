@@ -16,6 +16,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 - [ ] S10 `lvpfh` → `مرحبا`, keyboard switches to Arabic (every test app)
 - [ ] S11 `اثممخ` → `hello`, keyboard switches to English (every test app)
+- [ ] S14 `ىهلاف` → `night`, and S15 `شلامث` → `able`
+- [ ] S26 Words tab: English pack off → `ىهلاف` gives `nibt`; on again → `night`
 - [ ] S19 Converting twice returns the original text
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
@@ -40,7 +42,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 ## E · Interface
 
-- [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri
+- [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri, Words tab counts in
+      Arabic-Indic digits (١٥٠٬٠٠٠)
 - [ ] S51 Keyboard tab keeps physical key order in Arabic
 - [ ] S52 Language = System follows the Windows display language
 - [ ] S53 Light, Dark and System themes switch instantly
@@ -48,6 +51,7 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S55 Every control reachable by keyboard, focus ring visible
 - [ ] S56 Narrator reads tab and control names in the current language
 - [ ] S58 Closing the window keeps Miftah in the tray; reopening returns to the last tab
+- [ ] S59 Words tab: English and Arabic packs with word count, source, license and a switch
 
 ## F · Performance and privacy
 
