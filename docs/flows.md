@@ -144,7 +144,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  IN(["Text"]) --> TOK["Split into words and spaces"]
+  IN(["Text"]) --> TOK["Split into words and spaces. Words in My words stay as typed"]
   TOK --> DIR["Each word: Arabic letters go to English, Latin letters go to Arabic. Words without letters follow the majority"]
   DIR --> W{"Next word"}
   W --> REV["Find the key behind each character (source layout's reverse map)"]
@@ -315,6 +315,7 @@ None of these crash Miftah or block typing.
 | Situation                                        | What Miftah does                                                                                           |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                               |
+| `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                      |
 | A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                  |
 | Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why. |
 | Shortcut taken by another app                    | Tray badge and a Home message, with a prompt to pick another (F6).                                         |

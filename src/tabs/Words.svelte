@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import MyWords from "../components/MyWords.svelte";
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
   import { currentLang, formatNumber, t } from "../lib/i18n.svelte";
@@ -71,3 +72,5 @@
     {/snippet}
   </SettingRow>
 {/each}
+
+<MyWords />

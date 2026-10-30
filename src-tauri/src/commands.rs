@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 
 use miftah_core::convert::{self, NoLexicon};
 use miftah_core::keymap::{self, Keymap, Layer, Overrides, ScanCode};
+use miftah_core::my_words;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -177,9 +178,9 @@ pub struct ConvertView {
 }
 
 /// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). The word
-/// pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4); without
-/// one the one-key reading wins. Async, so it runs off the main thread and a long paste can't
-/// stall the window.
+/// pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4.1); without
+/// one the one-key reading wins. My words stay as typed (FR-4.2). Async, so it runs off the main
+/// thread and a long paste can't stall the window.
 #[tauri::command]
 pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
     let settings = state.settings();
@@ -190,7 +191,8 @@ pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<Co
         packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
     });
     let layouts = keymaps.map(convert::Layout::new);
-    let result = convert::convert(&text, &layouts, lexicons);
+    let mine = state.my_words();
+    let result = convert::convert_keeping(&text, &layouts, lexicons, &|token| mine.contains(token));
     let target = result
         .target
         .and_then(|index| settings.keyboard.pair.as_ref()?.get(index))
@@ -216,6 +218,44 @@ pub fn set_pack_enabled(
 ) -> Result<Vec<PackView>, String> {
     state.update(|settings| packs::set_enabled(&state.packs, &mut settings.words, &id, enabled))?;
     Ok(packs::view(&state.packs, &state.settings().words))
+}
+
+/// My words as the Words tab shows them (FR-4.2), with the limits its messages name.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MyWordsView {
+    words: Vec<String>,
+    /// How the file loaded: a recovery is reported once; `unavailable` means changes aren't saved.
+    outcome: LoadOutcome,
+    max_word_chars: usize,
+    max_words: usize,
+}
+
+fn my_words_view(state: &AppState) -> MyWordsView {
+    MyWordsView {
+        words: state.my_words().words().to_vec(),
+        outcome: state.take_my_words_outcome(),
+        max_word_chars: my_words::MAX_WORD_CHARS,
+        max_words: my_words::MAX_WORDS,
+    }
+}
+
+#[tauri::command]
+pub fn get_my_words(state: State<'_, AppState>) -> MyWordsView {
+    my_words_view(&state)
+}
+
+/// Adds a word; one already listed (in any case) changes nothing and writes nothing.
+#[tauri::command]
+pub fn add_my_word(state: State<'_, AppState>, word: String) -> Result<MyWordsView, String> {
+    state.update_my_words(|mine| mine.add(&word))?;
+    Ok(my_words_view(&state))
+}
+
+#[tauri::command]
+pub fn remove_my_word(state: State<'_, AppState>, word: String) -> Result<MyWordsView, String> {
+    state.update_my_words(|mine| Ok::<_, Infallible>(mine.remove(&word)))?;
+    Ok(my_words_view(&state))
 }
 
 /// Remembers the open tab in memory only; it's written once, when the window closes.
