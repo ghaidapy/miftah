@@ -29,7 +29,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S27 My words: add `API`, then `lvpfh API` → `مرحبا API`
 - [ ] S28 My words survive a restart; removing a word works; `my-words.json` appears only after the
       first change
-- [ ] S19 Converting twice returns the original text
+- [ ] S19 Converting twice returns the original text (with Convert numbers on, numbers return in
+      the keyboard's digits)
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
 - [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one

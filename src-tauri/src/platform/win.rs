@@ -48,10 +48,16 @@ fn describe(hkl: HKL) -> Option<InstalledLayout> {
     let klid = klid_for(device)?;
     let name = registry_string(&format!(r"{LAYOUTS_KEY}\{klid}"), "Layout Text")
         .unwrap_or_else(|| klid.clone());
+    // A layout id ends with the language the layout is made for (00000401: Arabic).
+    let layout_lang = u32::from_str_radix(&klid, 16)
+        .ok()
+        .and_then(|id| u16::try_from(id & 0xFFFF).ok())
+        .unwrap_or(lang_id);
     Some(InstalledLayout {
         id: format!("{klid}:{lang_id:04x}"),
         name,
         locale: locale_name(lang_id),
+        layout_locale: locale_name(layout_lang),
         hkl: raw.cast_signed(),
     })
 }
@@ -252,6 +258,7 @@ mod tests {
         assert_eq!(keymap[&0x23].normal, "h");
         assert_eq!(keymap[&0x27].normal, ";");
         assert_eq!(us.name, "US");
+        assert_eq!(us.layout_language(), "en", "whatever it's listed under");
     }
 
     #[test]
@@ -266,5 +273,6 @@ mod tests {
         assert_eq!(keymap[&0x30].normal, "لا", "B types two characters");
         assert_eq!(keymap[&0x27].normal, "ك");
         assert_eq!(arabic.primary_language(), "ar");
+        assert_eq!(arabic.layout_language(), "ar");
     }
 }
