@@ -22,22 +22,32 @@ impl Digits {
     }
 
     /// Ten digits, zero first, from text such as `"0123456789"`; `None` unless it has exactly ten
-    /// different characters.
+    /// different digits (an invisible mark copied with Arabic text doesn't count).
     pub fn system(text: &str) -> Option<[char; 10]> {
         let chars: Vec<char> = text.chars().collect();
         let system: [char; 10] = chars.try_into().ok()?;
-        let distinct = system
+        let valid = system
             .iter()
             .enumerate()
-            .all(|(index, digit)| !system[..index].contains(digit));
-        distinct.then_some(system)
+            .all(|(index, digit)| digit.is_numeric() && !system[..index].contains(digit));
+        valid.then_some(system)
     }
 
-    /// Rewrites every known digit in `text` as this keyboard's; everything else stays.
+    /// Rewrites every known digit in `text` as this keyboard's; everything else stays, including
+    /// the digit of a keycap emoji such as 1️⃣.
     pub fn apply(&self, text: &str) -> String {
-        text.chars()
-            .map(|c| self.0.get(&c).copied().unwrap_or(c))
-            .collect()
+        let mut out = String::with_capacity(text.len());
+        let mut chars = text.chars().peekable();
+        while let Some(c) = chars.next() {
+            let keycap = chars
+                .peek()
+                .is_some_and(|next| matches!(next, '\u{FE0F}' | '\u{20E3}'));
+            match self.0.get(&c) {
+                Some(&digit) if !keycap => out.push(digit),
+                _ => out.push(c),
+            }
+        }
+        out
     }
 }
 
@@ -62,6 +72,11 @@ mod tests {
         assert_eq!(english.apply("٢٠٢٦"), "2026");
         assert_eq!(english.apply("۱۴۰۳"), "1403", "Persian digits read too");
         assert_eq!(arabic.apply("a1-b2 ٣"), "a١-b٢ ٣", "only digits change");
+        assert_eq!(
+            arabic.apply("1\u{FE0F}\u{20E3} 2"),
+            "1\u{FE0F}\u{20E3} ٢",
+            "keycaps stay"
+        );
     }
 
     #[test]
@@ -69,5 +84,9 @@ mod tests {
         assert!(Digits::system("0123456789").is_some());
         assert!(Digits::system("012345678").is_none());
         assert!(Digits::system("0123456788").is_none());
+        assert!(
+            Digits::system("012345678\u{200F}").is_none(),
+            "a mark isn't a digit"
+        );
     }
 }

@@ -22,13 +22,19 @@
       shown = id;
       settings = next;
     } catch (failure) {
-      if (id === started) error = t("notice.saveFailed", { reason: String(failure) });
+      if (id !== started) return;
+      error = t("notice.saveFailed", { reason: String(failure) });
+      // Show what's stored again, not the change that failed.
+      settings = await getConvertSettings().catch(() => settings);
     }
   }
 
+  /** Shows the change at once, so a quick second change builds on it, then saves both. */
   function change(patch: Partial<ConvertSettings>): void {
-    const current = settings;
-    if (current) void run(() => setConvertSettings({ ...current, ...patch }));
+    if (!settings) return;
+    const next = { ...settings, ...patch };
+    settings = next;
+    void run(() => setConvertSettings(next));
   }
 
   onMount(() => void run(getConvertSettings));

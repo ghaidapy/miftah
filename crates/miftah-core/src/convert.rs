@@ -11,9 +11,11 @@
 //! (the fewest strokes) outward, and a [`Lexicon`] picks the one that is a real word; when none
 //! is, the fewest strokes win.
 //!
-//! Two things can't be converted back exactly: text made only of characters both keyboards type
+//! Some text can't be converted back exactly: text made only of characters both keyboards type
 //! has nothing to tell which keyboard typed it, and a G then H that became لا reads back as B
-//! unless the word list knows the longer reading.
+//! unless the word list knows the longer reading. With number swapping on (FR-7), numbers come
+//! back in the target keyboard's digits: Arabic 101 types Western digits, so `اثممخ 2026` turns
+//! into `hello 2026`, and back into `اثممخ ٢٠٢٦`.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -134,7 +136,8 @@ pub struct Conversion {
 ///
 /// `lexicons[i]` holds the words of `layouts[i]`'s language; it's used to pick between readings
 /// of an ambiguous word converted into that layout. Spacing, and characters neither keyboard
-/// types (emoji, symbols), are kept exactly. Work is linear in the text's length.
+/// types (emoji, symbols), are kept exactly; only digits change, when the target layout has
+/// [`Digits`]. Work is linear in the text's length.
 pub fn convert(text: &str, layouts: &[Layout; 2], lexicons: [&dyn Lexicon; 2]) -> Conversion {
     convert_keeping(text, layouts, lexicons, &|_| false)
 }
@@ -496,6 +499,15 @@ pub(crate) mod tests {
         let layouts = swapping_numbers();
         let convert = |text| convert(text, &layouts, [&NoLexicon, &NoLexicon]).text;
         assert_eq!(convert(&convert("lvpfh 2026")), "lvpfh 2026");
+    }
+
+    #[test]
+    fn s19_numbers_typed_with_arabic_come_back_in_arabic_digits() {
+        // Arabic 101 types Western digits, which swapping writes as Arabic-Indic on the way back.
+        let layouts = swapping_numbers();
+        let convert = |text| convert(text, &layouts, [&NoLexicon, &NoLexicon]).text;
+        assert_eq!(convert("اثممخ 2026"), "hello 2026");
+        assert_eq!(convert("hello 2026"), "اثممخ ٢٠٢٦");
     }
 
     #[test]
