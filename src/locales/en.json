@@ -123,8 +123,11 @@
       "unavailable": "Miftah couldn't read my-words.json, so changes to My words apply now but won't be saved. Restart Miftah to try again."
     }
   },
-  "placeholder": {
-    "soon": "This section arrives in a later update."
+  "convert": {
+    "switchKeyboard": {
+      "label": "Switch keyboard after converting",
+      "description": "After the shortcut converts text, your keyboard changes to that text's language, so you keep typing in it."
+    }
   },
   "general": {
     "language": {
