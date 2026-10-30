@@ -6,7 +6,7 @@
   import { getPacks, type PackView, setPackEnabled } from "../lib/words";
 
   // The word packs Miftah uses to settle ambiguous readings (FR-4), each with its source.
-  let packs = $state<PackView[]>([]);
+  let packs = $state<PackView[] | null>(null);
   let error = $state("");
 
   function errorText(code: string): string {
@@ -53,13 +53,19 @@
 
 <SettingRow label={t("words.title")} description={t("words.intro")} />
 
-{#each packs as pack (pack.id)}
+{#if packs?.length === 0}
+  <!-- Nothing installed (S82): conversion still works, without word lists. -->
+  <p class="notice">{t("words.none")}</p>
+{/if}
+
+{#each packs ?? [] as pack (pack.id)}
   <SettingRow label={packName(pack)} description={details(pack)} labelId={`pack-${pack.id}`}>
     {#snippet control()}
       <Switch
         checked={pack.enabled && pack.problem === null}
         disabled={pack.problem !== null}
         labelledby={`pack-${pack.id}`}
+        describedby={`pack-${pack.id}-description`}
         onchange={(enabled) => void run(() => setPackEnabled(pack.id, enabled))}
       />
     {/snippet}

@@ -4,11 +4,13 @@
   let {
     checked,
     labelledby,
+    describedby,
     disabled = false,
     onchange,
   }: {
     checked: boolean;
     labelledby: string;
+    describedby?: string;
     disabled?: boolean;
     onchange: (checked: boolean) => void;
   } = $props();
@@ -20,6 +22,7 @@
   class="switch"
   aria-checked={checked}
   aria-labelledby={labelledby}
+  aria-describedby={describedby}
   {disabled}
   onclick={() => onchange(!checked)}
 >

@@ -176,21 +176,20 @@ pub struct ConvertView {
     target: Option<String>,
 }
 
-/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). Each
-/// keyboard's word pack, if it's on, settles ambiguous keys (FR-4); without one the one-key
-/// reading wins. Async, so it runs off the main thread and a long paste can't stall the window.
+/// Converts text to the other keyboard of the pair, with the user's key edits (FR-3). The word
+/// pack of the letters each keyboard types, if it's on, settles ambiguous keys (FR-4); without
+/// one the one-key reading wins. Async, so it runs off the main thread and a long paste can't
+/// stall the window.
 #[tauri::command]
 pub async fn convert_text(state: State<'_, AppState>, text: String) -> Result<ConvertView, String> {
     let settings = state.settings();
-    let installed = platform::installed_layouts();
-    let keymaps = keyboard::effective_keymaps(&settings.keyboard, &installed, detect)
-        .map_err(|error| error.to_string())?;
-    let layouts = keymaps.map(convert::Layout::new);
-    let lexicons = keyboard::languages(&settings.keyboard, &installed).map(|language| {
-        language
-            .and_then(|language| packs::lexicon_for(&state.packs, &language, &settings.words))
-            .unwrap_or(&NoLexicon)
+    let keymaps =
+        keyboard::effective_keymaps(&settings.keyboard, &platform::installed_layouts(), detect)
+            .map_err(|error| error.to_string())?;
+    let lexicons = [&keymaps[0], &keymaps[1]].map(|keymap| {
+        packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
     });
+    let layouts = keymaps.map(convert::Layout::new);
     let result = convert::convert(&text, &layouts, lexicons);
     let target = result
         .target
