@@ -156,6 +156,19 @@ pub fn effective_keymaps(
     Ok([keymap(first)?, keymap(second)?])
 }
 
+/// The primary language of each chosen layout (`en`, `ar`): it picks the layout's word pack.
+pub fn languages(
+    settings: &KeyboardSettings,
+    installed: &[InstalledLayout],
+) -> [Option<String>; 2] {
+    let language = |slot: usize| {
+        let choice = settings.pair.as_ref()?.get(slot)?;
+        let layout = installed.iter().find(|layout| layout.id == choice.id)?;
+        Some(layout.primary_language().to_owned())
+    };
+    [language(0), language(1)]
+}
+
 /// Records what a key types on one layer, as an edit on top of what Windows reports.
 pub fn edit_key(
     settings: &mut KeyboardSettings,
@@ -325,6 +338,22 @@ mod tests {
         let pair = default_pair(&[us(), uk(), arabic()]).expect("pair");
         assert_eq!(pair[0].id, us().id);
         assert_eq!(pair[1].id, arabic().id);
+    }
+
+    #[test]
+    fn each_chosen_layout_has_its_language() {
+        let mut settings = KeyboardSettings::default();
+        assert_eq!(languages(&settings, &[us(), arabic()]), [None, None]);
+        ensure_pair(&mut settings, &[us(), arabic()]);
+        assert_eq!(
+            languages(&settings, &[us(), arabic()]),
+            [Some("en".to_owned()), Some("ar".to_owned())]
+        );
+        assert_eq!(
+            languages(&settings, &[us()]),
+            [Some("en".to_owned()), None],
+            "a removed layout has none"
+        );
     }
 
     #[test]
