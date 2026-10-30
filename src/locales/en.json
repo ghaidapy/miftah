@@ -81,7 +81,22 @@
   "shortcut": {
     "label": "Shortcut",
     "hint": "Select text in any app and press this to convert it.",
-    "taken": "Another app is using this shortcut, so it doesn't work right now. Quit that app and restart Miftah.",
+    "taken": "Another app is using this shortcut, so it doesn't work right now. Choose another with Change.",
+    "change": "Change",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "recording": "Press the new shortcut: Ctrl, Alt or Win with another key. Esc cancels.",
+    "pressKeys": "Press keys…",
+    "changed": "Shortcut changed to {shortcut}.",
+    "errors": {
+      "unknownKey": "Miftah can't use that key in a shortcut. Try a letter, a number or F1 to F12.",
+      "needsModifier": "Add Ctrl, Alt or Win.",
+      "usedByMiftah": "Miftah sends this shortcut itself to copy and paste. Choose another.",
+      "usedByWindows": "Windows needs this shortcut. Choose another.",
+      "usedByApps": "Apps use this shortcut everywhere, for things like undo, save or switching tabs. Choose another.",
+      "taken": "Windows or another app already uses this shortcut. Choose another.",
+      "saveFailed": "Couldn't save the shortcut, so the old one stays."
+    },
     "keys": {
       "Ctrl": "Ctrl",
       "Alt": "Alt",
@@ -97,7 +112,8 @@
       "adminApp": "Miftah can't convert text in apps running as administrator. Windows doesn't allow it.",
       "terminal": "Miftah doesn't convert text in terminal windows: its copy and paste keys could stop a running program or run a command there.",
       "chooseKeyboards": "Choose your two keyboards on the Keyboard tab first.",
-      "convertFailed": "Miftah couldn't replace the selected text. Try again, or use the Try it box on Home."
+      "convertFailed": "Miftah couldn't replace the selected text. Try again, or use the Try it box on Home.",
+      "keysHeld": "A key was still held, so Miftah didn't convert anything. Press {shortcut}, then let go of every key."
     }
   },
   "myWords": {

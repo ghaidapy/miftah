@@ -18,12 +18,27 @@ export interface SettingsView {
   version: string;
   keyboardReviewed: boolean;
   keyboardStatus: "ready" | "needTwo" | "missing";
-  /** The conversion shortcut (FR-5.1), and whether Windows accepted it. */
-  shortcut: { keys: string[]; registered: boolean };
+  shortcut: ShortcutView;
 }
 
+/** The conversion shortcut (FR-5.1, FR-6): its keys, whether Windows gave it to Miftah, and the
+ * keys Reset brings back. */
+export interface ShortcutView {
+  keys: string[];
+  registered: boolean;
+  defaultKeys: string[];
+}
+
+const DEFAULT_KEYS = ["Ctrl", "Alt", "Space"];
+let browserShortcut: ShortcutView = {
+  keys: DEFAULT_KEYS,
+  registered: true,
+  defaultKeys: DEFAULT_KEYS,
+};
+
 /** What the window tells the user after a press of the shortcut (F3). */
-export type Notice = "selectFirst" | "adminApp" | "terminal" | "chooseKeyboards" | "convertFailed";
+export type Notice =
+  "selectFirst" | "adminApp" | "terminal" | "chooseKeyboards" | "convertFailed" | "keysHeld";
 
 /** The UI's only copy of the defaults (the app's own live in settings.rs). */
 export const DEFAULT_UI: Readonly<UiSettings> = {
@@ -53,8 +68,28 @@ export async function getSettings(): Promise<SettingsView> {
     version: "dev",
     keyboardReviewed: new URLSearchParams(location.search).has("reviewed"),
     keyboardStatus: "ready",
-    shortcut: { keys: ["Ctrl", "Alt", "Space"], registered: true },
+    shortcut: browserShortcut,
   };
+}
+
+/** Home starts recording a new shortcut: the current one stops working until recording ends. */
+export async function startShortcutRecording(): Promise<void> {
+  if (isTauri()) await invoke("start_shortcut_recording");
+}
+
+/** Recording ended without a new shortcut: the current one works again. */
+export async function stopShortcutRecording(): Promise<ShortcutView> {
+  return isTauri() ? invoke<ShortcutView>("stop_shortcut_recording") : browserShortcut;
+}
+
+/** Makes `keys` (`Ctrl+Shift+K`) the shortcut. Rejects with a code such as "needsModifier". */
+export async function setShortcut(keys: string): Promise<ShortcutView> {
+  if (isTauri()) return invoke<ShortcutView>("set_shortcut", { keys });
+  // Outside the app, only the modifier rule is checked (S32).
+  const parts = keys.split("+");
+  if (!parts.some((key) => ["Ctrl", "Alt", "Win"].includes(key))) throw "needsModifier";
+  browserShortcut = { ...browserShortcut, keys: parts };
+  return browserShortcut;
 }
 
 /** The notice from the last press of the shortcut, handed over once. */

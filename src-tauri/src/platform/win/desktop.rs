@@ -39,7 +39,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
     KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_C, VK_CONTROL,
-    VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
+    VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
@@ -50,9 +50,6 @@ use windows::core::{Interface, PCWSTR, PWSTR, w};
 use super::delayed::{self, Owner};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 
-/// Keys that must be up before anything is sent: with a modifier down the app would see
-/// Ctrl+Alt+letters, and the shortcut's own key (Space) would repeat over the selection.
-const KEYS: [VIRTUAL_KEY; 6] = [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_SPACE];
 /// How long the app gets to copy the selection after Ctrl+C (ADR 0003).
 const COPY_WAIT: Duration = Duration::from_millis(300);
 /// How long the app in front gets to take the pasted text. One that never does (nothing editable
@@ -167,7 +164,7 @@ impl Desktop for WinDesktop {
     fn wait_for_keys(&self, timeout: Duration) -> bool {
         let start = Instant::now();
         loop {
-            if !KEYS.into_iter().any(is_down) {
+            if !any_key_down() {
                 return true;
             }
             if start.elapsed() >= timeout {
@@ -513,6 +510,16 @@ fn program_name(window: HWND) -> Option<String> {
     let length = usize::try_from(length).ok()?.min(path.len());
     let path = String::from_utf16_lossy(&path[..length]);
     Some(path.rsplit(['\\', '/']).next()?.to_lowercase())
+}
+
+/// Whether any key is down, mouse buttons aside: the shortcut's own, whichever it is (FR-6), and
+/// any other, since a key held while Miftah presses Ctrl would make a Ctrl shortcut of its own
+/// (Ctrl+A, say). Input-method and lock keys don't count, as some stay "down" while their mode is
+/// on (Kana), and nor do Windows' stand-ins for typed characters.
+fn any_key_down() -> bool {
+    (0x08..=0xFE)
+        .filter(|&code| !matches!(code, 0x15..=0x1A | 0x1C..=0x1F | 0xE5 | 0xE7 | 0xF0..=0xF5))
+        .any(|code| is_down(VIRTUAL_KEY(code)))
 }
 
 fn is_down(key: VIRTUAL_KEY) -> bool {

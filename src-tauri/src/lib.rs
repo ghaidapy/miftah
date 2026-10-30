@@ -197,11 +197,16 @@ pub fn run() {
             commands::get_my_words,
             commands::add_my_word,
             commands::remove_my_word,
-            commands::take_notice
+            commands::take_notice,
+            commands::start_shortcut_recording,
+            commands::stop_shortcut_recording,
+            commands::set_shortcut
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
                 persist_tab(window.app_handle());
+                // A window closed while recording a shortcut gives the current one back.
+                shortcut::stop_recording(window.app_handle());
             }
         })
         .setup(|app| {
