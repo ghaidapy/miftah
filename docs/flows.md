@@ -284,7 +284,15 @@ stateDiagram-v2
   AfterFix --> Empty: Backspace or reset
   Toggled --> Empty: Backspace or reset
   Typing --> Empty: reset
+  Typing --> Empty: Space with a keyboard outside the pair on
+  AfterWord --> Empty: Space again
+  AfterFix --> Empty: Space again
+  Toggled --> Empty: Space again
 ```
+
+Undoing a fix adds the word you typed to My words; flipping that back removes it again, and further
+flips change the word only. The engine works with the keys pressed, so a fix or an undo types
+exactly what those keys type on the other keyboard (FR-8.1).
 
 ## F10 Language and theme
 
