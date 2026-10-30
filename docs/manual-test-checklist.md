@@ -35,8 +35,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S22 Copy cells in Excel, convert a word in another app, paste in Excel: the cells paste;
       also in VS Code and a busy app, the converted text (not your old clipboard) is pasted
 - [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
-      held longer: nothing happens. With a custom shortcut (Ctrl+Shift+K), let go of Ctrl and
-      Shift last-but-one and hold K: no `k` lands in the text
+      held longer: nothing is sent, and the window says a key was held. With a custom shortcut
+      (Ctrl+Shift+K), release Ctrl and Shift first and keep holding K: no `k` lands in the text
 - [ ] S24 Admin app: the window opens with the message, nothing pasted
 - [ ] S29 Windows Terminal, Git Bash, PuTTY: nothing sent (a running program keeps running), the
       window explains why

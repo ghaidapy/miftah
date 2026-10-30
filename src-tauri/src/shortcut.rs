@@ -35,6 +35,8 @@ pub enum Notice {
     Terminal,
     ChooseKeyboards,
     ConvertFailed,
+    /// A key was still down after the wait, so nothing was sent (S23).
+    KeysHeld,
 }
 
 /// The shortcut's state, kept in [`AppState`].
@@ -282,7 +284,8 @@ fn report(app: &AppHandle, outcome: Outcome) {
         Outcome::Terminal => Some(Notice::Terminal),
         Outcome::NoKeyboards => Some(Notice::ChooseKeyboards),
         Outcome::Failed => Some(Notice::ConvertFailed),
-        Outcome::Converted { .. } | Outcome::Unchanged | Outcome::KeysHeld => None,
+        Outcome::KeysHeld => Some(Notice::KeysHeld),
+        Outcome::Converted { .. } | Outcome::Unchanged => None,
     };
     if let Some(notice) = notice {
         *lock(&state.shortcut.notice) = Some(notice);

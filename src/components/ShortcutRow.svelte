@@ -73,16 +73,20 @@
   async function apply(keys: string[]): Promise<void> {
     if (busy) return;
     busy = true;
+    let changed = false;
     try {
       app.shortcut = await setShortcut(keys.join("+"));
-      error = "";
-      await end();
-      status = t("shortcut.changed", { shortcut: shortcutText(app.shortcut.keys) });
+      changed = true;
     } catch (failure) {
       error = errorText(String(failure));
     } finally {
       busy = false;
     }
+    if (!changed) return;
+    // After `busy` clears, so Change can take the focus back.
+    error = "";
+    await end();
+    status = t("shortcut.changed", { shortcut: shortcutText(app.shortcut.keys) });
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -133,7 +137,13 @@
         {/each}
       </span>
       {#if recording}
-        <button type="button" class="button" bind:this={cancelButton} onclick={() => void cancel()}>
+        <button
+          type="button"
+          class="button"
+          bind:this={cancelButton}
+          aria-describedby="shortcut-label-description"
+          onclick={() => void cancel()}
+        >
           {t("shortcut.cancel")}
         </button>
       {:else}
@@ -147,12 +157,8 @@
           {t("shortcut.change")}
         </button>
         {#if !isDefault}
-          <button
-            type="button"
-            class="button"
-            disabled={busy}
-            onclick={() => void apply(app.shortcut.defaultKeys)}
-          >
+          <!-- Not disabled while busy: it may have the focus, and apply() waits anyway. -->
+          <button type="button" class="button" onclick={() => void apply(app.shortcut.defaultKeys)}>
             {t("shortcut.reset")}
           </button>
         {/if}

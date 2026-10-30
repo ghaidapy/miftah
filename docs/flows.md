@@ -97,7 +97,7 @@ flowchart LR
 flowchart TD
   HK(["Shortcut pressed"]) --> EN{"Miftah on?"}
   EN -->|no| NOP(["Nothing happens"])
-  EN -->|yes| REL["Wait until no key is down: the shortcut's, whichever it is, and any other (max 1.5 s; still held: send nothing)"]
+  EN -->|yes| REL["Wait until no key is down: the shortcut's, whichever it is, and any other (max 1.5 s; still held: send nothing, say a key was held)"]
   REL --> ADM{"Target app runs as administrator?"}
   ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
   ADM -->|no| TERM{"A terminal window?"}

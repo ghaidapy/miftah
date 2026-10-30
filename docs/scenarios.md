@@ -35,7 +35,7 @@ Flows are in [flows.md](flows.md).
 | S20 | Manual mode, nothing selected → shortcut                                 | Nothing changes. The first time, Miftah's window opens with a hint to select text first.                                                                                   | U M |
 | S21 | An app without UI Automation text support                                | The clipboard fallback converts the text, and the clipboard holds what it had before.                                                                                      | U M |
 | S22 | Any selection, long or with line breaks                                  | Replaced in one paste: one Ctrl+Z undoes it, no character is repeated or lost. Miftah's paste doesn't appear in Win+V history, and the clipboard holds what it had before. | U M |
-| S23 | You're still holding Ctrl+Alt                                            | Miftah waits until you let go (up to 1.5 s), so no stray shortcut reaches the app. Still held after that: nothing is sent.                                                 | U M |
+| S23 | You're still holding Ctrl+Alt                                            | Miftah waits until you let go (up to 1.5 s), so no stray shortcut reaches the app. Still held after that: nothing is sent, and the window says a key was held.             | U M |
 | S24 | Text in an app running as administrator                                  | Miftah's window opens and explains it can't convert there. Nothing is sent.                                                                                                | U M |
 | S25 | Emoji or symbols on neither keyboard (😀 € ©)                            | Those characters stay unchanged.                                                                                                                                           | U   |
 | S26 | Words tab: English pack off, then `ىهلاف`                                | It becomes `nibt`: with no word list, لا is read as one key. Back on, it's `night` again.                                                                                  | U M |
@@ -53,7 +53,7 @@ Flows are in [flows.md](flows.md).
 | S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                                                                         | U M |
 | S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                                                                             | U M |
 | S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default.                                                    | U M |
-| S36 | Pick Ctrl+V, or Alt+F4                                       | "Miftah sends this shortcut itself to copy and paste." or "Windows needs this shortcut." Nothing is saved.          | U   |
+| S36 | Pick Ctrl+V, Alt+F4 or Ctrl+Z                                | Refused with its reason: Miftah sends it itself, Windows needs it, or apps use it everywhere. Nothing is saved.     | U   |
 
 ## D · Auto mode (opt-in)
 

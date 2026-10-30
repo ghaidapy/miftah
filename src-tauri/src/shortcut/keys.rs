@@ -18,8 +18,9 @@ const MODIFIERS: [(Modifiers, &str); 4] = [
     (Modifiers::SUPER, "Win"),
 ];
 
-/// Keys the shortcut library registers as other keys: Numpad = as E, Numpad Enter as Enter.
-const MISREAD_KEYS: [Code; 2] = [Code::NumpadEqual, Code::NumpadEnter];
+/// Keys the shortcut library registers as other keys: Numpad = as E, Numpad Enter as Enter, and
+/// Media Pause as Pause.
+const MISREAD_KEYS: [Code; 3] = [Code::NumpadEqual, Code::NumpadEnter, Code::MediaPause];
 
 /// Why a shortcut was refused. Sent to the UI as a code it translates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +116,10 @@ fn key_name(key: Code) -> String {
 /// (`data/reserved-shortcuts.json`).
 pub fn check(text: &str) -> Result<Shortcut, ShortcutError> {
     let shortcut = parse(text)?;
+    // With Ctrl, the Pause key reaches Windows as Break, so the shortcut would never fire.
+    if shortcut.key == Code::Pause && shortcut.mods.contains(Modifiers::CONTROL) {
+        return Err(ShortcutError::UnknownKey);
+    }
     if !shortcut
         .mods
         .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
@@ -220,6 +225,8 @@ mod tests {
         assert_eq!(check("Ctrl+Tab").err(), Some(ShortcutError::UsedByApps));
         // Only the exact keys: Windows matches a shortcut's modifiers exactly.
         assert!(check("Ctrl+Shift+V").is_ok());
+        assert_eq!(check("Ctrl+Pause").err(), Some(ShortcutError::UnknownKey));
+        assert!(check("Alt+Pause").is_ok());
     }
 
     #[test]
@@ -244,6 +251,7 @@ mod tests {
             "Ctrl++K",
             "Ctrl+NumpadEqual",
             "Ctrl+NumpadEnter",
+            "Ctrl+MediaPause",
         ] {
             assert_eq!(
                 parse(keys).err(),
