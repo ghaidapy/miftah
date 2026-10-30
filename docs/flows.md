@@ -97,7 +97,7 @@ flowchart LR
 flowchart TD
   HK(["Shortcut pressed"]) --> EN{"Miftah on?"}
   EN -->|no| NOP(["Nothing happens"])
-  EN -->|yes| REL["Wait until the shortcut keys are released (max 400 ms)"]
+  EN -->|yes| REL["Wait until the shortcut keys are released (max 1.5 s; still held: send nothing)"]
   REL --> ADM{"Target app runs as administrator?"}
   ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
   ADM -->|no| UIA{"Read the selection with UI Automation"}
@@ -111,9 +111,9 @@ flowchart TD
   EMPTY -->|no| HINT["First time only: hint to select text first"] --> RESTORE
   CORE --> DIFF{"Anything to change?"}
   DIFF -->|no| RESTORE
-  DIFF -->|yes| LEN{"More than 200 characters?"}
-  LEN -->|no| TYPE["Type the result over the selection (one SendInput)"] --> SW
-  LEN -->|yes| PASTE["Paste the result (kept out of clipboard history)"] --> SW
+  DIFF -->|yes| LEN{"An editable field, and 200 characters or fewer without line breaks?"}
+  LEN -->|yes| TYPE["Type the result over the selection (one SendInput)"] --> SW
+  LEN -->|no| PASTE["Paste the result (kept out of clipboard history)"] --> SW
   SW{"Switch keyboard after converting?"}
   SW -->|yes| LANG["Switch the app's keyboard to the result's language"] --> RESTORE
   SW -->|no| RESTORE["Put your original clipboard back if it was used"] --> DONE(["Done"])

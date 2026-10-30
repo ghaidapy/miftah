@@ -20,6 +20,22 @@ Windows clipboard history.
    excluded from clipboard history and cloud clipboard.
 4. Wait for the shortcut's modifier keys to be released (max 400 ms) before sending any input.
 
+### Amended with FR-5.1 (2026-10-30)
+
+- Typing is used only where UI Automation reports an **editable** field (a value that isn't
+  read-only, or an edit box), and only for results without line breaks or tabs. Everywhere else
+  Miftah pastes: a paste does nothing where nothing can be edited, while typed letters could
+  trigger an app's or a web page's own keyboard shortcuts. Text read through the clipboard
+  fallback is always pasted back.
+- The wait for the modifier keys is **up to 1.5 s**: people often hold Ctrl+Alt a little longer
+  than 400 ms. If they're still down after that, nothing is sent.
+- The clipboard is put back only if nothing newer was copied meanwhile, and the restore is kept
+  out of clipboard history so the original doesn't appear twice.
+- Apps that copy the whole current line when nothing is selected (some code editors) and also
+  lack UI Automation text support would have that line pasted back converted. Most apps,
+  including those editors, report their selection through UI Automation, so this only affects
+  the fallback.
+
 ## Consequences
 
 - Most apps never see a clipboard change.
