@@ -116,9 +116,7 @@ flowchart TD
   EMPTY -->|no| HINT["First time only: hint to select text first"] --> RESTORE
   CORE --> DIFF{"Anything to change?"}
   DIFF -->|no| RESTORE
-  DIFF -->|yes| LEN{"An editable field, and 200 characters or fewer without line breaks?"}
-  LEN -->|yes| TYPE["Type the result over the selection (one SendInput)"] --> SW
-  LEN -->|no| PASTE["Paste the result (kept out of clipboard history)"] --> SW
+  DIFF -->|yes| PASTE["Save the clipboard, paste the result over the selection (kept out of clipboard history)"] --> SW
   SW{"Switch keyboard after converting?"}
   SW -->|yes| LANG["Switch the app's keyboard to the result's language"] --> RESTORE
   SW -->|no| RESTORE["Put your original clipboard back if it was used"] --> DONE(["Done"])

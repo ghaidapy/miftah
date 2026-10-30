@@ -24,8 +24,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S19 Converting twice returns the original text
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
-- [ ] S22 Over 200 characters or with line breaks: one paste, one Ctrl+Z undoes it, nothing new in
-      Win+V history; text selected on a web page (not in a field) is pasted, not typed
+- [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one
+      Ctrl+Z undoes it, the clipboard still holds what you copied before, nothing new in Win+V
+      history; on a web page (not in a field) nothing happens
 - [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
       held longer: nothing happens
 - [ ] S24 Admin app: the window opens with the message, nothing typed
