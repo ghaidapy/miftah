@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL};
+use windows::Win32::Foundation::{CloseHandle, GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::Graphics::Gdi::{
     DeleteEnhMetaFile, GetEnhMetaFileBits, HENHMETAFILE, SetEnhMetaFileBits,
 };
@@ -31,7 +31,8 @@ use windows::Win32::System::Ole::{
     CF_METAFILEPICT, CF_OWNERDISPLAY, CF_PALETTE, CF_PRIVATEFIRST, CF_UNICODETEXT,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextPattern,
@@ -45,7 +46,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
 };
-use windows::core::{Interface, w};
+use windows::core::{Interface, PWSTR, w};
 
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 
@@ -77,11 +78,19 @@ const HANDLE_FORMATS: [u16; 7] = [
     CF_DSPENHMETAFILE.0,
 ];
 
-/// The terminal window classes listed in `data/terminal-windows.json`.
-#[derive(Deserialize)]
+/// The terminals listed in `data/terminal-windows.json`: by window class, and by program (its
+/// lower-case file name) for terminals whose window class other apps share.
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TerminalWindows {
     window_classes: HashSet<String>,
+    #[serde(default)]
+    process_names: HashSet<String>,
+}
+
+/// The built-in terminal list. A broken file would leave the list empty, which a test guards.
+fn terminal_windows() -> TerminalWindows {
+    serde_json::from_str(include_str!("../../../../data/terminal-windows.json")).unwrap_or_default()
 }
 
 /// One saved clipboard format.
@@ -96,7 +105,7 @@ pub struct SavedClipboard(Vec<(u32, Data)>);
 
 pub struct WinDesktop {
     automation: Option<IUIAutomation>,
-    terminals: HashSet<String>,
+    terminals: TerminalWindows,
     /// Whether Miftah changed the clipboard since saving it, and its sequence number after that
     /// change: it's put back only if still unchanged since, so a newer copy is never overwritten.
     changed: Cell<bool>,
@@ -122,14 +131,9 @@ impl WinDesktop {
                 let _ = automation.SetTransactionTimeout(UIA_TIMEOUT_MS);
             }
         }
-        let terminals = serde_json::from_str::<TerminalWindows>(include_str!(
-            "../../../../data/terminal-windows.json"
-        ))
-        .map(|list| list.window_classes)
-        .unwrap_or_default();
         Self {
             automation,
-            terminals,
+            terminals: terminal_windows(),
             changed: Cell::new(false),
             own_sequence: Cell::new(0),
         }
@@ -185,12 +189,22 @@ impl Desktop for WinDesktop {
     }
 
     fn target_is_terminal(&self) -> bool {
+        // SAFETY: plain query.
+        let window = unsafe { GetForegroundWindow() };
         let mut name = [0u16; 256];
         // SAFETY: the buffer's length is passed with it; a null window gives 0 characters.
-        let length = unsafe { GetClassNameW(GetForegroundWindow(), &mut name) };
+        let length = unsafe { GetClassNameW(window, &mut name) };
         let length = usize::try_from(length).unwrap_or_default().min(name.len());
-        self.terminals
+        if self
+            .terminals
+            .window_classes
             .contains(&String::from_utf16_lossy(&name[..length]))
+        {
+            return true;
+        }
+        !self.terminals.process_names.is_empty()
+            && program_name(window)
+                .is_some_and(|program| self.terminals.process_names.contains(&program))
     }
 
     fn read_selection(&self) -> Selection {
@@ -313,6 +327,8 @@ impl Desktop for WinDesktop {
         true
     }
 
+    /// Must not panic: it also runs while unwinding from a panic, where a second panic would end
+    /// Miftah.
     fn restore_clipboard(&self, saved: SavedClipboard) {
         if !self.changed.get() || sequence() != self.own_sequence.get() {
             return;
@@ -360,6 +376,38 @@ impl WinDesktop {
                 key(VK_CONTROL, true),
             ])
     }
+}
+
+/// The lower-case file name of the program that owns a window, such as `alacritty.exe`.
+fn program_name(window: HWND) -> Option<String> {
+    let mut process_id = 0u32;
+    // SAFETY: plain query; without a window the process id stays 0.
+    unsafe { GetWindowThreadProcessId(window, Some(&raw mut process_id)) };
+    if process_id == 0 {
+        return None;
+    }
+    // SAFETY: limited query rights; closed below.
+    let process =
+        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id) }.ok()?;
+    let mut path = [0u16; 1024];
+    let mut length = u32::try_from(path.len()).unwrap_or(u32::MAX);
+    // SAFETY: the buffer and its length in characters go together; Windows updates the length.
+    let queried = unsafe {
+        QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(path.as_mut_ptr()),
+            &raw mut length,
+        )
+    };
+    // SAFETY: opened above.
+    unsafe {
+        let _ = CloseHandle(process);
+    }
+    queried.ok()?;
+    let length = usize::try_from(length).ok()?.min(path.len());
+    let path = String::from_utf16_lossy(&path[..length]);
+    Some(path.rsplit(['\\', '/']).next()?.to_lowercase())
 }
 
 fn is_down(key: VIRTUAL_KEY) -> bool {
@@ -480,6 +528,9 @@ fn read_format(format: u32) -> Option<Data> {
         // SAFETY: the first call reports the size; the second fills a buffer of that size.
         unsafe {
             let size = GetEnhMetaFileBits(metafile, None);
+            if size == 0 {
+                return None;
+            }
             let mut bits = vec![0u8; usize::try_from(size).ok()?];
             GetEnhMetaFileBits(metafile, Some(&mut bits));
             return Some(Data::EnhancedMetafile(bits));
@@ -599,4 +650,30 @@ fn send(inputs: &[INPUT]) -> bool {
     // SAFETY: `inputs` is a valid slice of INPUT structures of the given size.
     let sent = unsafe { SendInput(inputs, size) };
     usize::try_from(sent).is_ok_and(|sent| sent == inputs.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn s29_the_terminal_list_loads_and_names_the_usual_terminals() {
+        let terminals = terminal_windows();
+        for class in [
+            "CASCADIA_HOSTING_WINDOW_CLASS",
+            "ConsoleWindowClass",
+            "mintty",
+            "PuTTY",
+        ] {
+            assert!(terminals.window_classes.contains(class), "{class}");
+        }
+        assert!(terminals.process_names.contains("alacritty.exe"));
+        assert!(
+            terminals
+                .process_names
+                .iter()
+                .all(|name| *name == name.to_lowercase()),
+            "program names are compared in lower case"
+        );
+    }
 }
