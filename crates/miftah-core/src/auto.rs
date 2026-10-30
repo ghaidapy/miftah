@@ -86,11 +86,13 @@ enum State {
     #[default]
     Empty,
     /// A word being typed on one keyboard of the pair. `settled`: a word the shortcut chose,
-    /// typed on after a Backspace; Space keeps it as it is.
+    /// typed on after a Backspace; Space keeps it as it is. `reopened`: the serial of the last
+    /// word, when Backspace took it back to type on.
     Typing {
         keys: Vec<Key>,
         layout: usize,
         settled: bool,
+        reopened: Option<u64>,
     },
     /// What's on screen is uncertain until the next word boundary: nothing is fixed.
     Skip,
@@ -128,6 +130,7 @@ impl Engine {
                     keys: vec![key],
                     layout,
                     settled: false,
+                    reopened: None,
                 }
             }
         }
@@ -143,6 +146,7 @@ impl Engine {
                 keys: std::mem::take(&mut last.keys),
                 layout: last.shown,
                 settled: last.chosen,
+                reopened: Some(last.serial),
             };
             return;
         }
@@ -171,6 +175,18 @@ impl Engine {
         self.state = State::Empty;
     }
 
+    /// A fix for `word` wasn't made, or not as expected: what the engine took to be on screen for
+    /// that word is wrong, so it's dropped, and so is that word taken back with Backspace (its
+    /// keys are uncertain until the next word boundary). A word typed after it is kept: a key
+    /// pressed before the fix went out is what stopped it (ADR 0008).
+    pub fn abandon(&mut self, word: u64) {
+        match &self.state {
+            State::After(last) if last.serial == word => self.state = State::Empty,
+            State::Typing { reopened, .. } if *reopened == Some(word) => self.state = State::Skip,
+            _ => {}
+        }
+    }
+
     /// Space (F8): decides on the word just typed, and returns the fix to make, if any. The fix is
     /// carried out once the space has reached the app: after the keyboard hook has returned.
     pub fn space(&mut self, context: &Context<'_>) -> Option<Replace> {
@@ -178,6 +194,7 @@ impl Engine {
             keys,
             layout,
             settled,
+            ..
         } = std::mem::take(&mut self.state)
         else {
             return None;
@@ -532,6 +549,36 @@ mod tests {
         engine.reset();
         let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         assert_eq!(fix.expect, "lvpfh ", "only the word typed after the reset");
+    }
+
+    #[test]
+    fn s49_a_stopped_fix_drops_its_word_and_keeps_the_next() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.abandon(first.word);
+        assert_eq!(engine.last_word(), None, "the word is dropped");
+        assert_eq!(engine.shortcut(&setup.context()), None, "nothing to undo");
+
+        // A key came before the fix went out: the word typed after it is still followed.
+        let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "lvpf", 0);
+        engine.abandon(first.word);
+        let next = setup
+            .type_word(&mut engine, "h", 0)
+            .expect("the next word fixed");
+        assert_eq!(next.expect, "lvpfh ");
+
+        // Taken back with Backspace before the fix went out: what shows is uncertain.
+        let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.backspace(&setup.context());
+        engine.abandon(first.word);
+        assert_eq!(engine.space(&setup.context()), None);
+
+        // A stop about an older word changes nothing.
+        let second = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.abandon(first.word);
+        assert_eq!(engine.last_word(), Some(second.word));
     }
 
     #[test]

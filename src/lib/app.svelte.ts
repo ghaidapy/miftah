@@ -102,6 +102,8 @@ export async function setAuto(patch: Partial<AutoSettings>): Promise<void> {
     app.saveError = "";
   } catch (error) {
     app.saveError = String(error);
+    // A new object, so the choices the user just changed show the stored values again.
+    app.auto = { ...app.auto };
   }
 }
 

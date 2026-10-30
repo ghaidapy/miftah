@@ -4,6 +4,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -110,8 +111,12 @@ struct PasteApps {
     window_classes: HashSet<String>,
 }
 
-fn paste_apps() -> PasteApps {
-    serde_json::from_str(include_str!("../../../../data/paste-apps.json")).unwrap_or_default()
+/// Read once: the keyboard hook asks on every fix.
+fn paste_apps() -> &'static PasteApps {
+    static APPS: OnceLock<PasteApps> = OnceLock::new();
+    APPS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../../data/paste-apps.json")).unwrap_or_default()
+    })
 }
 
 /// Whether the window with the keyboard focus belongs to an app on the paste list.
@@ -782,6 +787,9 @@ fn keep_out(keep: Keep) {
     }
 }
 
+/// Marks every key Miftah sends, so Auto mode's hook can tell them from keys other programs send.
+pub(super) const SENT_BY_MIFTAH: usize = 0x4D49_4654;
+
 fn keyboard_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
@@ -791,7 +799,7 @@ fn keyboard_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPU
                 wScan: scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: SENT_BY_MIFTAH,
             },
         },
     }
@@ -833,9 +841,24 @@ impl Screen for WinDesktop {
                 return None;
             }
             let range = caret.Clone().ok()?;
-            range
+            let moved = range
                 .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -count)
                 .ok()?;
+            // Fewer than asked: the start of the text, or a place the range can't move past (an
+            // embedded object). Only the start of the text counts as a word start.
+            if moved.unsigned_abs() < count.unsigned_abs() {
+                let document = pattern.DocumentRange().ok()?;
+                let from_start = range
+                    .CompareEndpoints(
+                        TextPatternRangeEndpoint_Start,
+                        &document,
+                        TextPatternRangeEndpoint_Start,
+                    )
+                    .ok()?;
+                if from_start != 0 {
+                    return None;
+                }
+            }
             Some(range.GetText(-1).ok()?.to_string())
         }
     }

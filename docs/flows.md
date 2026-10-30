@@ -199,16 +199,20 @@ shortcut is only checked for being free, then let go again until Miftah is turne
 ## F7 Auto mode: every key
 
 Runs only while Auto mode is on and Miftah is on: the hooks start and stop with them, and nothing
-else watches typing. A mouse click, Caps Lock on, or a keyboard outside your two also stop the word.
-The hook only tells the engine about each key and returns at once; any fix is carried out on
-Miftah's worker thread (ADR 0008). Until FR-8.5, apps on the paste list (Windows 11 Notepad) get
-no fix.
+else watches typing. A mouse click, pressing Caps Lock or typing with it on, or a keyboard outside
+your two also stop the word. The hook only tells the engine about each key and returns at once:
+what it decides with is prepared whenever the settings change, never in the hook. Any fix is
+carried out on Miftah's worker thread (ADR 0008).
+
+Not built yet: the password check comes with FR-9, and until FR-8.4 the Miftah shortcut ends the
+word like any other shortcut. Until FR-8.5, apps on the paste list (Windows 11 Notepad) get no fix.
 
 ```mermaid
 flowchart TD
-  K(["Key event from the hook"]) --> INJ{"Sent by Miftah itself?"}
-  INJ -->|yes| PASS(["Let it through"])
-  INJ -->|no| PW{"Password field focused? (checked on focus change)"}
+  K(["Key event from the hook"]) --> INJ{"Sent by a program?"}
+  INJ -->|"by Miftah"| PASS(["Let it through"])
+  INJ -->|"by another program (auto-type, an on-screen keyboard)"| RST
+  INJ -->|"no, typed"| PW{"Password field focused? (checked on focus change)"}
   PW -->|yes| PASS
   PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
   MOD -->|yes| TRK["Track modifier state"] --> PASS
@@ -216,18 +220,18 @@ flowchart TD
   UP -->|yes| PASS
   UP -->|no| HKC{"Part of the Miftah shortcut?"}
   HKC -->|yes| PASS
-  HKC -->|no| FG{"Different window than the last key?"}
+  HKC -->|no| FG{"Different window or focus than the last key?"}
   FG -->|yes| R1["Reset word buffer + last word"] --> CLS
   FG -->|no| CLS{"Which key?"}
   CLS -->|"other shortcut (Ctrl, Alt or Win held)"| RST["Reset word buffer + last word"] --> PASS
   CLS -->|"a key in your key map"| KB{"Same keyboard as the rest of the word?"}
   KB -->|yes| ADD["Add it to the word buffer"] --> PASS
-  KB -->|"no, or not one of your two"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
+  KB -->|"no, not one of your two, or Caps Lock on"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
   CLS -->|Backspace| BS{"Buffer empty?"}
   BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
   BS -->|"yes, or right after a word"| SKIPB["Skip the next word (right after a word: the word is typed on)"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
-  CLS -->|"Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
+  CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
 ```
 
 ## F8 Auto mode: the word decision

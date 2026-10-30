@@ -74,6 +74,11 @@ pub fn lexicon_for<'p>(
     keymap: &Keymap,
     settings: &WordsSettings,
 ) -> Option<&'p dyn Lexicon> {
+    lexicon_at(packs, lexicon_index(packs, keymap, settings)?)
+}
+
+/// Like [`lexicon_for`], as the pack's place in `packs`, for callers that keep the choice.
+pub fn lexicon_index(packs: &[Pack], keymap: &Keymap, settings: &WordsSettings) -> Option<usize> {
     let typed = |pack: &Pack| -> usize {
         keymap
             .values()
@@ -82,18 +87,26 @@ pub fn lexicon_for<'p>(
             .sum()
     };
     // The first pack wins a tie, so the choice doesn't depend on anything but folder order.
-    let mut best: Option<(&Pack, usize)> = None;
-    for pack in packs {
+    let mut best: Option<(usize, usize)> = None;
+    for (index, pack) in packs.iter().enumerate() {
         let count = typed(pack);
         if count > best.map_or(0, |(_, most)| most) {
-            best = Some((pack, count));
+            best = Some((index, count));
         }
     }
-    let (pack, _) = best?;
-    if settings.disabled_packs.contains(&pack.manifest.id) {
-        return None;
-    }
-    pack.words.as_ref().ok().map(|words| words as &dyn Lexicon)
+    let (index, _) = best?;
+    let pack = &packs[index];
+    (!settings.disabled_packs.contains(&pack.manifest.id) && pack.words.is_ok()).then_some(index)
+}
+
+/// The words of the pack at `index` in `packs`, from [`lexicon_index`].
+pub fn lexicon_at(packs: &[Pack], index: usize) -> Option<&dyn Lexicon> {
+    packs
+        .get(index)?
+        .words
+        .as_ref()
+        .ok()
+        .map(|words| words as &dyn Lexicon)
 }
 
 /// Turns a pack on or off. Only packs that exist can be turned off, so the setting never collects

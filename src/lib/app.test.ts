@@ -139,6 +139,16 @@ describe("updateUi", () => {
     expect(app.auto.enabled).toBe(false);
   });
 
+  it("a failed Auto mode change keeps the stored choice and says so", async () => {
+    await loadApp();
+    const before = app.auto;
+    ipc.setAutoSettings.mockRejectedValueOnce(new Error("disk full"));
+    await setAuto({ enabled: true });
+    expect(app.auto.enabled).toBe(false);
+    expect(app.auto).not.toBe(before);
+    expect(app.saveError).toContain("disk full");
+  });
+
   it("a failed switch keeps the state and says so", async () => {
     ipc.setPaused.mockRejectedValueOnce(new Error("disk full"));
     await setOn(false);
