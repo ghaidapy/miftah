@@ -100,9 +100,30 @@ impl Layout {
     }
 
     fn types(&self, stroke: Stroke) -> &str {
-        self.keymap
-            .get(&stroke.key)
-            .map_or("", |output| output.get(stroke.layer))
+        self.output(stroke.key, stroke.layer)
+    }
+
+    /// What a key types on one layer of this keyboard; empty when it types nothing.
+    pub fn output(&self, key: ScanCode, layer: Layer) -> &str {
+        self.keymap.get(&key).map_or("", |output| output.get(layer))
+    }
+
+    /// Whether some key of this keyboard types `c`.
+    pub fn can_type(&self, c: char) -> bool {
+        self.typeable.contains(&c)
+    }
+
+    /// The keys that type `text`, longest outputs first; `None` if some character can't be typed.
+    #[cfg(test)]
+    pub(crate) fn keys_for(&self, text: &str) -> Option<Vec<(ScanCode, Layer)>> {
+        let mut keys = Vec::new();
+        let mut rest = text;
+        while !rest.is_empty() {
+            let (stroke, end) = self.longest_key(rest, self.longest)?;
+            keys.push((stroke.key, stroke.layer));
+            rest = &rest[end..];
+        }
+        Some(keys)
     }
 
     /// The longest output of at most `max` characters that `rest` starts with: its stroke and

@@ -216,10 +216,12 @@ flowchart TD
   FG -->|yes| R1["Reset word buffer + last word"] --> CLS
   FG -->|no| CLS{"Which key?"}
   CLS -->|"other shortcut (Ctrl, Alt or Win held)"| RST["Reset word buffer + last word"] --> PASS
-  CLS -->|"a key in your key map"| ADD["Add it to the word buffer"] --> PASS
+  CLS -->|"a key in your key map"| KB{"Same keyboard as the rest of the word?"}
+  KB -->|yes| ADD["Add it to the word buffer"] --> PASS
+  KB -->|"no, or not one of your two"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
   CLS -->|Backspace| BS{"Buffer empty?"}
-  BS -->|no| POP["Remove the last key"] --> PASS
-  BS -->|yes| RST
+  BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
+  BS -->|"yes, or right after a word"| SKIPB["Skip the next word (right after a word: the word is typed on)"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
   CLS -->|"Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
 ```
@@ -228,10 +230,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  S(["Space pressed, buffer has keys"]) --> L{"Current keyboard is one of your two?"}
-  L -->|no| KEEP
-  L -->|yes| R["typed = keys in the current layout, other = keys in the other layout"]
-  R --> LEN{"other is at least the shortest-word setting (default 2)?"}
+  S(["Space pressed, a word typed on one of your two keyboards"]) --> R["typed = keys in that layout, other = keys in the other layout"]
+  R --> NE{"Every key types something on both keyboards?"}
+  NE -->|no| KEEP
+  NE -->|yes| LEN{"other is at least the shortest-word setting (default 2)?"}
   LEN -->|no| KEEP
   LEN -->|yes| MY{"typed is in My words?"}
   MY -->|yes| KEEP
@@ -241,7 +243,9 @@ flowchart TD
   SC -->|no| KEEP
   SC -->|yes| C2{"other is a known word?"}
   C2 -->|no| KEEP
-  C2 -->|yes| FIX["One SendInput: Backspace x typed+1, type other + space. Switch keyboard"]
+  C2 -->|yes| CHK{"After the hook returns: the screen still shows typed + space, and no key came since?"}
+  CHK -->|no| RSET(["Do nothing, start over (reset)"])
+  CHK -->|yes| FIX["Delete it, switch keyboard, replay the keys (FR-8.2 settles how)"]
   FIX --> REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
 ```
@@ -255,7 +259,7 @@ flowchart TD
   LW -->|yes| WAS{"How was it last changed?"}
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
-  WAS -->|"by this shortcut"| FLIP["Flip back, and remove the My words entry if one was added"]
+  WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
   UNDO --> T["Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
@@ -265,13 +269,15 @@ flowchart TD
 
 The exact spec `miftah-core::auto` implements. A reset is a mouse click, a window change, a
 navigation key, Enter, Tab, Esc, or another shortcut. Leaving Auto mode removes the hook entirely.
+Skip means the engine can't be sure what's on screen, so it fixes nothing until the next word.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Empty
-  Empty --> Typing: key in key map
-  Typing --> Typing: key, or Backspace with more than 1 key
+  Empty --> Typing: key on one of your two keyboards
+  Typing --> Typing: key on the same keyboard, or Backspace with more than 1 key
   Typing --> Empty: Backspace on the last key
+  Typing --> Skip: key on another keyboard, or Backspace into a key that typed several characters
   Typing --> AfterWord: Space, kept
   Typing --> AfterFix: Space, auto-fixed
   AfterWord --> Toggled: shortcut, convert
@@ -280,11 +286,23 @@ stateDiagram-v2
   AfterWord --> Typing: key
   AfterFix --> Typing: key
   Toggled --> Typing: key
-  AfterWord --> Empty: Backspace or reset
-  AfterFix --> Empty: Backspace or reset
-  Toggled --> Empty: Backspace or reset
+  Empty --> Skip: Backspace
+  AfterWord --> Typing: Backspace (the word, as it shows)
+  AfterFix --> Typing: Backspace (the word, as it shows)
+  Toggled --> Typing: Backspace (the word, as it shows)
+  Skip --> Empty: Space or reset
+  AfterWord --> Empty: Space again, or reset
+  AfterFix --> Empty: Space again, or reset
+  Toggled --> Empty: Space again, or reset
   Typing --> Empty: reset
 ```
+
+A fix carries the exact text it expects before the cursor (the word and its space); the app
+checks it on screen before deleting anything, and does nothing if it differs. Undoing a fix puts
+the word you typed in My words; flipping back takes it out, and it goes back in whenever the typed
+word shows again. A word the shortcut changed keeps that choice when you edit it after a Backspace:
+Space doesn't fix it back. The engine works with the keys pressed, so a fix or an undo types exactly what
+those keys type on the other keyboard (FR-8.1).
 
 ## F10 Language and theme
 
