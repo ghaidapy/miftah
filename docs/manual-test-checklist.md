@@ -43,9 +43,12 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 ## C · Custom shortcut
 
 - [ ] S30 Change to Ctrl+Shift+K: works immediately, old shortcut freed
-- [ ] S31 Shortcut used by another app: message shown, old shortcut keeps working
-- [ ] S33 Esc while recording cancels
+- [ ] S31 Shortcut used by another app (or Win+L): message shown; Esc → the old shortcut works again
+- [ ] S32 K alone, then Shift+K: "Add Ctrl, Alt or Win."; S36 Ctrl+V and Alt+F4 refused with their reason
+- [ ] S33 Esc while recording cancels; so do Cancel, clicking another app, and closing the window
+- [ ] While recording, pressing the current shortcut shows its keys instead of converting
 - [ ] S34 Reset to default restores Ctrl+Alt+Space
+- [ ] A custom shortcut survives a restart; Arabic UI: keys stay in left-to-right order
 
 ## D · Auto mode
 

@@ -172,16 +172,19 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  C(["Home: Change"]) --> REC["Recording: press the new shortcut, Esc cancels"]
+  C(["Home: Change"]) --> LET["Let the current shortcut go, so its keys reach the window"]
+  LET --> REC["Recording: press the new shortcut. Esc, Cancel or leaving the window cancels"]
   REC --> K{"Keys pressed"}
-  K -->|Esc| CANCEL(["Cancelled, old shortcut kept"])
-  K -->|"no Ctrl, Alt, Shift or Win"| R1["Message: add a modifier key"] --> REC
-  K -->|"reserved by Windows, e.g. Win+L"| R2["Message: Windows reserves this one"] --> REC
-  K -->|valid| TRY["Release the old shortcut, register the new one"]
-  TRY --> OK{"Registered?"}
-  OK -->|no| R3["Message: another app uses it. Old one restored"] --> REC
+  K -->|"Esc, Cancel, window left or closed"| CANCEL(["Cancelled: the current shortcut is taken back"])
+  K -->|"modifiers only"| REC
+  K -->|"no Ctrl, Alt or Win (Shift alone would take capitals)"| R1["Message: add Ctrl, Alt or Win"] --> REC
+  K -->|"Ctrl+C, Ctrl+V (Miftah sends them)"| R2["Message: Miftah uses this one"] --> REC
+  K -->|"Alt+Tab, Alt+F4 and others Windows needs (data list)"| R3["Message: Windows needs this one"] --> REC
+  K -->|valid| TRY["Take the new shortcut from Windows"]
+  TRY --> OK{"Taken?"}
+  OK -->|"no: Windows or another app has it"| R4["Message: already in use"] --> REC
   OK -->|yes| SAVED(["Saved, works immediately"])
-  RESET(["Reset to default"]) --> TRY2["Register Ctrl+Alt+Space"] --> SAVED
+  RESET(["Home: Reset (shown when not the default)"]) --> TRY2["Take Ctrl+Alt+Space, then let the current one go"] --> OK
 ```
 
 ## F7 Auto mode: every key

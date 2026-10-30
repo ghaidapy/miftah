@@ -45,14 +45,15 @@ Flows are in [flows.md](flows.md).
 
 ## C · Custom shortcut and Convert settings
 
-| ID  | Given → When                                                 | Then                                                             | By  |
-| --- | ------------------------------------------------------------ | ---------------------------------------------------------------- | --- |
-| S30 | Home → Change → press Ctrl+Shift+K                           | Saved and working immediately. The old shortcut is freed.        | M   |
-| S31 | Pick a shortcut another app already uses                     | "Another app uses this shortcut." The old one keeps working.     | M   |
-| S32 | Press K alone                                                | "Add Ctrl, Alt, Shift or Win." Nothing is saved.                 | U   |
-| S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                      | M   |
-| S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                          | M   |
-| S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default. | U M |
+| ID  | Given → When                                                 | Then                                                                                                                | By  |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --- |
+| S30 | Home → Change → press Ctrl+Shift+K                           | Saved and working immediately. The old shortcut is freed.                                                           | U M |
+| S31 | Pick a shortcut another app already uses                     | "Windows or another app already uses this shortcut." Nothing is saved; the old one works again once recording ends. | U M |
+| S32 | Press K alone, or Shift+K                                    | "Add Ctrl, Alt or Win." Nothing is saved. (Shift alone would take a capital letter from every app.)                 | U   |
+| S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                                                                         | U M |
+| S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                                                                             | U M |
+| S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default.                                                    | U M |
+| S36 | Pick Ctrl+V, or Alt+F4                                       | "Miftah sends this shortcut itself to copy and paste." or "Windows needs this shortcut." Nothing is saved.          | U   |
 
 ## D · Auto mode (opt-in)
 
