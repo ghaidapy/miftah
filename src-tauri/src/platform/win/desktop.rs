@@ -2,7 +2,7 @@
 //! what's selected in it (UI Automation), the clipboard, and typed or pasted input. Used from one
 //! worker thread, which [`WinDesktop::new`] initialises for COM.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -35,13 +35,12 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextPattern,
-    IUIAutomationValuePattern, UIA_EditControlTypeId, UIA_TextPatternId, UIA_ValuePatternId,
+    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern, UIA_TextPatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY,
-    VK_C, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
+    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_C, VK_CONTROL,
+    VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId,
@@ -106,10 +105,13 @@ pub struct SavedClipboard(Vec<(u32, Data)>);
 pub struct WinDesktop {
     automation: Option<IUIAutomation>,
     terminals: TerminalWindows,
-    /// Whether Miftah changed the clipboard since saving it, and its sequence number after that
-    /// change: it's put back only if still unchanged since, so a newer copy is never overwritten.
+    /// Whether Miftah changed the clipboard since saving it; its sequence number after that
+    /// change; and the text it left there (its paste, or the app's copy). The clipboard is put
+    /// back only while it still holds that: unchanged since, or the same text set again (some
+    /// apps and clipboard tools re-set what they read). A newer copy is never overwritten.
     changed: Cell<bool>,
     own_sequence: Cell<u32>,
+    own_text: RefCell<Option<String>>,
 }
 
 impl WinDesktop {
@@ -136,13 +138,16 @@ impl WinDesktop {
             terminals: terminal_windows(),
             changed: Cell::new(false),
             own_sequence: Cell::new(0),
+            own_text: RefCell::new(None),
         }
     }
 
-    /// Marks the clipboard as changed by Miftah, now: it's put back only if it stays like this.
-    fn mark_changed(&self) {
+    /// Marks the clipboard as changed by Miftah, now, holding `text`: it's put back only while it
+    /// still holds that.
+    fn mark_changed(&self, text: Option<String>) {
         self.changed.set(true);
         self.own_sequence.set(sequence());
+        self.own_text.replace(text);
     }
 }
 
@@ -237,10 +242,7 @@ impl Desktop for WinDesktop {
             if text.is_empty() {
                 return Selection::Empty;
             }
-            Selection::Text {
-                text,
-                editable: is_editable(&element),
-            }
+            Selection::Text(text)
         }
     }
 
@@ -260,6 +262,7 @@ impl Desktop for WinDesktop {
         }
         self.changed.set(false);
         self.own_sequence.set(sequence());
+        self.own_text.replace(None);
         Some(SavedClipboard(formats))
     }
 
@@ -286,16 +289,8 @@ impl Desktop for WinDesktop {
             seen = now;
         }
         let text = read_text();
-        self.mark_changed();
+        self.mark_changed(text.clone());
         text
-    }
-
-    fn type_text(&self, text: &str) -> bool {
-        let inputs: Vec<INPUT> = text
-            .encode_utf16()
-            .flat_map(|unit| [unicode_key(unit, false), unicode_key(unit, true)])
-            .collect();
-        self.wait_for_keys(MODIFIER_WAIT) && send(&inputs)
     }
 
     fn paste_text(&self, text: &str) -> bool {
@@ -307,17 +302,18 @@ impl Desktop for WinDesktop {
             unsafe {
                 let _ = EmptyClipboard();
             }
+            // The markers go first, so nothing watching the clipboard ever sees the text without
+            // them.
+            keep_out_of_history();
             let bytes: Vec<u8> = text
                 .encode_utf16()
                 .chain([0])
                 .flat_map(u16::to_le_bytes)
                 .collect();
-            let written = set_memory(u32::from(CF_UNICODETEXT.0), &bytes);
-            keep_out_of_history();
-            written
+            set_memory(u32::from(CF_UNICODETEXT.0), &bytes)
         };
         // Emptied, so changed even if the write failed: the user's contents must go back.
-        self.mark_changed();
+        self.mark_changed(Some(text.to_owned()));
         if !written || !self.send_shortcut(VK_V) {
             return false;
         }
@@ -330,12 +326,22 @@ impl Desktop for WinDesktop {
     /// Must not panic: it also runs while unwinding from a panic, where a second panic would end
     /// Miftah.
     fn restore_clipboard(&self, saved: SavedClipboard) {
-        if !self.changed.get() || sequence() != self.own_sequence.get() {
+        if !self.changed.get() {
             return;
         }
         let Some(_open) = ClipboardOpen::within(RESTORE_OPEN_WAIT) else {
             return;
         };
+        let unchanged = sequence() == self.own_sequence.get();
+        let same_text = || {
+            self.own_text
+                .borrow()
+                .as_deref()
+                .is_some_and(|own| open_clipboard_text().as_deref() == Some(own))
+        };
+        if !unchanged && !same_text() {
+            return;
+        }
         // SAFETY: the clipboard is open.
         unsafe {
             let _ = EmptyClipboard();
@@ -349,6 +355,7 @@ impl Desktop for WinDesktop {
             }
         }
         // The original is already in clipboard history; putting it back mustn't add it again.
+        // Set last, so these markers win over any the original carried.
         keep_out_of_history();
     }
 }
@@ -460,23 +467,6 @@ fn token_integrity(token: HANDLE) -> Option<u32> {
     }
 }
 
-/// Whether Miftah may type into an element: one with an editable value, or an edit box.
-fn is_editable(element: &IUIAutomationElement) -> bool {
-    // SAFETY: COM calls on this thread's apartment; every result is checked.
-    unsafe {
-        if let Ok(value) =
-            element.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
-        {
-            return value
-                .CurrentIsReadOnly()
-                .is_ok_and(|read_only| !read_only.as_bool());
-        }
-        element
-            .CurrentControlType()
-            .is_ok_and(|kind| kind == UIA_EditControlTypeId)
-    }
-}
-
 /// Holds the clipboard open; closes it when dropped, also while unwinding.
 struct ClipboardOpen;
 
@@ -558,7 +548,12 @@ fn read_global(memory: HGLOBAL) -> Option<Vec<u8>> {
 /// The clipboard's text, up to its terminating NUL.
 fn read_text() -> Option<String> {
     let _open = ClipboardOpen::within(OPEN_WAIT)?;
-    // SAFETY: the clipboard is open.
+    open_clipboard_text()
+}
+
+/// The text on the clipboard, which the caller has open.
+fn open_clipboard_text() -> Option<String> {
+    // SAFETY: the caller holds the clipboard open.
     let handle = unsafe { GetClipboardData(u32::from(CF_UNICODETEXT.0)) }.ok()?;
     let bytes = read_global(HGLOBAL(handle.0))?;
     let (pairs, _) = bytes.as_chunks::<2>();
@@ -606,9 +601,12 @@ fn set_enhanced_metafile(bits: &[u8]) {
     }
 }
 
-/// Marks what's on the open clipboard as not for Windows' clipboard history or cloud clipboard.
+/// Marks what's on the open clipboard as not for Windows' clipboard history, cloud clipboard or
+/// clipboard tools. `ExcludeClipboardContentFromMonitorProcessing` is the one clipboard managers
+/// honour as well; the other two are Windows' own, set to 0.
 fn keep_out_of_history() {
     for name in [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
         w!("CanIncludeInClipboardHistory"),
         w!("CanUploadToCloudClipboard"),
     ] {
@@ -633,15 +631,6 @@ fn keyboard_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPU
             },
         },
     }
-}
-
-fn unicode_key(unit: u16, up: bool) -> INPUT {
-    let flags = if up {
-        KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
-    } else {
-        KEYEVENTF_UNICODE
-    };
-    keyboard_input(VIRTUAL_KEY(0), unit, flags)
 }
 
 /// Sends input in one batch, so nothing the user types can land in between.
