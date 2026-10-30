@@ -67,14 +67,21 @@ pub fn load<T: DeserializeOwned + Default + Versioned>(
 }
 
 /// Writes a file to `dir`: a transient file is flushed to disk, then renamed over the real one,
-/// so neither a crash nor a power cut can leave a half-written file.
+/// so neither a crash nor a power cut can leave a half-written file. A failed save removes the
+/// transient file rather than leaving it until the next start.
 pub fn save<T: Serialize>(dir: &Path, files: &Files, value: &T) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    let temp = dir.join(files.temp);
     let json = serde_json::to_vec_pretty(value).map_err(io::Error::other)?;
-    let mut file = fs::File::create(&temp)?;
-    file.write_all(&json)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&temp, dir.join(files.name))
+    let temp = dir.join(files.temp);
+    let written = (|| {
+        let mut file = fs::File::create(&temp)?;
+        file.write_all(&json)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, dir.join(files.name))
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
 }

@@ -1,6 +1,7 @@
 //! My words (FR-4.2): the user's own words that Miftah never converts, such as names and
 //! abbreviations. A word matches whatever its case and the punctuation around it, so with `API`
-//! listed, `api` and `(API),` stay too.
+//! listed, `api` and `(API),` stay too. Case is compared in Unicode lower case, which suits
+//! English and Arabic; it isn't full case folding (`STRASSE` doesn't match `straße`).
 
 use std::collections::HashSet;
 use std::fmt;
@@ -92,15 +93,47 @@ impl MyWords {
         true
     }
 
-    /// Whether a word of the text (a run without spaces) is listed, as it is or without the
-    /// punctuation around it.
+    /// Whether a word of the text (a run without spaces) is listed, with any of the punctuation
+    /// around it trimmed: with `C++` listed, `(C++),` matches by trimming `(` and `),` but not the
+    /// word's own `++`.
+    ///
+    /// Punctuation here means anything that isn't a letter or a digit. Some of it types letters
+    /// on the other keyboard (`,` is و on Arabic 101), so a listed `i` also keeps the `i,` of
+    /// Arabic typed in English; a rare cost of keeping `API,` in sentences.
     pub fn contains(&self, token: &str) -> bool {
         if self.keys.is_empty() {
             return false;
         }
-        let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
-        self.keys.contains(&key(token))
-            || (!trimmed.is_empty() && self.keys.contains(&key(trimmed)))
+        let lower = key(token);
+        let core_start = lower
+            .find(|c: char| c.is_alphanumeric())
+            .unwrap_or(lower.len());
+        let core_end = lower
+            .char_indices()
+            .rev()
+            .find(|(_, c)| c.is_alphanumeric())
+            .map_or(core_start, |(index, c)| index + c.len_utf8());
+        // A listed word has at most MAX_WORD_CHARS characters, which bounds the work for long
+        // tokens: only that many trim points are tried on each side.
+        if lower[core_start..core_end].chars().count() > MAX_WORD_CHARS {
+            return false;
+        }
+        let leading: Vec<usize> = lower[..core_start]
+            .char_indices()
+            .map(|(index, _)| index)
+            .chain(std::iter::once(core_start))
+            .collect();
+        let trailing: Vec<usize> = lower[core_end..]
+            .char_indices()
+            .map(|(index, _)| core_end + index)
+            .chain(std::iter::once(lower.len()))
+            .collect();
+        let starts = &leading[leading.len().saturating_sub(MAX_WORD_CHARS + 1)..];
+        let ends = &trailing[..trailing.len().min(MAX_WORD_CHARS + 1)];
+        starts.iter().any(|&start| {
+            ends.iter()
+                .any(|&end| start < end && self.keys.contains(&lower[start..end]))
+        })
     }
 }
 
@@ -126,6 +159,31 @@ mod tests {
         assert!(!words.contains("APIs"));
         assert!(!words.contains("lvpfh"));
         assert!(!MyWords::default().contains("API"));
+    }
+
+    #[test]
+    fn s27_a_word_with_its_own_punctuation_matches_with_more_around_it() {
+        let words = list(&["C++", ".NET", "e.g.", "C#"]);
+        for token in [
+            "C++", "C++,", "(C++)", "(c++).", ".NET", ".NET,", "(.net)", "e.g.,", "(e.g.", "C#,",
+        ] {
+            assert!(words.contains(token), "{token}");
+        }
+        assert!(!words.contains("C"), "the word's own ++ is part of it");
+        assert!(!words.contains("NET"));
+        assert!(!words.contains("C+"));
+    }
+
+    #[test]
+    fn long_tokens_are_checked_quickly() {
+        let words = list(&["API"]);
+        let punctuation = format!("{}API{}", "(".repeat(10_000), ")".repeat(10_000));
+        assert!(
+            words.contains(&punctuation),
+            "the word inside is still found"
+        );
+        assert!(!words.contains(&"a".repeat(10_000)));
+        assert!(!words.contains(&"(".repeat(20_000)));
     }
 
     #[test]

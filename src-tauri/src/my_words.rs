@@ -1,6 +1,7 @@
 //! The My words file (FR-4.2): `my-words.json` beside the settings, written only when the list
 //! changes. Like the settings, a damaged file is kept as `my-words.bak.json` and an unreadable one
-//! is never overwritten.
+//! is never overwritten. Entries a hand edit made invalid (with a space, too long, past the
+//! limit) are dropped when the file loads, so the next change saves the list without them.
 
 use std::io;
 use std::path::Path;

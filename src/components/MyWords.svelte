@@ -1,6 +1,6 @@
 <script lang="ts">
   import close from "pixelarticons/svg/close.svg?raw";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { formatNumber, t } from "../lib/i18n.svelte";
   import { addMyWord, getMyWords, type MyWordsView, removeMyWord } from "../lib/myWords";
   import SettingRow from "./SettingRow.svelte";
@@ -10,35 +10,42 @@
   let draft = $state("");
   let error = $state("");
   let notice = $state("");
+  /** Read out by screen readers after each change: what was added or removed. */
+  let announcement = $state("");
+  let input = $state<HTMLInputElement>();
+  let list = $state<HTMLUListElement>();
 
   function errorText(code: string): string {
     const key = `myWords.errors.${code}`;
     const text = t(key, {
       max: formatNumber(code === "listFull" ? (view?.maxWords ?? 0) : (view?.maxWordChars ?? 0)),
     });
-    return text === key ? t("notice.saveFailed", { reason: code }) : text;
+    return text === key ? t("myWords.errors.saveFailed", { reason: code }) : text;
   }
 
   let started = 0; // the last action started
   let shown = 0; // the action whose result is on screen
 
-  /** Each response is the whole list, so an older response never replaces a newer one. */
-  async function run(action: () => Promise<MyWordsView>): Promise<boolean> {
+  /**
+   * Each response is the whole list, so an older response never replaces a newer one. Returns the
+   * new list, or null when the action failed or a newer one already answered.
+   */
+  async function run(action: () => Promise<MyWordsView>): Promise<MyWordsView | null> {
     const id = ++started;
     error = "";
     try {
       const next = await action();
-      if (id < shown) return true;
+      if (id < shown) return null;
       shown = id;
       view = next;
       // A recovery is reported once by the app; keep showing it until the tab is left.
       if (next.outcome === "recovered" || next.outcome === "unavailable") {
         notice = t(`myWords.notice.${next.outcome}`);
       }
-      return true;
+      return next;
     } catch (failure) {
       if (id === started) error = errorText(String(failure));
-      return false;
+      return null;
     }
   }
 
@@ -46,8 +53,23 @@
 
   async function add(event: SubmitEvent) {
     event.preventDefault();
-    const word = draft;
-    if (await run(() => addMyWord(word))) draft = "";
+    const word = draft.trim();
+    const before = view?.words.length ?? 0;
+    const next = await run(() => addMyWord(word));
+    if (!next) return;
+    draft = "";
+    announcement = t(next.words.length > before ? "myWords.added" : "myWords.already", { word });
+  }
+
+  /** Removes a word and keeps focus in the list: on the next word's button, or the Add box. */
+  async function remove(word: string, index: number) {
+    const next = await run(() => removeMyWord(word));
+    if (!next) return;
+    announcement = t("myWords.removed", { word });
+    await tick();
+    const buttons = list?.querySelectorAll<HTMLButtonElement>("button.remove") ?? [];
+    const target = buttons[Math.min(index, buttons.length - 1)] ?? input;
+    target?.focus();
   }
 </script>
 
@@ -63,8 +85,8 @@
         aria-label={t("myWords.label")}
         aria-describedby="my-words-description"
         placeholder={t("myWords.placeholder")}
-        maxlength={view?.maxWordChars}
         bind:value={draft}
+        bind:this={input}
       />
       <button type="submit" class="button">{t("myWords.add")}</button>
     </form>
@@ -72,21 +94,22 @@
 </SettingRow>
 
 {#if notice}
-  <p class="notice">{notice}</p>
+  <p class="notice" role="status">{notice}</p>
 {/if}
 {#if error}
   <p class="notice" role="alert">{error}</p>
 {/if}
+<p class="announce" role="status">{announcement}</p>
 
-<ul class="chips" aria-labelledby="my-words">
-  {#each view?.words ?? [] as word (word)}
+<ul class="chips" aria-labelledby="my-words" bind:this={list}>
+  {#each view?.words ?? [] as word, index (word)}
     <li class="chip">
       <bdi>{word}</bdi>
       <button
         type="button"
         class="remove"
         aria-label={t("myWords.remove", { word })}
-        onclick={() => void run(() => removeMyWord(word))}
+        onclick={() => void remove(word, index)}
       >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- static SVG bundled from pixelarticons -->
         <span class="icon" aria-hidden="true">{@html close}</span>
@@ -164,5 +187,18 @@
 
   .empty {
     color: var(--text-muted);
+  }
+
+  /* Heard, not seen: the list itself shows the change. */
+  .announce {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 </style>
