@@ -38,6 +38,8 @@ impl std::error::Error for MyWordsError {}
 pub struct MyWords {
     words: Vec<String>,
     keys: HashSet<String>,
+    /// The longest key, in characters (lower case can be longer than the word: İ becomes i̇).
+    longest: usize,
 }
 
 impl MyWords {
@@ -78,6 +80,7 @@ impl MyWords {
         if self.words.len() >= MAX_WORDS {
             return Err(MyWordsError::Full);
         }
+        self.longest = self.longest.max(key.chars().count());
         self.keys.insert(key);
         self.words.push(word.to_owned());
         Ok(true)
@@ -90,6 +93,12 @@ impl MyWords {
             return false;
         }
         self.words.retain(|listed| self::key(listed) != key);
+        self.longest = self
+            .keys
+            .iter()
+            .map(|key| key.chars().count())
+            .max()
+            .unwrap_or(0);
         true
     }
 
@@ -113,9 +122,9 @@ impl MyWords {
             .rev()
             .find(|(_, c)| c.is_alphanumeric())
             .map_or(core_start, |(index, c)| index + c.len_utf8());
-        // A listed word has at most MAX_WORD_CHARS characters, which bounds the work for long
-        // tokens: only that many trim points are tried on each side.
-        if lower[core_start..core_end].chars().count() > MAX_WORD_CHARS {
+        // No listed word is longer than `longest`, which bounds the work for long tokens: only
+        // that many trim points are tried on each side.
+        if lower[core_start..core_end].chars().count() > self.longest {
             return false;
         }
         let leading: Vec<usize> = lower[..core_start]
@@ -128,8 +137,8 @@ impl MyWords {
             .map(|(index, _)| core_end + index)
             .chain(std::iter::once(lower.len()))
             .collect();
-        let starts = &leading[leading.len().saturating_sub(MAX_WORD_CHARS + 1)..];
-        let ends = &trailing[..trailing.len().min(MAX_WORD_CHARS + 1)];
+        let starts = &leading[leading.len().saturating_sub(self.longest + 1)..];
+        let ends = &trailing[..trailing.len().min(self.longest + 1)];
         starts.iter().any(|&start| {
             ends.iter()
                 .any(|&end| start < end && self.keys.contains(&lower[start..end]))
@@ -172,6 +181,17 @@ mod tests {
         assert!(!words.contains("C"), "the word's own ++ is part of it");
         assert!(!words.contains("NET"));
         assert!(!words.contains("C+"));
+    }
+
+    #[test]
+    fn a_word_longer_in_lower_case_still_matches_itself() {
+        // İ lower-cases to two characters, so this 40-character word has a 41-character key.
+        let word = format!("İ{}", "x".repeat(MAX_WORD_CHARS - 1));
+        let mut words = list(&[word.as_str()]);
+        assert!(words.contains(&word));
+        assert!(words.contains(&format!("({word}),")));
+        assert!(words.remove(&word));
+        assert!(!words.contains(&word));
     }
 
     #[test]
