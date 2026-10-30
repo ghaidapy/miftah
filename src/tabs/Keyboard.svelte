@@ -235,7 +235,7 @@
 
   select.layout.second,
   .char.second {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .keyboard-scroll {
@@ -294,17 +294,28 @@
   }
 
   .char.edited {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     border-style: dashed;
   }
 
   .key.lit {
     background: var(--accent);
+    border-color: var(--accent-text);
   }
 
   .key.lit .cap,
   .key.lit .char {
     color: var(--on-accent);
+  }
+
+  .key.lit .char.edited {
+    border-color: var(--on-accent);
+  }
+
+  @media (forced-colors: active) {
+    .key.lit {
+      forced-color-adjust: none;
+    }
   }
 
   .try {
