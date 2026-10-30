@@ -10,6 +10,7 @@ import General from "./General.svelte";
 import Home from "./Home.svelte";
 import Keyboard from "./Keyboard.svelte";
 import Placeholder from "./Placeholder.svelte";
+import Words from "./Words.svelte";
 
 export interface TabDefinition {
   id: string;
@@ -22,6 +23,6 @@ export const tabs: TabDefinition[] = [
   { id: "home", labelKey: "tabs.home", icon: home, component: Home },
   { id: "keyboard", labelKey: "tabs.keyboard", icon: keyboard, component: Keyboard },
   { id: "convert", labelKey: "tabs.convert", icon: arrowsHorizontal, component: Placeholder },
-  { id: "words", labelKey: "tabs.words", icon: bookOpen, component: Placeholder },
+  { id: "words", labelKey: "tabs.words", icon: bookOpen, component: Words },
   { id: "general", labelKey: "tabs.general", icon: sliders, component: General },
 ];
