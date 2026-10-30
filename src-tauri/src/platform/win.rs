@@ -22,6 +22,8 @@ use super::InstalledLayout;
 mod delayed;
 pub mod desktop;
 
+pub use delayed::{current_thread, wait_for_press, wake};
+
 const LAYOUTS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";
 /// `ToUnicodeEx` flag: don't change the keyboard state, so dead keys typed elsewhere aren't
 /// disturbed (Windows 10 1607 and later).

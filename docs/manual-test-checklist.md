@@ -31,7 +31,7 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       also in VS Code and a busy app, the converted text (not your old clipboard) is pasted
 - [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
       held longer: nothing happens
-- [ ] S24 Admin app: the window opens with the message, nothing typed
+- [ ] S24 Admin app: the window opens with the message, nothing pasted
 - [ ] S29 Windows Terminal, Git Bash, PuTTY: nothing sent (a running program keeps running), the
       window explains why
 
