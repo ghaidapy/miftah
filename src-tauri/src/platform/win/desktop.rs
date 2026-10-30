@@ -4,7 +4,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -47,7 +46,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
-use super::delayed::Owner;
+use super::delayed::{self, Owner};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 
 /// Keys that must be up before anything is sent: with a modifier down the app would see
@@ -58,6 +57,9 @@ const COPY_WAIT: Duration = Duration::from_millis(300);
 /// How long the app in front gets to take the pasted text. One that never does (nothing editable
 /// there) gets the clipboard back after this.
 const PASTE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Even once the app read the text, it gets this long after Ctrl+V before the clipboard goes back:
+/// an app may read the clipboard (to show or collect it) before it handles the paste.
+const PASTE_MINIMUM: Duration = Duration::from_millis(300);
 /// Without the clipboard window, the fixed time the app gets to read the paste.
 const PASTE_SETTLE: Duration = Duration::from_millis(300);
 /// How long to keep trying to open the clipboard, which another program can hold for a moment.
@@ -170,7 +172,7 @@ impl Desktop for WinDesktop {
             if start.elapsed() >= timeout {
                 return false;
             }
-            thread::sleep(STEP);
+            delayed::pump_for(STEP);
         }
     }
 
@@ -281,7 +283,7 @@ impl Desktop for WinDesktop {
         let deadline = Instant::now() + COPY_WAIT;
         let mut seen = before;
         loop {
-            thread::sleep(STEP);
+            delayed::pump_for(STEP);
             let now = sequence();
             // Copied, and no further formats arrived in the last step.
             if now != before && now == seen {
@@ -306,6 +308,9 @@ impl Desktop for WinDesktop {
             .chain([0])
             .flat_map(u16::to_le_bytes)
             .collect();
+        // Anything still queued for the window (an earlier offer's end) is handled before the new
+        // offer, so it can't clear it.
+        delayed::pump();
         let written = {
             let owner = self.owner.as_ref().map(Owner::window);
             let Some(_open) = ClipboardOpen::within(OPEN_WAIT, owner) else {
@@ -318,7 +323,7 @@ impl Desktop for WinDesktop {
             keep_out(Keep::Paste);
             match &self.owner {
                 // Offered without its data: the app's read tells Miftah it took the paste.
-                Some(owner) => owner.offer(bytes, foreground_process()),
+                Some(owner) => owner.offer(bytes),
                 None => set_memory(u32::from(CF_UNICODETEXT.0), &bytes),
             }
         };
@@ -326,12 +331,13 @@ impl Desktop for WinDesktop {
         match &self.owner {
             Some(owner) => {
                 if pasted {
-                    owner.wait_until_taken(PASTE_TIMEOUT);
+                    delayed::expect_paste();
+                    delayed::wait_until_taken(PASTE_MINIMUM, PASTE_TIMEOUT);
                 }
                 owner.settle();
             }
             // Without the window, the app gets a fixed time to read the clipboard.
-            None if pasted => thread::sleep(PASTE_SETTLE),
+            None if pasted => delayed::pump_for(PASTE_SETTLE),
             None => {}
         }
         // Emptied, so changed even if the write or the paste failed: the user's contents must go
@@ -383,14 +389,6 @@ fn should_restore(
     current_text: impl FnOnce() -> Option<String>,
 ) -> bool {
     unchanged || own_text.is_some_and(|own| current_text().as_deref() == Some(own))
-}
-
-/// The process of the window in front.
-fn foreground_process() -> u32 {
-    let mut process = 0u32;
-    // SAFETY: plain queries; without a foreground window the process id stays 0.
-    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&raw mut process)) };
-    process
 }
 
 impl WinDesktop {
@@ -516,7 +514,7 @@ impl ClipboardOpen {
             if Instant::now() >= deadline {
                 return None;
             }
-            thread::sleep(STEP);
+            delayed::pump_for(STEP);
         }
     }
 }

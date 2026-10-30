@@ -29,12 +29,19 @@ Windows clipboard history.
   while typed letters could also trigger an app's or a web page's own keyboard shortcuts. The
   cost is that the clipboard is used every time; it's saved first and put back after.
 - **The paste is offered by delayed rendering.** Miftah's message-only window owns the clipboard
-  and offers the text without its data; when the app in front reads it, Windows asks the window
-  for the data, and only then (or after 2 s, if the app never reads it because nothing is
-  editable there) does Miftah put the user's clipboard back. A guessed wait could be missed by a
-  slow app, which would then paste the user's old clipboard over the selection. Before the
-  window stops answering, any data nobody asked for is handed over, so no app reading the
-  clipboard later can hang on it.
+  and offers the text without its data; when an app reads it, Windows asks the window for the
+  data. A guessed wait could be missed by a slow app, which would then paste the user's old
+  clipboard over the selection.
+  - A read counts as the paste only if it comes after Ctrl+V, from the app in front or from the
+    process with the keyboard focus in it (a web view's process, in apps such as Teams).
+    Clipboard history and clipboard tools may read first; their reads don't count.
+  - The user's clipboard goes back once such a read came, but no sooner than 300 ms after
+    Ctrl+V, as an app may read the clipboard for another reason just before it handles the
+    paste. With no such read, it goes back after 2 s (nothing editable there).
+  - While the window owns the clipboard, any app reading it waits for the window's answer, so
+    the worker thread answers at every moment: its waits during a conversion handle messages,
+    and between conversions it sleeps until a press or a message arrives, with no polling.
+  - Any data nobody asked for is handed over before the window stops answering for it.
 - Miftah's paste carries `ExcludeClipboardContentFromMonitorProcessing` and `Clipboard Viewer
 Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
   `CanUploadToCloudClipboard` set to 0 (for Windows). The user's original, put back, carries only
@@ -79,5 +86,8 @@ Ignore` (for clipboard tools) and `CanIncludeInClipboardHistory` and
   screenshot, a conversion can take a moment, and Excel's "copied" border disappears.
 - Where Ctrl+V means something other than paste (Emacs, Vim-style modes) or pasting is blocked
   by policy, the conversion does nothing; text is pasted as plain text.
+- An app that takes more than 2 s to handle Ctrl+V (busy or briefly hung) pastes the user's
+  original clipboard instead; Ctrl+Z undoes it. A paste read by some other process gets the text,
+  and the clipboard goes back after 2 s instead of at once.
 - If Miftah's clipboard window can't be created, it falls back to a fixed 300 ms wait before
   putting the clipboard back, which a slow app could miss.
