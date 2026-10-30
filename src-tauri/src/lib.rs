@@ -4,10 +4,12 @@
 mod commands;
 mod i18n;
 mod keyboard;
+mod manual;
 mod my_words;
 mod packs;
 mod platform;
 mod settings;
+mod shortcut;
 mod store;
 mod tray;
 mod window;
@@ -39,6 +41,8 @@ pub struct AppState {
     my_words: Mutex<Arc<MyWords>>,
     my_words_outcome: Mutex<LoadOutcome>,
     my_words_read_only: bool,
+    /// The conversion shortcut (FR-5.1).
+    shortcut: shortcut::Shortcut,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -72,6 +76,7 @@ impl AppState {
             my_words: Mutex::new(Arc::new(my_words)),
             my_words_outcome: Mutex::new(my_words_outcome),
             my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
+            shortcut: shortcut::Shortcut::default(),
         }
     }
 
@@ -173,6 +178,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show(app);
         }))
+        .plugin(shortcut::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_ui_settings,
@@ -188,7 +194,8 @@ pub fn run() {
             commands::set_pack_enabled,
             commands::get_my_words,
             commands::add_my_word,
-            commands::remove_my_word
+            commands::remove_my_word,
+            commands::take_notice
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -219,6 +226,9 @@ pub fn run() {
             let lang = i18n::current(settings.ui.language);
             app.manage(AppState::new(dir, (settings, outcome), packs, my_words));
             tray::create(app.handle(), lang)?;
+            // Select text anywhere, press the shortcut (FR-5.1). Registered with Windows, so no
+            // keyboard hook runs; if another app holds it, Home says so.
+            shortcut::register(app.handle());
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).
             if outcome != LoadOutcome::Loaded || keyboard_missing {

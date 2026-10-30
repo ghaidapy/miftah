@@ -97,11 +97,16 @@ flowchart LR
 flowchart TD
   HK(["Shortcut pressed"]) --> EN{"Miftah on?"}
   EN -->|no| NOP(["Nothing happens"])
-  EN -->|yes| REL["Wait until the shortcut keys are released (max 400 ms)"]
+  EN -->|yes| REL["Wait until the shortcut keys are released (max 1.5 s; still held: send nothing)"]
   REL --> ADM{"Target app runs as administrator?"}
   ADM -->|yes| ADMSG["Message: can't convert text in admin apps"] --> NOP
-  ADM -->|no| UIA{"Read the selection with UI Automation"}
+  ADM -->|no| TERM{"A terminal window?"}
+  TERM -->|yes| TERMSG["Message: Miftah doesn't convert in terminals"] --> NOP
+  TERM -->|no| KB{"Two keyboards chosen?"}
+  KB -->|no| KBMSG["Message: choose your keyboards first"] --> NOP
+  KB -->|yes| UIA{"Read the selection with UI Automation"}
   UIA -->|"got text"| CORE[["F5 Convert the text"]]
+  UIA -->|"failed (hung app)"| FAIL["Message: couldn't replace the text"] --> NOP
   UIA -->|"empty selection"| EMPTY
   UIA -->|"not supported by this app"| CB["Save clipboard, send Ctrl+C, wait for the copy (max 300 ms)"]
   CB --> CBT{"Got text?"}
@@ -111,9 +116,7 @@ flowchart TD
   EMPTY -->|no| HINT["First time only: hint to select text first"] --> RESTORE
   CORE --> DIFF{"Anything to change?"}
   DIFF -->|no| RESTORE
-  DIFF -->|yes| LEN{"More than 200 characters?"}
-  LEN -->|no| TYPE["Type the result over the selection (one SendInput)"] --> SW
-  LEN -->|yes| PASTE["Paste the result (kept out of clipboard history)"] --> SW
+  DIFF -->|yes| PASTE["Save the clipboard, paste the result over the selection (kept out of clipboard history)"] --> SW
   SW{"Switch keyboard after converting?"}
   SW -->|yes| LANG["Switch the app's keyboard to the result's language"] --> RESTORE
   SW -->|no| RESTORE["Put your original clipboard back if it was used"] --> DONE(["Done"])
@@ -134,10 +137,12 @@ sequenceDiagram
   M->>A: UI Automation, read the selected text
   A-->>M: "lvpfh"
   M->>M: convert with your key map + word packs
-  M->>W: SendInput, unicode "مرحبا"
+  M->>W: save the clipboard, offer "مرحبا" on it, Ctrl+V
+  A->>M: read the clipboard (Windows asks Miftah for the text)
   W->>A: the selection is replaced
+  M->>W: put the clipboard back
   M->>W: switch this app's keyboard to Arabic
-  Note over U,A: About a tenth of a second. Keep typing in Arabic.
+  Note over U,A: About a tenth of a second; the clipboard is back a moment later. Keep typing in Arabic.
 ```
 
 ## F5 Convert algorithm
@@ -312,16 +317,17 @@ flowchart TD
 
 None of these crash Miftah or block typing.
 
-| Situation                                        | What Miftah does                                                                                           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                               |
-| `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                      |
-| A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                  |
-| Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why. |
-| Shortcut taken by another app                    | Tray badge and a Home message, with a prompt to pick another (F6).                                         |
-| Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is typed.                            |
-| Clipboard busy (another app holds it)            | Retries briefly. If it still fails, nothing changes and your clipboard is left untouched.                  |
-| Internal error in a shortcut or key handler      | Caught, nothing typed, and Miftah keeps running. Logged only if you turned the error log on.               |
+| Situation                                        | What Miftah does                                                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                                                    |
+| `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                                           |
+| A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                                       |
+| Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why.                      |
+| Shortcut taken by another app                    | Home says so (FR-5.1). FR-6 adds a tray badge and a prompt to pick another (F6).                                                |
+| Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is sent.                                                  |
+| Shortcut pressed in a terminal                   | Nothing is sent; the window explains why (S29).                                                                                 |
+| Clipboard busy (another app holds it)            | Retries briefly, then gives up and puts your clipboard back. Still busy after a second: it keeps the result.                    |
+| Internal error in a shortcut or key handler      | Caught: nothing more is sent, your clipboard is put back, and Miftah keeps running. Logged only if you turned the error log on. |
 
 ## F14 Release pipeline
 

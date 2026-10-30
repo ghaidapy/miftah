@@ -24,9 +24,16 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S19 Converting twice returns the original text
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
-- [ ] S22 Over 200 characters: one paste, one Ctrl+Z undoes it, nothing new in Win+V history
-- [ ] S23 Holding Ctrl+Alt: Miftah waits for release, no stray shortcut
-- [ ] S24 Admin app: message shown, nothing typed
+- [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one
+      Ctrl+Z undoes it, the clipboard still holds what you copied before, nothing new in Win+V
+      history; on a web page (not in a field) nothing happens
+- [ ] S22 Copy cells in Excel, convert a word in another app, paste in Excel: the cells paste;
+      also in VS Code and a busy app, the converted text (not your old clipboard) is pasted
+- [ ] S23 Holding Ctrl+Alt (or Space) up to 1.5 s: Miftah waits for release, no stray shortcut;
+      held longer: nothing happens
+- [ ] S24 Admin app: the window opens with the message, nothing pasted
+- [ ] S29 Windows Terminal, Git Bash, PuTTY: nothing sent (a running program keeps running), the
+      window explains why
 
 ## C · Custom shortcut
 
