@@ -22,7 +22,7 @@ const ipc = vi.hoisted(() => {
     rememberTab: vi.fn(async () => {}),
     takeNotice: vi.fn(async (): Promise<string | null> => null),
     listenForNotices: vi.fn(async () => {}),
-    listenForState: vi.fn(async () => {}),
+    listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
   };
 });
@@ -115,6 +115,15 @@ describe("updateUi", () => {
     await setOn(true);
     expect(ipc.setPaused).toHaveBeenLastCalledWith(false);
     expect(app.paused).toBe(false);
+  });
+
+  it("s38_the_window_follows_pause_from_the_tray", async () => {
+    await loadApp();
+    const onChange = ipc.listenForState.mock.calls.at(-1)?.[0];
+    expect(onChange).toBeTypeOf("function");
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), paused: true });
+    onChange?.();
+    await vi.waitFor(() => expect(app.paused).toBe(true));
   });
 
   it("a failed switch keeps the state and says so", async () => {
