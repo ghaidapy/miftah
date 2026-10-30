@@ -51,22 +51,31 @@
 
   onMount(() => void run(getMyWords));
 
+  const listed = (words: string[] | undefined, word: string): boolean =>
+    words?.some((other) => other.toLowerCase() === word.toLowerCase()) ?? false;
+
+  /** Says what changed. Cleared first, so saying the same thing twice is still heard. */
+  async function announce(text: string) {
+    announcement = "";
+    await tick();
+    announcement = text;
+  }
+
   async function add(event: SubmitEvent) {
     event.preventDefault();
     const word = draft.trim();
-    const before = view?.words.length ?? 0;
+    const already = listed(view?.words, word);
     const next = await run(() => addMyWord(word));
     if (!next) return;
     draft = "";
-    announcement = t(next.words.length > before ? "myWords.added" : "myWords.already", { word });
+    await announce(t(already ? "myWords.already" : "myWords.added", { word }));
   }
 
   /** Removes a word and keeps focus in the list: on the next word's button, or the Add box. */
   async function remove(word: string, index: number) {
     const next = await run(() => removeMyWord(word));
     if (!next) return;
-    announcement = t("myWords.removed", { word });
-    await tick();
+    await announce(t("myWords.removed", { word }));
     const buttons = list?.querySelectorAll<HTMLButtonElement>("button.remove") ?? [];
     const target = buttons[Math.min(index, buttons.length - 1)] ?? input;
     target?.focus();
