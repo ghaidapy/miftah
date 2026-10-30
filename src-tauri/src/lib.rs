@@ -4,9 +4,11 @@
 mod commands;
 mod i18n;
 mod keyboard;
+mod my_words;
 mod packs;
 mod platform;
 mod settings;
+mod store;
 mod tray;
 mod window;
 
@@ -14,11 +16,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use miftah_core::my_words::MyWords;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use settings::{LoadOutcome, Settings};
 
-/// Where settings live, their current value and how they were loaded, and the word packs.
+/// Where settings live, their current value and how they were loaded, the word packs, and the
+/// user's My words.
 pub struct AppState {
     dir: PathBuf,
     settings: Mutex<Settings>,
@@ -30,18 +34,32 @@ pub struct AppState {
     read_only: bool,
     /// The remembered tab changed in memory and still needs writing (done once, on close).
     tab_dirty: AtomicBool,
+    /// My words (FR-4.2) live in their own file, with their own load outcome and read-only rule.
+    my_words: Mutex<MyWords>,
+    my_words_outcome: Mutex<LoadOutcome>,
+    my_words_read_only: bool,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A load outcome for the UI. A recovery is reported only once.
+fn take_once(outcome: &Mutex<LoadOutcome>) -> LoadOutcome {
+    let mut outcome = lock(outcome);
+    let current = *outcome;
+    if current == LoadOutcome::Recovered {
+        *outcome = LoadOutcome::Loaded;
+    }
+    current
+}
+
 impl AppState {
     fn new(
         dir: PathBuf,
-        settings: Settings,
-        outcome: LoadOutcome,
+        (settings, outcome): (Settings, LoadOutcome),
         packs: Vec<packs::Pack>,
+        (my_words, my_words_outcome): (MyWords, LoadOutcome),
     ) -> Self {
         Self {
             dir,
@@ -50,6 +68,9 @@ impl AppState {
             outcome: Mutex::new(outcome),
             read_only: outcome == LoadOutcome::Unavailable,
             tab_dirty: AtomicBool::new(false),
+            my_words: Mutex::new(my_words),
+            my_words_outcome: Mutex::new(my_words_outcome),
+            my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
         }
     }
 
@@ -65,14 +86,35 @@ impl AppState {
         i18n::current(lock(&self.settings).ui.language)
     }
 
-    /// The load outcome for the UI. A recovery is reported only once.
+    /// The settings' load outcome for the UI. A recovery is reported only once.
     fn take_outcome(&self) -> LoadOutcome {
-        let mut outcome = lock(&self.outcome);
-        let current = *outcome;
-        if current == LoadOutcome::Recovered {
-            *outcome = LoadOutcome::Loaded;
+        take_once(&self.outcome)
+    }
+
+    /// My words' load outcome for the Words tab. A recovery is reported only once.
+    fn take_my_words_outcome(&self) -> LoadOutcome {
+        take_once(&self.my_words_outcome)
+    }
+
+    fn with_my_words<T>(&self, read: impl FnOnce(&MyWords) -> T) -> T {
+        read(&lock(&self.my_words))
+    }
+
+    /// Like [`Self::update`], for My words and their own file.
+    fn update_my_words<T, E: ToString>(
+        &self,
+        change: impl FnOnce(&mut MyWords) -> Result<T, E>,
+    ) -> Result<T, String> {
+        let mut current = lock(&self.my_words);
+        let mut next = current.clone();
+        let result = change(&mut next).map_err(|error| error.to_string())?;
+        if next != *current {
+            if !self.my_words_read_only {
+                my_words::save(&self.dir, &next).map_err(|error| error.to_string())?;
+            }
+            *current = next;
         }
-        current
+        Ok(result)
     }
 
     /// Applies a change under the lock and writes the result if anything changed, unless the file
@@ -141,7 +183,10 @@ pub fn run() {
             commands::open_language_settings,
             commands::convert_text,
             commands::get_packs,
-            commands::set_pack_enabled
+            commands::set_pack_enabled,
+            commands::get_my_words,
+            commands::add_my_word,
+            commands::remove_my_word
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -167,8 +212,10 @@ pub fn run() {
                 .resource_dir()
                 .map(|dir| packs::load(&dir.join("packs")))
                 .unwrap_or_default();
+            // A missing file is an empty list; nothing is written until a word is added.
+            let my_words = my_words::load(&dir);
             let lang = i18n::current(settings.ui.language);
-            app.manage(AppState::new(dir, settings, outcome, packs));
+            app.manage(AppState::new(dir, (settings, outcome), packs, my_words));
             tray::create(app.handle(), lang)?;
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).

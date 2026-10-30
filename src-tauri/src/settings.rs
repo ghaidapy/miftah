@@ -1,17 +1,24 @@
 //! User settings: one versioned JSON file, written atomically and only when something changes.
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 
 use miftah_core::keymap::Overrides;
 use serde::{Deserialize, Serialize};
 
+pub use crate::store::LoadOutcome;
+use crate::store::{self, Files, Versioned};
+
 pub const FILE_NAME: &str = "settings.json";
 pub const BACKUP_NAME: &str = "settings.bak.json";
 const TEMP_NAME: &str = "settings.json.tmp";
 pub const CURRENT_VERSION: u32 = 1;
+const FILES: Files = Files {
+    name: FILE_NAME,
+    backup: BACKUP_NAME,
+    temp: TEMP_NAME,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -106,62 +113,28 @@ impl Default for Settings {
     }
 }
 
-/// How loading went, so the app can react: open the window on first run, explain a recovery.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum LoadOutcome {
-    Loaded,
-    FirstRun,
-    /// The file was damaged or from an unknown version: it was kept as `settings.bak.json` (S80).
-    Recovered,
-    /// The file exists but couldn't be read (for example locked by another program). Defaults are
-    /// used in memory and nothing is saved this session, so the file is never overwritten.
-    Unavailable,
-}
+impl Versioned for Settings {
+    const CURRENT: u32 = CURRENT_VERSION;
 
-/// Loads settings from `dir`. Never fails: problems fall back to defaults with an outcome.
-pub fn load(dir: &Path) -> (Settings, LoadOutcome) {
-    // A crash between writing and renaming can leave the temporary file behind.
-    let _ = fs::remove_file(dir.join(TEMP_NAME));
-    let path = dir.join(FILE_NAME);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return (Settings::default(), LoadOutcome::FirstRun);
-        }
-        Err(_) => return (Settings::default(), LoadOutcome::Unavailable),
-    };
-    // Some editors (Windows PowerShell 5.1, older Notepad) start UTF-8 files with a byte-order
-    // mark; a hand-edited file must still load rather than count as damaged.
-    let parsed = String::from_utf8(bytes).ok().and_then(|text| {
-        serde_json::from_str::<Settings>(text.strip_prefix('\u{feff}').unwrap_or(&text)).ok()
-    });
-    match parsed {
-        Some(settings) if settings.version <= CURRENT_VERSION => (settings, LoadOutcome::Loaded),
-        _ => match fs::rename(&path, dir.join(BACKUP_NAME)) {
-            Ok(()) => (Settings::default(), LoadOutcome::Recovered),
-            // Without a backup the damaged (or newer) file must never be overwritten, so it's
-            // treated like an unreadable one: defaults in memory, nothing saved this session.
-            Err(_) => (Settings::default(), LoadOutcome::Unavailable),
-        },
+    fn version(&self) -> u32 {
+        self.version
     }
 }
 
-/// Writes settings to `dir`: a transient file is flushed to disk, then renamed over the real one,
-/// so neither a crash nor a power cut can leave a half-written `settings.json`.
+/// Loads settings from `dir`. Never fails: problems fall back to defaults with an outcome (S80).
+pub fn load(dir: &Path) -> (Settings, LoadOutcome) {
+    store::load(dir, &FILES)
+}
+
+/// Writes settings to `dir` atomically.
 pub fn save(dir: &Path, settings: &Settings) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    let temp = dir.join(TEMP_NAME);
-    let json = serde_json::to_vec_pretty(settings).map_err(io::Error::other)?;
-    let mut file = fs::File::create(&temp)?;
-    file.write_all(&json)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&temp, dir.join(FILE_NAME))
+    store::save(dir, &FILES, settings)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn temp_dir() -> tempfile::TempDir {
