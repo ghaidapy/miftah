@@ -6,17 +6,17 @@
 //! The rules here are pure and tested with fakes; the Windows calls are in `platform`.
 
 use std::convert::Infallible;
-use std::sync::Mutex;
-use std::sync::atomic::Ordering;
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use miftah_core::auto::{Context, Engine, Key, Replace};
 use miftah_core::convert::{Layout, NoLexicon};
-use miftah_core::keymap::{self, Keymap, Layer, ScanCode};
+use miftah_core::keymap::{self, Layer, ScanCode};
 use tauri::{AppHandle, Manager};
 
 use crate::platform::{self, HookHandle};
-use crate::settings::WordsSettings;
+use crate::settings::Settings;
 use crate::{AppState, keyboard, lock, packs, shortcut};
 
 /// How long the screen gets to show the word before a fix, and the fix after it (ADR 0008).
@@ -60,8 +60,9 @@ pub struct KeyEvent {
     pub extended: bool,
     pub modifiers: Modifiers,
     pub caps_lock: bool,
-    /// The window in front, and its thread's keyboard (Windows' handle).
-    pub window: isize,
+    /// The window in front and the window with the keyboard focus, and the focus window's
+    /// keyboard (Windows' handle).
+    pub windows: (isize, isize),
     pub keyboard: isize,
 }
 
@@ -71,6 +72,9 @@ pub enum HookEvent {
     Key(KeyEvent),
     /// A mouse button went down: the cursor may have moved.
     Click,
+    /// A key another program sent (an on-screen keyboard, a password manager's auto-type): what
+    /// it types can't be followed.
+    Sent,
 }
 
 /// What a key press means for the word being typed (F7).
@@ -85,11 +89,13 @@ enum Step {
 
 /// F7, for a key press: modifiers pass; any other key with Ctrl, Alt or Win held is a shortcut
 /// and ends the word, and so do keys outside the key map (Enter, Tab, arrows and the like). With
-/// Caps Lock on a letter's case isn't known, so the word is skipped.
+/// Caps Lock on a letter's case isn't known, so the word is skipped; pressing it ends the word,
+/// as Windows may report its new state a key late.
 fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
     let modifiers = event.modifiers;
     match event.kind {
-        KeyKind::Modifier | KeyKind::CapsLock => Step::Pass,
+        KeyKind::Modifier => Step::Pass,
+        KeyKind::CapsLock => Step::Reset,
         _ if modifiers.ctrl || modifiers.alt || modifiers.win => Step::Reset,
         KeyKind::Backspace => Step::Backspace,
         KeyKind::Space => Step::Space,
@@ -122,7 +128,8 @@ pub struct Fix {
 
 /// What carrying out a fix needs from Windows (ADR 0008). Implemented in `platform`; a fake here.
 pub trait Screen {
-    /// Up to `chars` characters before the caret, when the caret isn't a selection.
+    /// The `chars` characters before the caret, or fewer at the start of the text; `None` when
+    /// they can't be read or text is selected. A read that hangs ends at UI Automation's timeout.
     fn before_caret(&self, chars: usize) -> Option<String>;
     /// Asks the app in front to switch to `keyboard`, and waits until its focus window's thread
     /// has it.
@@ -179,10 +186,7 @@ pub fn carry_out(
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending.
-    if !still_last() {
-        return Err(Stop::KeyPressed);
-    }
+    // Checked right before sending; a key pressed since, last, so that no key can come in between.
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
     }
@@ -192,15 +196,22 @@ pub fn carry_out(
     if screen.caps_lock() {
         return Err(Stop::CapsLock);
     }
+    if !still_last() {
+        return Err(Stop::KeyPressed);
+    }
     if !screen.send(replace.erase(), &replace.keys, fix.keyboard) {
         return Err(Stop::SendFailed);
     }
-    // Checked after: the new word shows.
-    let text_len = replace.text.chars().count();
+    // Checked after: the new word shows at a word start. Once the user types on, the screen can't
+    // show it any more; the keys went out in one batch before theirs, so the fix stands.
+    let after_len = replace.text.chars().count() + 1;
     wait_for(screen, || {
+        if !still_last() {
+            return Some(());
+        }
         screen
-            .before_caret(text_len)
-            .filter(|after| ends_with(after, &replace.text))
+            .before_caret(after_len)
+            .filter(|after| shows_word(after, &replace.text))
             .map(|_| ())
     })
     .ok_or(Stop::ResultDiffers)
@@ -255,6 +266,9 @@ fn ends_with(text: &str, tail: &str) -> bool {
 #[derive(Default)]
 pub struct Auto {
     engine: Mutex<Engine>,
+    /// What the hook decides with, while it runs: built on the thread that changes the settings,
+    /// so the hook itself never reads the settings, the registry or the word packs' letters.
+    cache: Mutex<Option<Arc<Cache>>>,
     /// The keyboard hook, while it runs.
     hook: Mutex<Option<HookHandle>>,
 }
@@ -279,73 +293,93 @@ pub fn apply(app: &AppHandle) {
         return;
     }
     if wanted {
+        *lock(&state.auto.cache) = Some(Arc::new(Cache::new(&state, &settings)));
         let handle = app.clone();
-        let mut cache = Cache::default();
+        let mut windows = (0, 0);
         *hook = platform::start_hook(Box::new(move |event| {
-            on_event(&handle, &mut cache, event);
+            // A panic must not reach Windows, which would end Miftah: the word is dropped (S83).
+            let handled =
+                panic::catch_unwind(AssertUnwindSafe(|| on_event(&handle, &mut windows, event)));
+            if handled.is_err()
+                && let Some(state) = handle.try_state::<AppState>()
+            {
+                state.auto.reset();
+            }
         }));
     } else {
         // Dropping the handle removes the hook and ends its thread.
         *hook = None;
         lock(&state.auto.engine).reset();
     }
+    if hook.is_none() {
+        *lock(&state.auto.cache) = None;
+    }
 }
 
-/// What the hook needs for each decision, rebuilt only when the settings change.
-#[derive(Default)]
+/// Rebuilds what the hook decides with after the settings changed to `settings`, while the hook
+/// runs. Called with the settings locked, so rebuilds land in the order of the changes.
+pub fn refresh(state: &AppState, settings: &Settings) {
+    let hook = lock(&state.auto.hook);
+    if hook.is_some() {
+        *lock(&state.auto.cache) = Some(Arc::new(Cache::new(state, settings)));
+    }
+}
+
+/// What the hook decides with.
 struct Cache {
-    generation: Option<u64>,
-    window: isize,
+    /// The pair's keyboards (Windows' handles), and the keys as Windows types them on each: what
+    /// reached the screen (ADR 0008), without the user's edits.
     pair: [isize; 2],
-    keymaps: Option<[Keymap; 2]>,
     layouts: Option<[Layout; 2]>,
-    words: WordsSettings,
+    /// The word pack each keyboard's words are looked up in, as its place in the packs.
+    lexicons: [Option<usize>; 2],
     shortest: usize,
 }
 
 impl Cache {
-    fn refresh(&mut self, state: &AppState) {
-        let generation = state.generation.load(Ordering::Acquire);
-        if self.generation == Some(generation) {
-            return;
-        }
-        self.generation = Some(generation);
-        let settings = state.settings();
+    fn new(state: &AppState, settings: &Settings) -> Self {
         let installed = platform::installed_layouts();
-        // The keys as Windows types them: what reached the screen (ADR 0008), without the
-        // user's edits.
         let chosen = keyboard::handles(&settings.keyboard, &installed).ok();
-        self.pair = chosen.unwrap_or_default();
         let keymaps =
             chosen.map(|pair| pair.map(|hkl| platform::detect_keymap(hkl, keymap::scan_codes())));
-        self.layouts = keymaps.clone().map(|maps| maps.map(Layout::new));
-        self.keymaps = keymaps;
-        self.words = settings.words;
-        self.shortest = usize::from(settings.auto.shortest);
+        let lexicons = keymaps.as_ref().map_or([None; 2], |keymaps| {
+            keymaps
+                .each_ref()
+                .map(|keymap| packs::lexicon_index(&state.packs, keymap, &settings.words))
+        });
+        Self {
+            pair: chosen.unwrap_or_default(),
+            layouts: keymaps.map(|keymaps| keymaps.map(Layout::new)),
+            lexicons,
+            shortest: usize::from(settings.auto.shortest),
+        }
     }
 }
 
 /// The hook's handler: runs on the hook's thread for every key and click, and must return fast.
-/// Modifier keys return at once; the word lists are only looked at for Space and Backspace.
-fn on_event(app: &AppHandle, cache: &mut Cache, event: HookEvent) {
+/// It locks nothing that's held for longer than a moment; the word lists are only looked at for
+/// Space and Backspace. `windows` are those of the last key.
+fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
     let HookEvent::Key(key) = event else {
-        lock(&state.auto.engine).reset();
+        state.auto.reset();
         return;
     };
-    cache.refresh(&state);
+    let Some(cache) = lock(&state.auto.cache).clone() else {
+        return;
+    };
     let step = classify(&key, cache.pair);
     if step == Step::Pass {
         return;
     }
     let mut engine = lock(&state.auto.engine);
-    if key.window != cache.window {
-        cache.window = key.window;
+    if key.windows != *windows {
+        *windows = key.windows;
         engine.reset();
     }
-    let (Some(layouts), Some(keymaps)) = (&cache.layouts, &cache.keymaps) else {
+    let Some(layouts) = &cache.layouts else {
         engine.reset();
         return;
     };
@@ -356,8 +390,10 @@ fn on_event(app: &AppHandle, cache: &mut Cache, event: HookEvent) {
         Step::Backspace | Step::Space => {
             let my_words = state.my_words();
             let keep = |word: &str| my_words.contains(word);
-            let lexicons = [&keymaps[0], &keymaps[1]].map(|keymap| {
-                packs::lexicon_for(&state.packs, keymap, &cache.words).unwrap_or(&NoLexicon)
+            let lexicons = cache.lexicons.map(|index| {
+                index
+                    .and_then(|index| packs::lexicon_at(&state.packs, index))
+                    .unwrap_or(&NoLexicon)
             });
             let context = Context {
                 layouts,
@@ -379,7 +415,7 @@ fn on_event(app: &AppHandle, cache: &mut Cache, event: HookEvent) {
             }
             let fix = Fix {
                 keyboard: cache.pair[replace.layout],
-                windows: platform::front_windows(),
+                windows: key.windows,
                 replace,
             };
             drop(engine);
@@ -388,7 +424,8 @@ fn on_event(app: &AppHandle, cache: &mut Cache, event: HookEvent) {
     }
 }
 
-/// Carries out a fix on the worker thread; whatever stops it resets the engine.
+/// Carries out a fix on the worker thread. Whatever stops it makes the engine drop that word; a
+/// word typed after it is kept.
 pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -405,7 +442,7 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
                 let _ = state.update_my_words(|list| Ok::<_, Infallible>(list.remove(word)));
             }
         }
-        Err(_) => lock(&state.auto.engine).reset(),
+        Err(_) => lock(&state.auto.engine).abandon(word),
     }
 }
 
@@ -425,7 +462,7 @@ mod tests {
             extended: false,
             modifiers: Modifiers::default(),
             caps_lock: false,
-            window: 1,
+            windows: (1, 2),
             keyboard: US,
         }
     }
@@ -463,6 +500,11 @@ mod tests {
             )
         );
         assert_eq!(classify(&press(KeyKind::Modifier, 0x1D), pair), Step::Pass);
+        assert_eq!(
+            classify(&press(KeyKind::CapsLock, 0x3A), pair),
+            Step::Reset,
+            "its new state may show a key late"
+        );
         assert_eq!(
             classify(&press(KeyKind::Backspace, 0x0E), pair),
             Step::Backspace
@@ -662,13 +704,41 @@ mod tests {
     }
 
     #[test]
-    fn s49_a_fix_that_doesnt_show_stops_there() {
-        let mut screen = Fake::new();
-        screen.after = "x مرح".to_owned();
+    fn s49_a_key_during_the_switch_stops_the_fix_last_thing_before_sending() {
+        let screen = Fake::new();
+        // True while the screen is checked; a key arrives while the keyboard switches.
+        let checks = std::cell::Cell::new(0);
+        let still_last = || {
+            checks.set(checks.get() + 1);
+            checks.get() == 1
+        };
         assert_eq!(
-            carry_out(&screen, &fix(), &|| true),
-            Err(Stop::ResultDiffers)
+            carry_out(&screen, &fix(), &still_last),
+            Err(Stop::KeyPressed)
         );
+        assert!(screen.sent.borrow().is_empty());
+    }
+
+    #[test]
+    fn s49_a_fix_that_doesnt_show_stops_there() {
+        for after in ["x مرح", "xمرحبا "] {
+            let mut screen = Fake::new();
+            screen.after = after.to_owned();
+            assert_eq!(
+                carry_out(&screen, &fix(), &|| true),
+                Err(Stop::ResultDiffers),
+                "{after}"
+            );
+        }
+    }
+
+    #[test]
+    fn typing_on_after_a_fix_ends_the_check_after_it() {
+        let mut screen = Fake::new();
+        screen.after = "x مرحبا ك".to_owned();
+        let sent = || screen.sent.borrow().is_empty();
+        assert_eq!(carry_out(&screen, &fix(), &sent), Ok(()));
+        assert_eq!(screen.sent.borrow().len(), 1);
     }
 
     #[test]

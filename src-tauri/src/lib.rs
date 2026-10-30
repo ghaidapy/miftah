@@ -17,7 +17,7 @@ mod tray;
 mod window;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use miftah_core::my_words::MyWords;
@@ -41,14 +41,15 @@ pub struct AppState {
     /// My words (FR-4.2) live in their own file, with their own load outcome and read-only rule.
     /// Readers take a snapshot, so a long conversion never holds up adding or removing a word.
     my_words: Mutex<Arc<MyWords>>,
+    /// Held while My words change and are written, one change at a time. The snapshot lock above
+    /// is only taken for an instant, so the keyboard hook never waits for the disk.
+    my_words_change: Mutex<()>,
     my_words_outcome: Mutex<LoadOutcome>,
     my_words_read_only: bool,
     /// The conversion shortcut (FR-5.1).
     shortcut: shortcut::Shortcut,
     /// Auto mode (FR-8.3).
     auto: auto::Auto,
-    /// Counts settings changes, so the keyboard hook rebuilds what it keeps only when needed.
-    generation: AtomicU64,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,11 +81,11 @@ impl AppState {
             read_only: outcome == LoadOutcome::Unavailable,
             tab_dirty: AtomicBool::new(false),
             my_words: Mutex::new(Arc::new(my_words)),
+            my_words_change: Mutex::new(()),
             my_words_outcome: Mutex::new(my_words_outcome),
             my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
             shortcut: shortcut::Shortcut::default(),
             auto: auto::Auto::default(),
-            generation: AtomicU64::new(0),
         }
     }
 
@@ -93,8 +94,9 @@ impl AppState {
     }
 
     fn replace(&self, settings: Settings) {
-        *lock(&self.settings) = settings;
-        self.generation.fetch_add(1, Ordering::AcqRel);
+        let mut current = lock(&self.settings);
+        *current = settings;
+        auto::refresh(self, &current);
     }
 
     fn lang(&self) -> i18n::Lang {
@@ -121,14 +123,15 @@ impl AppState {
         &self,
         change: impl FnOnce(&mut MyWords) -> Result<T, E>,
     ) -> Result<T, String> {
-        let mut current = lock(&self.my_words);
+        let _changing = lock(&self.my_words_change);
+        let current = self.my_words();
         let mut next = MyWords::clone(&current);
         let result = change(&mut next).map_err(|error| error.to_string())?;
-        if next != **current {
+        if next != *current {
             if !self.my_words_read_only {
                 my_words::save(&self.dir, &next).map_err(|error| error.to_string())?;
             }
-            *current = Arc::new(next);
+            *lock(&self.my_words) = Arc::new(next);
         }
         Ok(result)
     }
@@ -148,7 +151,7 @@ impl AppState {
                 self.tab_dirty.store(false, Ordering::Relaxed);
             }
             *current = next;
-            self.generation.fetch_add(1, Ordering::AcqRel);
+            auto::refresh(self, &current);
         }
         Ok(result)
     }

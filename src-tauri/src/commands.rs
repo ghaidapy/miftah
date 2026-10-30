@@ -20,7 +20,7 @@ use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
 use crate::settings::{self, AutoSettings, ConvertSettings, LoadOutcome, Settings, UiSettings};
 use crate::shortcut::{self, Notice};
-use crate::{AppState, auto, digits};
+use crate::{AppState, auto, digits, lock};
 use crate::{tray, window};
 
 #[derive(Serialize)]
@@ -400,13 +400,13 @@ pub fn remove_my_word(state: State<'_, AppState>, word: String) -> Result<MyWord
     Ok(my_words_view(&state))
 }
 
-/// Remembers the open tab in memory only; it's written once, when the window closes.
+/// Remembers the open tab in memory only; it's written once, when the window closes. Nothing else
+/// depends on the tab, so nothing is rebuilt for it.
 #[tauri::command]
 pub fn remember_tab(state: State<'_, AppState>, tab: String) {
-    let mut settings = state.settings();
+    let mut settings = lock(&state.settings);
     if settings.ui.last_tab != tab {
         settings.ui.last_tab = tab;
-        state.replace(settings);
         state.tab_dirty.store(true, Ordering::Relaxed);
     }
 }

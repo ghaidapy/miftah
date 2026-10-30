@@ -24,7 +24,7 @@ pub mod desktop;
 mod hook;
 
 pub use delayed::{current_thread, wait_for_press, wake};
-pub use desktop::{front_windows, paste_app_in_front};
+pub use desktop::paste_app_in_front;
 pub use hook::{HookHandle, start_hook};
 
 const LAYOUTS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";

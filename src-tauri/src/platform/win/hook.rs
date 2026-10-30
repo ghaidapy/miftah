@@ -16,13 +16,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-    HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
-    MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetWindowsHookExW,
-    TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN,
-    WM_MBUTTONDOWN, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN,
+    HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, PM_NOREMOVE,
+    PeekMessageW, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_QUIT,
+    WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN,
 };
 
-use super::desktop::{focus_window, is_down};
+use super::desktop::{SENT_BY_MIFTAH, focus_window, is_down};
 use crate::auto::{HookEvent, KeyEvent, KeyKind, Modifiers};
 
 /// What runs for every event, on the hook's thread.
@@ -118,9 +118,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         // SAFETY: for HC_ACTION the system passes a valid KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         let pressed = matches!(u32::try_from(wparam.0), Ok(WM_KEYDOWN | WM_SYSKEYDOWN));
-        // Keys Miftah (or another program) sends aren't typing.
+        // Keys Miftah sends aren't typing; keys another program sends can't be followed.
         if pressed && !info.flags.contains(LLKHF_INJECTED) {
             dispatch(HookEvent::Key(key_event(info)));
+        } else if pressed && info.dwExtraInfo != SENT_BY_MIFTAH {
+            dispatch(HookEvent::Sent);
         }
     }
     // SAFETY: every event goes on to the next hook unchanged.
@@ -129,13 +131,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if u32::try_from(code).is_ok_and(|code| code == HC_ACTION) {
-        // SAFETY: for HC_ACTION the system passes a valid MSLLHOOKSTRUCT.
-        let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+        // Any click, a program's too (Miftah sends none): the cursor may have moved.
         let click = matches!(
             u32::try_from(wparam.0),
             Ok(WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN)
         );
-        if click && info.flags & LLMHF_INJECTED == 0 {
+        if click {
             dispatch(HookEvent::Click);
         }
     }
@@ -154,12 +155,12 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
         _ => KeyKind::Other,
     };
     // SAFETY: plain queries.
-    let (window, keyboard, caps_lock) = unsafe {
+    let (windows, keyboard, caps_lock) = unsafe {
         let window = GetForegroundWindow();
         let focus = focus_window().unwrap_or(window);
         let thread = GetWindowThreadProcessId(focus, None);
         (
-            window.0 as isize,
+            (window.0 as isize, focus.0 as isize),
             GetKeyboardLayout(thread).0 as isize,
             GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0,
         )
@@ -175,7 +176,7 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
             win: is_down(VK_LWIN) || is_down(VK_RWIN),
         },
         caps_lock,
-        window,
+        windows,
         keyboard,
     }
 }

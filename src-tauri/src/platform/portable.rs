@@ -71,10 +71,6 @@ pub fn start_hook(_handler: Box<dyn FnMut(crate::auto::HookEvent) + Send>) -> Op
     None
 }
 
-pub fn front_windows() -> (isize, isize) {
-    (0, 0)
-}
-
 pub fn paste_app_in_front() -> bool {
     false
 }
