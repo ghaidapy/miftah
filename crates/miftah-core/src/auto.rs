@@ -37,9 +37,9 @@ pub struct Context<'a> {
 /// `text` is what that types, space included.
 ///
 /// The app checks `expect` against the screen first. When they differ (an app's autocorrect
-/// changed the word, say) it applies nothing, My words included, and calls [`Engine::reset`]. Right
-/// before sending anything it also checks [`Engine::last_word`] is still `word`: a key typed in
-/// between means the cursor moved on.
+/// changed the word, say) it applies nothing, My words included, and calls [`Engine::abandon`].
+/// Right before sending anything it also checks [`Engine::last_word`] is still `word`: a key typed
+/// in between means the cursor moved on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replace {
     /// Which word this is about, for [`Engine::last_word`].

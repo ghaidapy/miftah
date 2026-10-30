@@ -43,7 +43,8 @@ vi.mock("./ipc", () => ({
 vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
-const { app, loadApp, selectTab, setAuto, setOn, updateUi } = await import("./app.svelte");
+const { app, chooseAuto, loadApp, selectTab, setAuto, setOn, updateUi } =
+  await import("./app.svelte");
 
 beforeEach(async () => {
   ipc.setUiSettings.mockReset();
@@ -139,14 +140,17 @@ describe("updateUi", () => {
     expect(app.auto.enabled).toBe(false);
   });
 
-  it("a failed Auto mode change keeps the stored choice and says so", async () => {
+  it("a refused Auto mode choice shows the stored one again and says so", async () => {
     await loadApp();
-    const before = app.auto;
     ipc.setAutoSettings.mockRejectedValueOnce(new Error("disk full"));
-    await setAuto({ enabled: true });
+    const select = { value: "auto" };
+    await chooseAuto(select, { enabled: true }, (auto) => (auto.enabled ? "auto" : "manual"));
+    expect(select.value).toBe("manual");
     expect(app.auto.enabled).toBe(false);
-    expect(app.auto).not.toBe(before);
     expect(app.saveError).toContain("disk full");
+
+    await chooseAuto(select, { shortest: 3 }, (auto) => String(auto.shortest));
+    expect(select.value).toBe("3");
   });
 
   it("a failed switch keeps the state and says so", async () => {
