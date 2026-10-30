@@ -66,7 +66,7 @@ flowchart TD
   CFG -->|missing| DEF["Create defaults: Manual mode, Ctrl+Alt+Space"] --> PACKS
   CFG -->|corrupt| BAK["Keep a copy as settings.bak.json, load defaults, show a notice"] --> PACKS
   CFG -->|valid| PACKS["Memory-map the word packs"]
-  PACKS --> HK["Register the shortcut"]
+  PACKS --> HK["Register the shortcut, unless Miftah was turned off"]
   HK --> HKOK{"Registered?"}
   HKOK -->|no| HKWARN["Tray badge + Home message: shortcut taken, pick another"] --> MODE
   HKOK -->|yes| MODE{"Mode = Auto?"}

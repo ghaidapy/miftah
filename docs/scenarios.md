@@ -43,17 +43,19 @@ Flows are in [flows.md](flows.md).
 | S28 | Add or remove a word in My words, then restart Miftah                    | The list comes back as you left it. `my-words.json` is written only when the list changes; a damaged one is kept as `my-words.bak.json` and the Words tab says so.         | U M |
 | S29 | Select text in Windows Terminal, Git Bash, PuTTY or a console → shortcut | Nothing is sent (no Ctrl+C, which would stop a running program); Miftah's window explains it doesn't convert in terminals.                                                 | U M |
 
-## C · Custom shortcut and Convert settings
+## C · Shortcut, on/off and Convert settings
 
-| ID  | Given → When                                                 | Then                                                                                                                | By  |
-| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --- |
-| S30 | Home → Change → press Ctrl+Shift+K                           | Saved and working immediately. The old shortcut is freed.                                                           | U M |
-| S31 | Pick a shortcut another app already uses                     | "Windows or another app already uses this shortcut." Nothing is saved; the old one works again once recording ends. | U M |
-| S32 | Press K alone, or Shift+K                                    | "Add Ctrl, Alt or Win." Nothing is saved. (Shift alone would take a capital letter from every app.)                 | U   |
-| S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                                                                         | U M |
-| S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                                                                             | U M |
-| S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default.                                                    | U M |
-| S36 | Pick Ctrl+V, Alt+F4 or Ctrl+Z                                | Refused with its reason: Miftah sends it itself, Windows needs it, or apps use it everywhere. Nothing is saved.     | U   |
+| ID  | Given → When                                                 | Then                                                                                                                                 | By  |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| S30 | Home → Change → press Ctrl+Shift+K                           | Saved and working immediately. The old shortcut is freed.                                                                            | U M |
+| S31 | Pick a shortcut another app already uses                     | "Windows or another app already uses this shortcut." Nothing is saved; the old one works again once recording ends.                  | U M |
+| S32 | Press K alone, or Shift+K                                    | "Add Ctrl, Alt or Win." Nothing is saved. (Shift alone would take a capital letter from every app.)                                  | U   |
+| S33 | Press Esc while recording                                    | Cancelled. Nothing changes.                                                                                                          | U M |
+| S34 | Reset to default                                             | Back to Ctrl+Alt+Space.                                                                                                              | U M |
+| S35 | Convert tab → Switch keyboard after converting off, then S10 | It becomes `مرحبا`; the keyboard stays as it was. On by default.                                                                     | U M |
+| S36 | Pick Ctrl+V, Alt+F4 or Ctrl+Z                                | Refused with its reason: Miftah sends it itself, Windows needs it, or apps use it everywhere. Nothing is saved.                      | U   |
+| S37 | Home → turn Miftah off                                       | The shortcut does nothing in Miftah and reaches other apps again; Home and the tray say Miftah is off. On again: the shortcut works. | U M |
+| S38 | Tray → Pause Miftah, then Resume Miftah                      | Home's switch follows at once. The choice is kept after a restart.                                                                   | M   |
 
 ## D · Auto mode (opt-in)
 
