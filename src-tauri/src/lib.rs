@@ -2,6 +2,7 @@
 //! logic in `miftah-core`.
 
 mod commands;
+mod digits;
 mod i18n;
 mod keyboard;
 mod manual;

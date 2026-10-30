@@ -27,8 +27,13 @@ pub struct InstalledLayout {
     pub id: String,
     /// The layout's name as Windows lists it, e.g. "Arabic (101)".
     pub name: String,
-    /// The language tag, e.g. "ar-EG".
+    /// The language Windows lists the layout under, e.g. "ar-EG". The US keyboard can be listed
+    /// under Arabic.
     pub locale: String,
+    /// The language the layout itself is made for, from its id: "en-US" for the US keyboard
+    /// whatever it's listed under.
+    #[serde(skip)]
+    pub layout_locale: String,
     /// Windows' handle for the layout. Not stable across restarts, so never stored.
     #[serde(skip)]
     pub hkl: isize,

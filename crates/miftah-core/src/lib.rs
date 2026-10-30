@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod convert;
+pub mod digits;
 pub mod keymap;
 pub mod lexicon;
 pub mod my_words;

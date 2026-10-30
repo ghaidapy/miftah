@@ -17,9 +17,11 @@ export async function convertText(text: string): Promise<ConvertView> {
 export interface ConvertSettings {
   /** After the shortcut converts text, the app's keyboard switches to the result's language. */
   switchKeyboard: boolean;
+  /** Numbers follow the converted text: 2026 ⇄ ٢٠٢٦ (FR-7). Off by default. */
+  swapNumbers: boolean;
 }
 
-let sample: ConvertSettings = { switchKeyboard: true };
+let sample: ConvertSettings = { switchKeyboard: true, swapNumbers: false };
 
 export async function getConvertSettings(): Promise<ConvertSettings> {
   return isTauri() ? invoke<ConvertSettings>("get_convert_settings") : sample;

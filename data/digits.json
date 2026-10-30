@@ -1,0 +1,16 @@
+{
+  "description": "How numbers are written when Convert numbers is on (FR-7, S18): converted text writes its digits the way the language of the keyboard it was converted into does, and digits of every system listed here are read. Languages are language tags as Windows names a keyboard's language; the most specific match wins (ku-Arab before ku), and languages not listed write the default system.",
+  "systems": {
+    "western": "0123456789",
+    "arabicIndic": "٠١٢٣٤٥٦٧٨٩",
+    "persian": "۰۱۲۳۴۵۶۷۸۹"
+  },
+  "languages": {
+    "ar": "arabicIndic",
+    "fa": "persian",
+    "ku-Arab": "arabicIndic",
+    "ps": "persian",
+    "ur": "persian"
+  },
+  "default": "western"
+}

@@ -14,13 +14,13 @@ use miftah_core::my_words;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use crate::AppState;
 use crate::i18n::{self, Lang};
 use crate::keyboard::{self, KeyboardError, KeyboardView};
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
 use crate::settings::{self, ConvertSettings, LoadOutcome, Settings, UiSettings};
 use crate::shortcut::{self, Notice};
+use crate::{AppState, digits};
 use crate::{tray, window};
 
 #[derive(Serialize)]
@@ -270,6 +270,22 @@ pub fn converter_from<'s>(
         packs::lexicon_for(&state.packs, keymap, &settings.words).unwrap_or(&NoLexicon)
     });
     let layouts = keymaps.map(convert::Layout::new);
+    // Numbers follow the converted text when that's on (FR-7).
+    let layouts = if settings.convert.swap_numbers {
+        let [first, second] = layouts;
+        let [first_language, second_language] = keyboard::locales(&settings.keyboard, installed)?;
+        let numbered = |layout: convert::Layout, language: &str| match digits::for_locale(language)
+        {
+            Some(digits) => layout.with_digits(digits),
+            None => layout,
+        };
+        [
+            numbered(first, &first_language),
+            numbered(second, &second_language),
+        ]
+    } else {
+        layouts
+    };
     let mine = state.my_words();
     Ok(move |text: &str| {
         convert::convert_keeping(text, &layouts, lexicons, &|token| mine.contains(token))

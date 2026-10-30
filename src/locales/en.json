@@ -152,6 +152,10 @@
     "switchKeyboard": {
       "label": "Switch keyboard after converting",
       "description": "After the shortcut converts text, your keyboard changes to that text's language, so you keep typing in it."
+    },
+    "swapNumbers": {
+      "label": "Convert numbers (123 ⇄ ١٢٣)",
+      "description": "Numbers follow the converted text: written ١٢٣ when it becomes Arabic, and 123 when it becomes English. Off: they stay as typed."
     }
   },
   "general": {
