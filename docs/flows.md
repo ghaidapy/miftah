@@ -249,6 +249,7 @@ flowchart TD
   CHK -->|no| RSET(["Do nothing, start over (reset)"])
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
   PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
+  OFFER -->|"an earlier paste is still being put back"| RSET
   OFFER --> REP{"Right before sending: no key since, same window and focus, no modifier down?"}
   REP -->|no| BACK(["Put the clipboard back, do nothing, reset"])
   REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
@@ -277,7 +278,7 @@ flowchart TD
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Carried out with F8's checks and steps (ADR 0008). Remember: changed by shortcut"]
+  UNDO --> T["Carried out with F8's checks and steps (ADR 0008), once the shortcut's keys are released. Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
