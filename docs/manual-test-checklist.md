@@ -42,7 +42,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 ## E · Interface
 
-- [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri
+- [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri, Words tab counts in
+      Arabic-Indic digits (١٥٠٬٠٠٠)
 - [ ] S51 Keyboard tab keeps physical key order in Arabic
 - [ ] S52 Language = System follows the Windows display language
 - [ ] S53 Light, Dark and System themes switch instantly

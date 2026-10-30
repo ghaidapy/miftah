@@ -65,18 +65,18 @@ Flows are in [flows.md](flows.md).
 
 ## E · Interface
 
-| ID  | Given → When                        | Then                                                                                  | By  |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------- | --- |
-| S50 | General → Language → العربية        | The whole window mirrors right-to-left at once, Arabic text in Calibri, no restart.   | M   |
-| S51 | The Keyboard tab in Arabic          | The key template keeps physical key order.                                            | M   |
-| S52 | Language = System on Arabic Windows | Miftah opens in Arabic.                                                               | M   |
-| S53 | Theme set to Light, Dark or System  | Switches instantly. System follows Windows.                                           | M   |
-| S54 | Turn on a Windows contrast theme    | Contrast colors are used. Icons, borders and focus rings stay visible.                | M   |
-| S55 | Use only the keyboard               | Every tab, control and the recorder is reachable, with a visible focus ring.          | M   |
-| S56 | Narrator on                         | Tab and control names are read in the current language.                               | M   |
-| S57 | Every build                         | Every string exists in both `en.json` and `ar.json`.                                  | U   |
-| S58 | Close the window                    | Miftah stays in the tray. Opening it again returns to the last tab.                   | M   |
-| S59 | Open the Words tab                  | Each word pack shows its name, word count, source and license, with an on/off switch. | M   |
+| ID  | Given → When                        | Then                                                                                                                                                                                                                    | By  |
+| --- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| S50 | General → Language → العربية        | The whole window mirrors right-to-left at once, Arabic text in Calibri, no restart. Counts use Arabic-Indic digits (١٥٠٬٠٠٠); the key template still shows exactly what keys type, and version numbers stay as written. | U M |
+| S51 | The Keyboard tab in Arabic          | The key template keeps physical key order.                                                                                                                                                                              | M   |
+| S52 | Language = System on Arabic Windows | Miftah opens in Arabic.                                                                                                                                                                                                 | M   |
+| S53 | Theme set to Light, Dark or System  | Switches instantly. System follows Windows.                                                                                                                                                                             | M   |
+| S54 | Turn on a Windows contrast theme    | Contrast colors are used. Icons, borders and focus rings stay visible.                                                                                                                                                  | M   |
+| S55 | Use only the keyboard               | Every tab, control and the recorder is reachable, with a visible focus ring.                                                                                                                                            | M   |
+| S56 | Narrator on                         | Tab and control names are read in the current language.                                                                                                                                                                 | M   |
+| S57 | Every build                         | Every string exists in both `en.json` and `ar.json`.                                                                                                                                                                    | U   |
+| S58 | Close the window                    | Miftah stays in the tray. Opening it again returns to the last tab.                                                                                                                                                     | M   |
+| S59 | Open the Words tab                  | Each word pack shows its name, word count, source and license, with an on/off switch.                                                                                                                                   | M   |
 
 ## F · Performance and privacy
 

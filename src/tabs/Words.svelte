@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
-  import { currentLang, t } from "../lib/i18n.svelte";
+  import { currentLang, formatNumber, t } from "../lib/i18n.svelte";
   import { getPacks, type PackView, setPackEnabled } from "../lib/words";
 
   // The word packs Miftah uses to settle ambiguous readings (FR-4), each with its source.
@@ -39,7 +39,7 @@
   function details(pack: PackView): string {
     if (pack.problem) return t(`words.problem.${pack.problem}`);
     return t("words.details", {
-      count: new Intl.NumberFormat(currentLang()).format(pack.words ?? 0),
+      count: formatNumber(pack.words ?? 0),
       source: pack.source.name,
       author: pack.source.author,
       license: pack.source.license,

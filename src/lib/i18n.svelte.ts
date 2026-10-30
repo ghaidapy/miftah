@@ -32,6 +32,15 @@ export function t(key: string, vars: Record<string, string> = {}): string {
 
 export const currentLang = (): Lang => current;
 
+/**
+ * A number in the digits the language's locale file names (`format.numberingSystem`): ١٥٠٬٠٠٠ in
+ * Arabic. Text a key types is never formatted, so the Keyboard tab shows exactly what it types.
+ */
+export function formatNumber(value: number, lang: Lang = current): string {
+  const digits = lookup(lang, "format.numberingSystem") ?? "latn";
+  return new Intl.NumberFormat(`${lang}-u-nu-${digits}`).format(value);
+}
+
 /** Switches the interface language; Arabic mirrors the whole layout (F10). */
 export function setLang(next: Lang): void {
   current = next;

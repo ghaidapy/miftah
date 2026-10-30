@@ -1,4 +1,7 @@
 {
+  "format": {
+    "numberingSystem": "latn"
+  },
   "app": {
     "name": "Miftah",
     "tagline": "Convert text typed in the wrong keyboard layout."
