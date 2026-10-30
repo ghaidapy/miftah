@@ -61,14 +61,19 @@ lost Shift (`queen`) is counted as a failure above.
     resets.
   - **No marks to delete or write past the first character:** a `Replace` whose `expect` or
     `text` has a combining mark anywhere but its first character isn't carried out, as deleting
-    such text wasn't tested. The word can be converted by selecting it and pressing the shortcut,
-    which pastes over the selection with no Backspaces.
+    such text wasn't tested (a mark first was tested only right after a space, so a word that
+    starts with one counts only there). The engine decides this before it changes any state, so a
+    word it won't touch is simply kept. The word can be converted by selecting it and pressing
+    the shortcut, which pastes over the selection with no Backspaces.
   - **Checked right before any `SendInput`:** the engine's last word is still this one (no key
     came since), the same window and focus window are in front, and no Shift, Ctrl, Alt or Win is
     down. Ctrl or Alt would turn the Backspaces into deleting words or undoing. If anything fails,
-    nothing is sent.
+    nothing is sent. For the shortcut (F9), Miftah first waits until its keys are released, as
+    manual conversion does (ADR 0003, up to 1.5 s), and then checks.
   - **Any key the user presses before then cancels it.** Nothing is held back or replayed on the
     user's behalf.
+  - **Whatever stops a fix resets the engine** (a failed check, a refused switch, a skipped
+    paste), so it never remembers a change that wasn't made.
   - **The waiting and checking run on Miftah's worker thread,** never in the keyboard hook, which
     only tells the engine about each key and returns at once.
 - **Replaying, for most apps:**
@@ -94,9 +99,9 @@ lost Shift (`queen`) is counted as a failure above.
 
 - A fix takes the switch (2 to 28 ms measured) and one `SendInput`; the checks before and after
   can add up to a quarter of a second in a slow app. The clipboard is used only in listed apps.
-- An app that refuses the keyboard switch gets no fix, and the keyboard may still switch late. A
-  fix cancelled by the check right before sending also leaves the keyboard switched and the word
-  as typed. Either way, selecting the word and pressing the shortcut converts it.
+- An app that refuses the keyboard switch gets no fix, and the keyboard may still switch late. When
+  replaying, a fix cancelled by the check right before sending also leaves the keyboard switched
+  and the word as typed. Either way, selecting the word and pressing the shortcut converts it.
 - A word the app changed on Space (Word's AutoCorrect capitalizing a sentence start) usually still
   matches, as case is ignored for Latin; any other change means no fix.
 - An app that drops keystrokes but isn't listed can be left with part of the word; the check
