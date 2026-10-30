@@ -19,6 +19,8 @@ export interface SettingsView {
   keyboardReviewed: boolean;
   keyboardStatus: "ready" | "needTwo" | "missing";
   shortcut: ShortcutView;
+  /** Miftah is turned off (FR-6.2): its shortcut does nothing until it's on again. */
+  paused: boolean;
 }
 
 /** The conversion shortcut (FR-5.1, FR-6): its keys, whether Windows gave it to Miftah, and the
@@ -30,6 +32,7 @@ export interface ShortcutView {
 }
 
 const DEFAULT_KEYS = ["Ctrl", "Alt", "Space"];
+let browserPaused = false;
 let browserShortcut: ShortcutView = {
   keys: DEFAULT_KEYS,
   registered: true,
@@ -69,7 +72,22 @@ export async function getSettings(): Promise<SettingsView> {
     keyboardReviewed: new URLSearchParams(location.search).has("reviewed"),
     keyboardStatus: "ready",
     shortcut: browserShortcut,
+    paused: browserPaused,
   };
+}
+
+/** Turns Miftah off or on; returns the shortcut as it is now. */
+export async function setPaused(paused: boolean): Promise<ShortcutView> {
+  if (isTauri()) return invoke<ShortcutView>("set_paused", { paused });
+  browserPaused = paused;
+  return browserShortcut;
+}
+
+/** Calls `onChange` when the app changed state on its own, such as Pause from the tray. */
+export async function listenForState(onChange: () => void): Promise<void> {
+  if (!isTauri()) return;
+  const { listen } = await import("@tauri-apps/api/event");
+  await listen("state", onChange);
 }
 
 /** Home starts recording a new shortcut: the current one stops working until recording ends. */

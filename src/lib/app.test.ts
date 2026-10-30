@@ -13,6 +13,7 @@ const ipc = vi.hoisted(() => {
       registered: true,
       defaultKeys: ["Ctrl", "Alt", "Space"],
     },
+    paused: false,
   });
   return {
     loaded,
@@ -21,6 +22,8 @@ const ipc = vi.hoisted(() => {
     rememberTab: vi.fn(async () => {}),
     takeNotice: vi.fn(async (): Promise<string | null> => null),
     listenForNotices: vi.fn(async () => {}),
+    listenForState: vi.fn(async () => {}),
+    setPaused: vi.fn(async () => loaded().shortcut),
   };
 });
 
@@ -31,11 +34,13 @@ vi.mock("./ipc", () => ({
   rememberTab: ipc.rememberTab,
   takeNotice: ipc.takeNotice,
   listenForNotices: ipc.listenForNotices,
+  listenForState: ipc.listenForState,
+  setPaused: ipc.setPaused,
 }));
 vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
-const { app, loadApp, selectTab, updateUi } = await import("./app.svelte");
+const { app, loadApp, selectTab, setOn, updateUi } = await import("./app.svelte");
 
 beforeEach(async () => {
   ipc.setUiSettings.mockReset();
@@ -101,5 +106,21 @@ describe("updateUi", () => {
     selectTab("words");
     await pending;
     expect(app.ui.lastTab).toBe("words");
+  });
+
+  it("s37_turning_miftah_off_and_on_follows_the_app", async () => {
+    await setOn(false);
+    expect(ipc.setPaused).toHaveBeenLastCalledWith(true);
+    expect(app.paused).toBe(true);
+    await setOn(true);
+    expect(ipc.setPaused).toHaveBeenLastCalledWith(false);
+    expect(app.paused).toBe(false);
+  });
+
+  it("a failed switch keeps the state and says so", async () => {
+    ipc.setPaused.mockRejectedValueOnce(new Error("disk full"));
+    await setOn(false);
+    expect(app.paused).toBe(false);
+    expect(app.saveError).toContain("disk full");
   });
 });
