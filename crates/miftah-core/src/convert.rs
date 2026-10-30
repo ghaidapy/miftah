@@ -18,6 +18,7 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+use crate::digits::Digits;
 use crate::keymap::{Keymap, Layer, ScanCode};
 
 /// At most this many readings of one word are compared, so even a pathological word stays fast.
@@ -57,6 +58,8 @@ pub struct Layout {
     typeable: HashSet<char>,
     /// The longest output, in characters (2 for لا).
     longest: usize,
+    /// How converted text writes its numbers, when number swapping is on (FR-7).
+    digits: Option<Digits>,
 }
 
 impl Layout {
@@ -83,7 +86,15 @@ impl Layout {
             reverse,
             typeable,
             longest,
+            digits: None,
         }
+    }
+
+    /// Text converted into this keyboard writes its numbers with `digits` (FR-7).
+    #[must_use]
+    pub fn with_digits(mut self, digits: Digits) -> Self {
+        self.digits = Some(digits);
+        self
     }
 
     fn types(&self, stroke: Stroke) -> &str {
@@ -163,12 +174,11 @@ pub fn convert_keeping(
             continue;
         };
         let target = 1 - source;
-        converted.push_str(&convert_word(
-            token,
-            &layouts[source],
-            &layouts[target],
-            lexicons[target],
-        ));
+        let word = convert_word(token, &layouts[source], &layouts[target], lexicons[target]);
+        match &layouts[target].digits {
+            Some(digits) => converted.push_str(&digits.apply(&word)),
+            None => converted.push_str(&word),
+        }
         into[target] += 1;
     }
     Conversion {
@@ -452,6 +462,40 @@ pub(crate) mod tests {
         let result = convert_plain("hello اثممخ");
         assert_eq!(result.text, "اثممخ hello");
         assert_eq!(result.target, None, "evenly split: don't switch");
+    }
+
+    /// US and Arabic 101 with number swapping on: Western and Arabic-Indic digits.
+    fn swapping_numbers() -> [Layout; 2] {
+        let known = ["0123456789", "٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹"]
+            .map(|text| Digits::system(text).expect(text));
+        let [us, arabic] = us_and_arabic();
+        [
+            us.with_digits(Digits::new(known[0], &known)),
+            arabic.with_digits(Digits::new(known[1], &known)),
+        ]
+    }
+
+    #[test]
+    fn s17_numbers_stay_as_typed_when_swapping_is_off() {
+        assert_eq!(convert_plain("lvpfh 2026").text, "مرحبا 2026");
+        assert_eq!(convert_plain("١٢٣ اثممخ").text, "١٢٣ hello");
+    }
+
+    #[test]
+    fn s18_numbers_follow_the_text_when_swapping_is_on() {
+        let layouts = swapping_numbers();
+        let convert = |text| convert(text, &layouts, [&NoLexicon, &NoLexicon]).text;
+        assert_eq!(convert("lvpfh 2026"), "مرحبا ٢٠٢٦");
+        assert_eq!(convert("١٢٣ اثممخ"), "123 hello");
+        assert_eq!(convert("۱۲۳ اثممخ"), "123 hello", "Persian digits too");
+        assert_eq!(convert("lvpfh2"), "مرحبا٢", "inside a word too");
+    }
+
+    #[test]
+    fn s19_swapped_numbers_convert_back() {
+        let layouts = swapping_numbers();
+        let convert = |text| convert(text, &layouts, [&NoLexicon, &NoLexicon]).text;
+        assert_eq!(convert(&convert("lvpfh 2026")), "lvpfh 2026");
     }
 
     #[test]
