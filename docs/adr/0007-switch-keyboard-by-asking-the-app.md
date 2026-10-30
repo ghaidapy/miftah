@@ -26,9 +26,10 @@ change it:
   Taking it then means a user who moves to another app during a slow paste doesn't switch that
   one instead.
 - It's posted as soon as anything reads the paste after Ctrl+V (normally the app handling it), so
-  typing straight after goes in the new language. If no read shows (the app opens the clipboard
-  without a window, or a clipboard tool read the text first), it's posted when the paste wait
-  ends, after 2 s. The clipboard still goes back no sooner than 300 ms after Ctrl+V (ADR 0003).
+  typing straight after goes in the new language. If a clipboard tool took the text before
+  Ctrl+V, the app's read can't show, and it's posted after a fixed 300 ms. If no read comes at
+  all (nothing editable there), it's posted when the paste wait ends, after 2 s. The clipboard
+  still goes back no sooner than 300 ms after Ctrl+V (ADR 0003).
 - The target is the keyboard most of the result was converted into (`Conversion::target`). A
   result split evenly between the two keyboards has no target, and the keyboard stays.
 - Nothing is switched when the setting is off, nothing was converted, or Ctrl+V couldn't be sent.
