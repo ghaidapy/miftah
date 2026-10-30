@@ -118,12 +118,15 @@ impl Default for ManualSettings {
 pub struct ConvertSettings {
     /// After the shortcut converts text, the app's keyboard switches to the result's language.
     pub switch_keyboard: bool,
+    /// Numbers follow the converted text: 2026 ⇄ ٢٠٢٦ (FR-7).
+    pub swap_numbers: bool,
 }
 
 impl Default for ConvertSettings {
     fn default() -> Self {
         Self {
             switch_keyboard: true,
+            swap_numbers: false,
         }
     }
 }

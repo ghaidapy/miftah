@@ -1,0 +1,15 @@
+{
+  "description": "How numbers are written when Convert numbers is on (FR-7, S18): converted text writes its digits the way the language of the keyboard it was converted into does, and digits of every system listed here are read. Languages not listed write the default system.",
+  "systems": {
+    "western": "0123456789",
+    "arabicIndic": "٠١٢٣٤٥٦٧٨٩",
+    "persian": "۰۱۲۳۴۵۶۷۸۹"
+  },
+  "languages": {
+    "ar": "arabicIndic",
+    "fa": "persian",
+    "ps": "persian",
+    "ur": "persian"
+  },
+  "default": "western"
+}

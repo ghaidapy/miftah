@@ -159,6 +159,15 @@ pub fn handles(
     Ok(chosen(settings, installed)?.map(|(_, layout)| layout.hkl))
 }
 
+/// The primary language of both chosen layouts (`ar` for Arabic 101), for what's data per
+/// language, such as how numbers are written (FR-7).
+pub fn languages(
+    settings: &KeyboardSettings,
+    installed: &[InstalledLayout],
+) -> Result<[String; 2], KeyboardError> {
+    Ok(chosen(settings, installed)?.map(|(_, layout)| layout.primary_language().to_owned()))
+}
+
 /// The pair and the installed layout each of its choices names.
 fn chosen<'a>(
     settings: &'a KeyboardSettings,
