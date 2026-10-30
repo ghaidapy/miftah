@@ -164,6 +164,11 @@ pub fn expect_paste() {
     TAKEN.set(false);
 }
 
+/// Whether the offered text was handed over already: then later reads don't reach the window.
+pub fn handed_over() -> bool {
+    RENDERED.get()
+}
+
 /// Answers requests until anything reads the offered text after Ctrl+V (the app handling the
 /// paste, usually), or until `timeout` after `sent`.
 pub fn wait_until_read(sent: Instant, timeout: Duration) {

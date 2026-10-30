@@ -344,8 +344,14 @@ impl Desktop for WinDesktop {
             Some(_) if pasted => {
                 delayed::expect_paste();
                 // The keyboard switches as soon as the app reads the paste, so typing straight
-                // after goes in the new language; the clipboard waits a little longer.
-                delayed::wait_until_read(sent, PASTE_TIMEOUT);
+                // after goes in the new language; the clipboard waits a little longer. Text a
+                // clipboard tool took before Ctrl+V is already there, so the app's read won't
+                // show: it gets the fixed time instead.
+                if delayed::handed_over() {
+                    delayed::pump_for(PASTE_SETTLE);
+                } else {
+                    delayed::wait_until_read(sent, PASTE_TIMEOUT);
+                }
                 switch();
                 delayed::wait_until_taken(sent, PASTE_MINIMUM, PASTE_TIMEOUT);
             }
