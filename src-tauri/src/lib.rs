@@ -1,6 +1,7 @@
 //! Miftah desktop app: wires the Windows platform layer, settings, tray and UI around the pure
 //! logic in `miftah-core`.
 
+mod auto;
 mod commands;
 mod digits;
 mod i18n;
@@ -16,7 +17,7 @@ mod tray;
 mod window;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use miftah_core::my_words::MyWords;
@@ -44,6 +45,10 @@ pub struct AppState {
     my_words_read_only: bool,
     /// The conversion shortcut (FR-5.1).
     shortcut: shortcut::Shortcut,
+    /// Auto mode (FR-8.3).
+    auto: auto::Auto,
+    /// Counts settings changes, so the keyboard hook rebuilds what it keeps only when needed.
+    generation: AtomicU64,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -78,6 +83,8 @@ impl AppState {
             my_words_outcome: Mutex::new(my_words_outcome),
             my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
             shortcut: shortcut::Shortcut::default(),
+            auto: auto::Auto::default(),
+            generation: AtomicU64::new(0),
         }
     }
 
@@ -87,6 +94,7 @@ impl AppState {
 
     fn replace(&self, settings: Settings) {
         *lock(&self.settings) = settings;
+        self.generation.fetch_add(1, Ordering::AcqRel);
     }
 
     fn lang(&self) -> i18n::Lang {
@@ -140,6 +148,7 @@ impl AppState {
                 self.tab_dirty.store(false, Ordering::Relaxed);
             }
             *current = next;
+            self.generation.fetch_add(1, Ordering::AcqRel);
         }
         Ok(result)
     }
@@ -202,7 +211,8 @@ pub fn run() {
             commands::start_shortcut_recording,
             commands::stop_shortcut_recording,
             commands::set_shortcut,
-            commands::set_paused
+            commands::set_paused,
+            commands::set_auto_settings
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -238,6 +248,8 @@ pub fn run() {
             // Select text anywhere, press the shortcut (FR-5.1). Registered with Windows, so no
             // keyboard hook runs; if another app holds it, Home says so.
             shortcut::register(app.handle());
+            // Auto mode's keyboard hook runs only while it's on (ADR 0002).
+            auto::apply(app.handle());
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).
             if outcome != LoadOutcome::Loaded || keyboard_missing {

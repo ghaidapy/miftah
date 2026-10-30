@@ -8,15 +8,17 @@ mod win;
 pub use win::desktop::WinDesktop as SystemDesktop;
 #[cfg(windows)]
 pub use win::{
-    current_thread, detect_keymap, installed_layouts, open_language_settings, wait_for_press, wake,
+    HookHandle, current_thread, detect_keymap, front_windows, installed_layouts,
+    open_language_settings, paste_app_in_front, start_hook, wait_for_press, wake,
 };
 
 #[cfg(not(windows))]
 mod portable;
 #[cfg(not(windows))]
 pub use portable::{
-    NoDesktop as SystemDesktop, current_thread, detect_keymap, installed_layouts,
-    open_language_settings, wait_for_press, wake,
+    HookHandle, NoDesktop as SystemDesktop, current_thread, detect_keymap, front_windows,
+    installed_layouts, open_language_settings, paste_app_in_front, start_hook, wait_for_press,
+    wake,
 };
 
 /// A keyboard layout installed in Windows.

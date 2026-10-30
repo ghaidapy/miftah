@@ -34,12 +34,15 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern, UIA_TextPatternId,
+    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character,
+    UIA_TextPatternId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_C, VK_CONTROL,
-    VK_V,
+    GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, INPUT, INPUT_0, INPUT_KEYBOARD,
+    KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MAPVK_VSC_TO_VK_EX,
+    MapVirtualKeyExW, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_BACK, VK_C, VK_CAPITAL,
+    VK_CONTROL, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
@@ -48,7 +51,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
+use crate::auto::Screen;
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
+use miftah_core::auto::Key;
+use miftah_core::keymap::Layer;
 
 /// How long the app gets to copy the selection after Ctrl+C (ADR 0003).
 const COPY_WAIT: Duration = Duration::from_millis(300);
@@ -94,6 +100,40 @@ struct TerminalWindows {
 /// The built-in terminal list. A broken file would leave the list empty, which a test guards.
 fn terminal_windows() -> TerminalWindows {
     serde_json::from_str(include_str!("../../../../data/terminal-windows.json")).unwrap_or_default()
+}
+
+/// Apps that drop keystrokes a program sends (ADR 0008), by the class of their edit control, from
+/// `data/paste-apps.json`. Auto mode doesn't fix words there until FR-8.5 pastes instead.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PasteApps {
+    window_classes: HashSet<String>,
+}
+
+fn paste_apps() -> PasteApps {
+    serde_json::from_str(include_str!("../../../../data/paste-apps.json")).unwrap_or_default()
+}
+
+/// Whether the window with the keyboard focus belongs to an app on the paste list.
+pub fn paste_app_in_front() -> bool {
+    let Some(window) = focus_window() else {
+        return false;
+    };
+    let mut name = [0u16; 256];
+    // SAFETY: the buffer's length is passed with it.
+    let length = unsafe { GetClassNameW(window, &mut name) };
+    let length = usize::try_from(length).unwrap_or_default().min(name.len());
+    paste_apps()
+        .window_classes
+        .contains(&String::from_utf16_lossy(&name[..length]))
+}
+
+/// The window in front and the window with the keyboard focus, as plain numbers.
+pub fn front_windows() -> (isize, isize) {
+    // SAFETY: plain query.
+    let front = unsafe { GetForegroundWindow() };
+    let focus = focus_window().unwrap_or(front);
+    (front.0 as isize, focus.0 as isize)
 }
 
 /// One saved clipboard format.
@@ -522,7 +562,7 @@ fn any_key_down() -> bool {
         .any(|code| is_down(VIRTUAL_KEY(code)))
 }
 
-fn is_down(key: VIRTUAL_KEY) -> bool {
+pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state < 0
@@ -765,9 +805,119 @@ fn send(inputs: &[INPUT]) -> bool {
     usize::try_from(sent).is_ok_and(|sent| sent == inputs.len())
 }
 
+/// What Auto mode's fixes need (ADR 0008), on the worker thread.
+impl Screen for WinDesktop {
+    fn before_caret(&self, chars: usize) -> Option<String> {
+        let automation = self.automation.as_ref()?;
+        let count = i32::try_from(chars).ok()?;
+        // SAFETY: COM calls on this thread's apartment; every result is checked.
+        unsafe {
+            let element = automation.GetFocusedElement().ok()?;
+            let pattern = element
+                .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+                .ok()?;
+            let selection = pattern.GetSelection().ok()?;
+            if selection.Length().ok()? < 1 {
+                return None;
+            }
+            let caret = selection.GetElement(0).ok()?;
+            // Only a caret: with text selected, the user is doing something else.
+            let width = caret
+                .CompareEndpoints(
+                    TextPatternRangeEndpoint_Start,
+                    &caret,
+                    TextPatternRangeEndpoint_End,
+                )
+                .ok()?;
+            if width != 0 {
+                return None;
+            }
+            let range = caret.Clone().ok()?;
+            range
+                .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -count)
+                .ok()?;
+            Some(range.GetText(-1).ok()?.to_string())
+        }
+    }
+
+    fn switch_keyboard(&self, keyboard: isize, wait: Duration) -> bool {
+        let Some(window) = keyboard_window() else {
+            return false;
+        };
+        switch_keyboard(window, keyboard);
+        // SAFETY: plain queries about the window's thread.
+        let thread = unsafe { GetWindowThreadProcessId(window, None) };
+        let start = Instant::now();
+        loop {
+            // SAFETY: as above.
+            if unsafe { GetKeyboardLayout(thread) }.0 as isize == keyboard {
+                return true;
+            }
+            if start.elapsed() >= wait {
+                return false;
+            }
+            delayed::pump_for(Duration::from_millis(2));
+        }
+    }
+
+    fn windows(&self) -> (isize, isize) {
+        front_windows()
+    }
+
+    fn modifiers_down(&self) -> bool {
+        [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+            .into_iter()
+            .any(is_down)
+    }
+
+    fn caps_lock(&self) -> bool {
+        // SAFETY: plain query; the low bit is the toggle.
+        unsafe { GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0 }
+    }
+
+    fn send(&self, erase: usize, keys: &[Key], keyboard: isize) -> bool {
+        let layout = HKL(keyboard as *mut core::ffi::c_void);
+        let press = |key: VIRTUAL_KEY, scan: u16| {
+            [
+                keyboard_input(key, scan, KEYBD_EVENT_FLAGS(0)),
+                keyboard_input(key, scan, KEYEVENTF_KEYUP),
+            ]
+        };
+        let mut inputs = Vec::with_capacity(erase * 2 + keys.len() * 4 + 2);
+        for _ in 0..erase {
+            inputs.extend(press(VK_BACK, 0x0E));
+        }
+        for key in keys {
+            // SAFETY: plain conversion for the target keyboard.
+            let code =
+                unsafe { MapVirtualKeyExW(u32::from(key.scan), MAPVK_VSC_TO_VK_EX, Some(layout)) };
+            let virtual_key = VIRTUAL_KEY(u16::try_from(code).unwrap_or(0));
+            let shift = key.layer == Layer::Shift;
+            if shift {
+                inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYBD_EVENT_FLAGS(0)));
+            }
+            inputs.extend(press(virtual_key, key.scan));
+            if shift {
+                inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYEVENTF_KEYUP));
+            }
+        }
+        inputs.extend(press(VK_SPACE, 0x39));
+        send(&inputs)
+    }
+
+    fn wait(&self, duration: Duration) {
+        delayed::pump_for(duration);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s48_the_paste_list_loads_and_names_windows_11_notepad() {
+        assert!(paste_apps().window_classes.contains("RichEditD2DPT"));
+    }
 
     #[test]
     fn s29_the_terminal_list_loads_and_names_the_usual_terminals() {

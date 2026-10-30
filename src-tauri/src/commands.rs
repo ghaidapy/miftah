@@ -18,9 +18,9 @@ use crate::i18n::{self, Lang};
 use crate::keyboard::{self, KeyboardError, KeyboardView};
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
-use crate::settings::{self, ConvertSettings, LoadOutcome, Settings, UiSettings};
+use crate::settings::{self, AutoSettings, ConvertSettings, LoadOutcome, Settings, UiSettings};
 use crate::shortcut::{self, Notice};
-use crate::{AppState, digits};
+use crate::{AppState, auto, digits};
 use crate::{tray, window};
 
 #[derive(Serialize)]
@@ -37,6 +37,8 @@ pub struct SettingsView {
     shortcut: ShortcutView,
     /// Miftah is turned off (FR-6.2).
     paused: bool,
+    /// Auto mode (FR-8.3).
+    auto: AutoSettings,
 }
 
 /// The conversion shortcut as Home shows it (FR-5.1, FR-6).
@@ -75,6 +77,21 @@ pub fn stop_shortcut_recording(app: AppHandle, state: State<'_, AppState>) -> Sh
     shortcut_view(&state)
 }
 
+/// Turns Auto mode on or off and sets its shortest word (FR-8.3); the keyboard hook follows.
+#[tauri::command]
+pub fn set_auto_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    auto: AutoSettings,
+) -> Result<AutoSettings, String> {
+    state.update(|settings| {
+        settings.auto = auto;
+        Ok::<_, Infallible>(())
+    })?;
+    auto::apply(&app);
+    Ok(state.settings().auto)
+}
+
 /// Turns Miftah off or on (FR-6.2): the shortcut is let go or taken back.
 #[tauri::command]
 pub fn set_paused(
@@ -110,6 +127,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         version: app.package_info().version.to_string(),
         shortcut: shortcut_view(&state),
         paused: settings.paused,
+        auto: settings.auto.clone(),
     }
 }
 
