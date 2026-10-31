@@ -95,14 +95,20 @@ async function refreshState(): Promise<void> {
   app.auto = view.auto;
 }
 
-/** Changes Auto mode's settings; a failed save leaves them as they were and says so. */
-export async function setAuto(patch: Partial<AutoSettings>): Promise<void> {
-  try {
-    app.auto = await setAutoSettings({ ...app.auto, ...patch });
-    app.saveError = "";
-  } catch (error) {
-    app.saveError = String(error);
-  }
+/**
+ * Changes Auto mode's settings; a failed save leaves them as they were and says so. It waits its
+ * turn with the other saves, so a quick second change builds on what the first one stored.
+ */
+export function setAuto(patch: Partial<AutoSettings>): Promise<void> {
+  queue = queue.then(async () => {
+    try {
+      app.auto = await setAutoSettings({ ...app.auto, ...patch });
+      app.saveError = "";
+    } catch (error) {
+      app.saveError = String(error);
+    }
+  });
+  return queue;
 }
 
 /**
