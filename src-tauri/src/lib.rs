@@ -1,6 +1,7 @@
 //! Miftah desktop app: wires the Windows platform layer, settings, tray and UI around the pure
 //! logic in `miftah-core`.
 
+mod auto;
 mod commands;
 mod digits;
 mod i18n;
@@ -40,10 +41,15 @@ pub struct AppState {
     /// My words (FR-4.2) live in their own file, with their own load outcome and read-only rule.
     /// Readers take a snapshot, so a long conversion never holds up adding or removing a word.
     my_words: Mutex<Arc<MyWords>>,
+    /// Held while My words change and are written, one change at a time. The snapshot lock above
+    /// is only taken for an instant, so the keyboard hook never waits for the disk.
+    my_words_change: Mutex<()>,
     my_words_outcome: Mutex<LoadOutcome>,
     my_words_read_only: bool,
     /// The conversion shortcut (FR-5.1).
     shortcut: shortcut::Shortcut,
+    /// Auto mode (FR-8.3).
+    auto: auto::Auto,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -75,9 +81,11 @@ impl AppState {
             read_only: outcome == LoadOutcome::Unavailable,
             tab_dirty: AtomicBool::new(false),
             my_words: Mutex::new(Arc::new(my_words)),
+            my_words_change: Mutex::new(()),
             my_words_outcome: Mutex::new(my_words_outcome),
             my_words_read_only: my_words_outcome == LoadOutcome::Unavailable,
             shortcut: shortcut::Shortcut::default(),
+            auto: auto::Auto::default(),
         }
     }
 
@@ -86,7 +94,9 @@ impl AppState {
     }
 
     fn replace(&self, settings: Settings) {
-        *lock(&self.settings) = settings;
+        let mut current = lock(&self.settings);
+        *current = settings;
+        auto::refresh(self, &current);
     }
 
     fn lang(&self) -> i18n::Lang {
@@ -113,14 +123,15 @@ impl AppState {
         &self,
         change: impl FnOnce(&mut MyWords) -> Result<T, E>,
     ) -> Result<T, String> {
-        let mut current = lock(&self.my_words);
+        let _changing = lock(&self.my_words_change);
+        let current = self.my_words();
         let mut next = MyWords::clone(&current);
         let result = change(&mut next).map_err(|error| error.to_string())?;
-        if next != **current {
+        if next != *current {
             if !self.my_words_read_only {
                 my_words::save(&self.dir, &next).map_err(|error| error.to_string())?;
             }
-            *current = Arc::new(next);
+            *lock(&self.my_words) = Arc::new(next);
         }
         Ok(result)
     }
@@ -140,6 +151,7 @@ impl AppState {
                 self.tab_dirty.store(false, Ordering::Relaxed);
             }
             *current = next;
+            auto::refresh(self, &current);
         }
         Ok(result)
     }
@@ -202,7 +214,8 @@ pub fn run() {
             commands::start_shortcut_recording,
             commands::stop_shortcut_recording,
             commands::set_shortcut,
-            commands::set_paused
+            commands::set_paused,
+            commands::set_auto_settings
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -238,6 +251,8 @@ pub fn run() {
             // Select text anywhere, press the shortcut (FR-5.1). Registered with Windows, so no
             // keyboard hook runs; if another app holds it, Home says so.
             shortcut::register(app.handle());
+            // Auto mode's keyboard hook runs only while it's on (ADR 0002).
+            auto::apply(app.handle());
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).
             if outcome != LoadOutcome::Loaded || keyboard_missing {

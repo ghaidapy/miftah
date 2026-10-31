@@ -42,6 +42,13 @@
       "label": "Miftah",
       "on": "Turn off to stop Miftah everywhere; its shortcut goes back to other apps.",
       "off": "Miftah is off. Turn it on here or from the tray menu."
+    },
+    "mode": {
+      "label": "Mode",
+      "manualOption": "Manual",
+      "autoOption": "Auto",
+      "manual": "Select text and press the shortcut to convert it.",
+      "auto": "Words typed in the wrong layout are fixed when you press Space. The shortcut still converts what you select."
     }
   },
   "keyboard": {
@@ -156,6 +163,14 @@
     "swapNumbers": {
       "label": "Convert numbers (123 ⇄ ١٢٣)",
       "description": "Numbers follow the converted text: written ١٢٣ when it becomes Arabic, and 123 when it becomes English. Off: they stay as typed."
+    },
+    "shortest": {
+      "label": "Shortest word to fix",
+      "description": "In Auto mode, shorter words are left as typed."
+    },
+    "capsLockPause": {
+      "label": "Pause while Caps Lock is on",
+      "description": "In Auto mode, words typed with Caps Lock on are left as typed. Turn this off to fix them anyway."
     }
   },
   "general": {

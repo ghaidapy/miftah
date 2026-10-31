@@ -21,7 +21,19 @@ export interface SettingsView {
   shortcut: ShortcutView;
   /** Miftah is turned off (FR-6.2): its shortcut does nothing until it's on again. */
   paused: boolean;
+  auto: AutoSettings;
 }
+
+/** Auto mode (FR-8.3): fix each word typed in the wrong layout on Space. */
+export interface AutoSettings {
+  enabled: boolean;
+  /** The shortest word, in letters, that's fixed. */
+  shortest: number;
+  /** Leave words typed with Caps Lock on as they are (S39). */
+  capsLockPause: boolean;
+}
+
+let browserAuto: AutoSettings = { enabled: false, shortest: 2, capsLockPause: true };
 
 /** The conversion shortcut (FR-5.1, FR-6): its keys, whether Windows gave it to Miftah, and the
  * keys Reset brings back. */
@@ -73,7 +85,15 @@ export async function getSettings(): Promise<SettingsView> {
     keyboardStatus: "ready",
     shortcut: browserShortcut,
     paused: browserPaused,
+    auto: browserAuto,
   };
+}
+
+/** Saves Auto mode's settings; the keyboard hook follows. Returns them as stored. */
+export async function setAutoSettings(auto: AutoSettings): Promise<AutoSettings> {
+  if (isTauri()) return invoke<AutoSettings>("set_auto_settings", { auto });
+  browserAuto = { ...auto };
+  return browserAuto;
 }
 
 /** Turns Miftah off or on; returns the shortcut as it is now. */

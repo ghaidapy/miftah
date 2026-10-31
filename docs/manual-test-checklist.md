@@ -73,7 +73,32 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S42 Shortcut after an auto-fix restores the word and adds it to My words
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
-- [ ] S46 Switching to Manual removes the hook
+- [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
+      tab, Miftah's thread count drops back; typing anywhere is unaffected
+- [ ] Auto mode in Windows 11 Notepad: words are left as typed until FR-8.5; the shortcut still
+      converts a selection
+- [ ] Auto mode: Caps Lock on, a click mid-word, or Alt+Shift mid-word: the word is left as typed
+- [ ] S40 where a word starts: the first word in an Edge and a Chrome text field, the first word of
+      a Word document and of a Word table cell, and a word mid-line in Word and Outlook are fixed
+- [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
+- [ ] S40 Type `lvpfh` + Space and straight on at full speed (`lvpfh lvpfh lvpfh`): every word
+      comes out `مرحبا`, with no half-English word in between
+- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `but`: `hello` and a
+      capital `I` (or `but`); nothing before the word is ever deleted
+- [ ] S49 `x ` then `اثممخ` + Space and `b` straight after, a few times: the `x ` before the word is
+      never touched (the fix is let go when `b` comes too early)
+- [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
+      Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
+- [ ] S40 On the English keyboard, Arabic words with letters on punctuation keys: `g;` → `لك`,
+      `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
+- [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
+- [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
+      initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
+- [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
+      `[d]` + Space → `جيد`, and `[ldg` + Space → `جميل`. Only what was typed changes; the `]` the
+      editor added after the cursor may go too
+- [ ] A refused Auto setting (make `settings.json` read-only, then change Mode): the select shows
+      the stored choice again and the error shows; after making it writable, the change saves
 
 ## E · Interface
 

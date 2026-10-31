@@ -302,12 +302,12 @@ pub fn wake(thread: u32) {
 /// Waits for the next press, answering the window's requests meanwhile, with no polling: the
 /// thread sleeps until a message arrives, and a press comes with one ([`wake`]). `None` once the
 /// sender is gone.
-pub fn wait_for_press(presses: &Receiver<()>) -> Option<()> {
+pub fn wait_for_press<T>(presses: &Receiver<T>) -> Option<T> {
     loop {
         // Handled first, so a wake-up that arrives after the check below isn't lost.
         pump();
         match presses.try_recv() {
-            Ok(()) => return Some(()),
+            Ok(job) => return Some(job),
             Err(TryRecvError::Disconnected) => return None,
             Err(TryRecvError::Empty) => {}
         }
