@@ -247,8 +247,8 @@ flowchart TD
   LEN -->|no| KEEP
   LEN -->|yes| MY{"typed is in My words?"}
   MY -->|yes| KEEP
-  MY -->|no| C1{"typed is a known word?"}
-  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common? (ه typed for i, ADR 0009)"}
+  MY -->|no| C1{"typed is a known word as typed? Punctuation before or among its letters, or after a single letter, makes no word (g; typed for لك, ADR 0010)"}
+  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009), or 10 times when typed's letters are followed by punctuation (uk; typed for عنك, ADR 0010)?"}
   FAR -->|no| KEEP
   FAR -->|yes| SC
   C1 -->|no| SC{"other is only letters of its own script?"}
@@ -259,7 +259,7 @@ flowchart TD
   MK -->|yes| KEEP
   MK -->|no| CAPS{"Caps Lock on in the app, or can't be read, and Pause while Caps Lock is on? (S39)"}
   CAPS -->|yes| RSET
-  CAPS -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, then the keys typed since (or the start of them)? Capitals past the first letter count unless Caps Lock is on. Only the next word's keys came since?"}
+  CAPS -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, then the keys typed since (or the start of them)? Capitals past the first letter count unless Caps Lock is on; a typed ' may show curly (Word). Only the next word's keys came since?"}
   CHK -->|no| RSET(["Do nothing, drop that word (a word typed since is kept)"])
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
   PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]

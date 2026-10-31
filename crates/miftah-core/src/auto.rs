@@ -471,10 +471,36 @@ fn text(keys: &[Key], layout: &Layout) -> String {
 /// like `uk` and `id` would turn into Arabic. Ranks count from 0, so each is taken one higher.
 const FAR_MORE_COMMON: u64 = 1000;
 
+/// How many times more common the other reading must be when the typed letters are followed by
+/// punctuation that types letters on the other keyboard: `uk;` (rank 7,368 in English) typed for
+/// `عنك` (rank 391). Measured on the shipped packs (ADR 0010): at 10 only abbreviations and stray
+/// tokens flip (`tm,`, `dvd]`), while words followed by punctuation (`of.`, `hi,`) stay as typed.
+const MORE_COMMON: u64 = 10;
+
+/// The typed text as a word of its own language: the rank of its letters, and how many times more
+/// common the other reading must be to fix it anyway. Letters alone (`id`) take
+/// [`FAR_MORE_COMMON`], and letters followed by punctuation (`uk;`, `yes,`) take [`MORE_COMMON`].
+/// Punctuation before or among the letters (`` i`h ``, typed for `هذا`), or after a single letter
+/// (`g;`, for `لك`), makes no word: a lookup would split it into `i` and `h`, or find `g`.
+fn as_typed(typed: &str, lexicon: &dyn Lexicon) -> Option<(u32, u64)> {
+    let letters = typed.trim_end_matches(|c: char| !c.is_alphabetic());
+    if !letters.chars().all(char::is_alphabetic) {
+        return None;
+    }
+    let margin = if letters.len() == typed.len() {
+        FAR_MORE_COMMON
+    } else if letters.chars().count() >= 2 {
+        MORE_COMMON
+    } else {
+        return None;
+    };
+    lexicon.rank(letters).map(|rank| (rank, margin))
+}
+
 /// The F8 decision. Only a word that would be fixed for certain: every key types something on
 /// both keyboards, it's long enough, not in My words, not a word in its own language unless the
-/// other reading is far more common, and on the other keyboard a known word made only of letters
-/// the current keyboard can't type.
+/// other reading is more common by the margin [`as_typed`] gives, and on the other keyboard a
+/// known word made only of letters the current keyboard can't type.
 fn should_fix(
     keys: &[Key],
     typed: &str,
@@ -495,11 +521,9 @@ fn should_fix(
         && !has_inner_mark(typed)
         && !has_inner_mark(converted)
         && !(context.keep)(typed)
-        && context.lexicons[current]
-            .rank(typed)
-            .is_none_or(|typed_rank| {
-                (u64::from(other_rank) + 1) * FAR_MORE_COMMON < u64::from(typed_rank) + 1
-            })
+        && as_typed(typed, context.lexicons[current]).is_none_or(|(typed_rank, margin)| {
+            (u64::from(other_rank) + 1) * margin < u64::from(typed_rank) + 1
+        })
         && converted
             .chars()
             .all(|c| c.is_alphabetic() && !context.layouts[current].can_type(c))
@@ -509,6 +533,7 @@ fn should_fix(
 mod tests {
     use super::*;
     use crate::convert::tests::us_and_arabic;
+    use crate::lexicon::{self, Manifest, WordList};
 
     /// A word list that knows a few words.
     struct Words(&'static [&'static str]);
@@ -894,6 +919,78 @@ mod tests {
         // هي is only 52 times more common than id: id stays.
         setup.press(&mut engine, "id", 0);
         assert_eq!(engine.space(&context), None);
+    }
+
+    /// A word list as the packs make it, with a shipped manifest's normalization: punctuation
+    /// splits words, as in the frequency lists. Each word's rank is its place in `words`.
+    fn pack(manifest: &str, words: &[&str]) -> WordList<Vec<u8>> {
+        let manifest: Manifest = serde_json::from_str(manifest).expect("manifest");
+        let bytes = lexicon::build(&manifest.normalization, words.iter().copied(), usize::MAX)
+            .expect("word file builds");
+        WordList::new(manifest.normalization, bytes).expect("word file")
+    }
+
+    const ENGLISH_PACK: &str = include_str!("../../../packs/en/manifest.json");
+    const ARABIC_PACK: &str = include_str!("../../../packs/ar/manifest.json");
+
+    /// The F8 decision on `typed`, typed on keyboard `layout`, with these word lists.
+    fn decide(
+        setup: &Setup,
+        lexicons: [&dyn Lexicon; 2],
+        typed: &str,
+        layout: usize,
+    ) -> Option<String> {
+        let keep = |_: &str| false;
+        let context = Context {
+            layouts: &setup.layouts,
+            lexicons,
+            keep: &keep,
+            shortest: 2,
+        };
+        let mut engine = Engine::new();
+        setup.press(&mut engine, typed, layout);
+        engine.space(&context).map(|fix| fix.text)
+    }
+
+    #[test]
+    fn s40_arabic_letters_on_punctuation_keys_are_fixed() {
+        let setup = Setup::new();
+        // The packs split words at punctuation: `g;` was looked up as `g`, a known English word,
+        // and kept (ADR 0010).
+        let english = pack(ENGLISH_PACK, &["i", "g", "h", "k", "hk"]);
+        let arabic = pack(ARABIC_PACK, &["هذا", "لك", "كان", "لكن"]);
+        for (typed, fixed) in [
+            ("i`h", "هذا "),
+            ("g;", "لك "),
+            (";hk", "كان "),
+            ("g;k", "لكن "),
+        ] {
+            assert_eq!(
+                decide(&setup, [&english, &arabic], typed, 0).as_deref(),
+                Some(fixed),
+                "{typed}"
+            );
+        }
+    }
+
+    #[test]
+    fn s41_a_word_followed_by_punctuation_stays_unless_the_other_reading_is_more_common() {
+        let setup = Setup::new();
+        let english = pack(
+            ENGLISH_PACK,
+            &[
+                "i", "of", "hi", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
+            ],
+        );
+        let arabic = pack(ARABIC_PACK, &["عنك", "هو", "خبز", "اهو"]);
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        for typed in ["of.", "hi,"] {
+            assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
+        }
+        // عنك (rank 0) is more than ten times more common than uk (rank 11).
+        assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
+        // A single letter followed by punctuation is no word.
+        assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
     }
 
     #[test]
