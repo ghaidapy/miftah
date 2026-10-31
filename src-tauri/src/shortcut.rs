@@ -357,7 +357,8 @@ fn start_worker(app: AppHandle) -> Sender<Job> {
 }
 
 /// Nothing selected: in Auto mode the shortcut undoes or converts the last word instead (F9), and
-/// no hint is shown. `false` in Manual mode. A failure is caught, and the engine starts over (S83).
+/// no hint is shown. `false` when there's no last word, or in Manual mode. A failure is caught,
+/// and the engine starts over (S83).
 fn undo_or_convert(app: &AppHandle, desktop: &SystemDesktop) -> bool {
     panic::catch_unwind(AssertUnwindSafe(|| auto::shortcut(app, desktop))).unwrap_or_else(|_| {
         app.state::<AppState>().auto.reset();

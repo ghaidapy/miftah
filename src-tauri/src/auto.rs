@@ -526,8 +526,8 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
 }
 
 /// The shortcut with nothing selected, in Auto mode (F9): undoes the last fix or converts the
-/// last word, on the worker thread, with every check of a fix. `false` when Auto mode is off,
-/// and the shortcut's hint is shown instead.
+/// last word, on the worker thread, with every check of a fix. `false` when there's no last word
+/// to work on, or Auto mode is off: the shortcut's hint shows instead, the first time.
 pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
     let Some(state) = app.try_state::<AppState>() else {
         return false;
@@ -536,27 +536,28 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
         return false;
     }
     let Some(cache) = lock(&state.auto.cache).clone() else {
-        return true;
+        return false;
     };
     let Some(layouts) = &cache.layouts else {
-        return true;
+        return false;
     };
     // Apps that drop keys Miftah sends get no fix yet (FR-8.5 pastes there).
     if platform::paste_app_in_front() {
-        return true;
+        return false;
     }
     let replace = decide(&state, &cache, layouts, |context| {
         lock(&state.auto.engine).shortcut(context)
     });
-    if let Some(replace) = replace {
-        let fix = Fix {
-            keyboard: cache.pair[replace.layout],
-            windows: screen.windows(),
-            caps_lock_pause: cache.caps_lock_pause,
-            replace,
-        };
-        run_fix(app, screen, &fix);
-    }
+    let Some(replace) = replace else {
+        return false;
+    };
+    let fix = Fix {
+        keyboard: cache.pair[replace.layout],
+        windows: screen.windows(),
+        caps_lock_pause: cache.caps_lock_pause,
+        replace,
+    };
+    run_fix(app, screen, &fix);
     true
 }
 
