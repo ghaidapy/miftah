@@ -29,9 +29,11 @@ export interface AutoSettings {
   enabled: boolean;
   /** The shortest word, in letters, that's fixed. */
   shortest: number;
+  /** Leave words typed with Caps Lock on as they are (S39). */
+  capsLockPause: boolean;
 }
 
-let browserAuto: AutoSettings = { enabled: false, shortest: 2 };
+let browserAuto: AutoSettings = { enabled: false, shortest: 2, capsLockPause: true };
 
 /** The conversion shortcut (FR-5.1, FR-6): its keys, whether Windows gave it to Miftah, and the
  * keys Reset brings back. */

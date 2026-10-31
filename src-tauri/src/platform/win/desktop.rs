@@ -31,8 +31,8 @@ use windows::Win32::System::Ole::{
     CF_METAFILEPICT, CF_OWNERDISPLAY, CF_PALETTE, CF_PRIVATEFIRST, CF_UNICODETEXT,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    AttachThreadInput, GetCurrentProcess, GetCurrentThreadId, OpenProcess, OpenProcessToken,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern,
@@ -52,7 +52,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
-use crate::auto::Screen;
+use crate::auto::{Modifiers, Screen};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 use miftah_core::auto::Key;
 use miftah_core::keymap::Layer;
@@ -567,6 +567,16 @@ fn any_key_down() -> bool {
         .any(|code| is_down(VIRTUAL_KEY(code)))
 }
 
+/// The modifier keys held now.
+pub(super) fn held() -> Modifiers {
+    Modifiers {
+        shift: is_down(VK_SHIFT),
+        ctrl: is_down(VK_CONTROL),
+        alt: is_down(VK_MENU),
+        win: is_down(VK_LWIN) || is_down(VK_RWIN),
+    }
+}
+
 pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
@@ -805,6 +815,29 @@ fn keyboard_input(key: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPU
     }
 }
 
+/// A key's press and release.
+fn press(key: VIRTUAL_KEY, scan: u16) -> [INPUT; 2] {
+    [
+        keyboard_input(key, scan, KEYBD_EVENT_FLAGS(0)),
+        keyboard_input(key, scan, KEYEVENTF_KEYUP),
+    ]
+}
+
+/// The physical key `key` on keyboard `layout`, with Shift for the Shift layer.
+fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
+    // SAFETY: plain conversion for the target keyboard.
+    let code = unsafe { MapVirtualKeyExW(u32::from(key.scan), MAPVK_VSC_TO_VK_EX, Some(layout)) };
+    let virtual_key = VIRTUAL_KEY(u16::try_from(code).unwrap_or(0));
+    let shift = key.layer == Layer::Shift;
+    if shift {
+        inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYBD_EVENT_FLAGS(0)));
+    }
+    inputs.extend(press(virtual_key, key.scan));
+    if shift {
+        inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYEVENTF_KEYUP));
+    }
+}
+
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
     let size = i32::try_from(size_of::<INPUT>()).unwrap_or(i32::MAX);
@@ -887,44 +920,49 @@ impl Screen for WinDesktop {
         front_windows()
     }
 
-    fn modifiers_down(&self) -> bool {
-        [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
-            .into_iter()
-            .any(is_down)
+    fn modifiers(&self) -> Modifiers {
+        held()
     }
 
-    fn caps_lock(&self) -> bool {
-        // SAFETY: plain query; the low bit is the toggle.
-        unsafe { GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0 }
-    }
-
-    fn send(&self, erase: usize, keys: &[Key], keyboard: isize) -> bool {
-        let layout = HKL(keyboard as *mut core::ffi::c_void);
-        let press = |key: VIRTUAL_KEY, scan: u16| {
-            [
-                keyboard_input(key, scan, KEYBD_EVENT_FLAGS(0)),
-                keyboard_input(key, scan, KEYEVENTF_KEYUP),
-            ]
+    fn keyboard(&self) -> isize {
+        let Some(window) = keyboard_window() else {
+            return 0;
         };
-        let mut inputs = Vec::with_capacity(erase * 2 + keys.len() * 4 + 2);
+        // SAFETY: plain queries about the window's thread.
+        unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, None)).0 as isize }
+    }
+
+    fn caps_lock(&self) -> Option<bool> {
+        let window = keyboard_window()?;
+        // SAFETY: plain queries. This thread gets no keyboard input, so its own view of Caps Lock
+        // is never updated (S39). For a moment it shares the input state of the app's thread and
+        // reads the toggle there; an app it can't share with (one running as administrator)
+        // gives `None`.
+        unsafe {
+            let app = GetWindowThreadProcessId(window, None);
+            let own = GetCurrentThreadId();
+            if app == 0 || app == own || !AttachThreadInput(own, app, true).as_bool() {
+                return None;
+            }
+            let on = GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0;
+            let _ = AttachThreadInput(own, app, false);
+            Some(on)
+        }
+    }
+
+    fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool {
+        let layout = HKL(keyboard as *mut core::ffi::c_void);
+        let mut inputs = Vec::with_capacity(erase * 2 + (keys.len() + tail.len()) * 4 + 2);
         for _ in 0..erase {
             inputs.extend(press(VK_BACK, 0x0E));
         }
         for key in keys {
-            // SAFETY: plain conversion for the target keyboard.
-            let code =
-                unsafe { MapVirtualKeyExW(u32::from(key.scan), MAPVK_VSC_TO_VK_EX, Some(layout)) };
-            let virtual_key = VIRTUAL_KEY(u16::try_from(code).unwrap_or(0));
-            let shift = key.layer == Layer::Shift;
-            if shift {
-                inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYBD_EVENT_FLAGS(0)));
-            }
-            inputs.extend(press(virtual_key, key.scan));
-            if shift {
-                inputs.push(keyboard_input(VK_LSHIFT, 0x2A, KEYEVENTF_KEYUP));
-            }
+            type_key(&mut inputs, *key, layout);
         }
         inputs.extend(press(VK_SPACE, 0x39));
+        for key in tail {
+            type_key(&mut inputs, *key, layout);
+        }
         send(&inputs)
     }
 

@@ -85,13 +85,22 @@ impl crate::auto::Screen for NoDesktop {
     fn windows(&self) -> (isize, isize) {
         (0, 0)
     }
-    fn modifiers_down(&self) -> bool {
-        false
+    fn modifiers(&self) -> crate::auto::Modifiers {
+        crate::auto::Modifiers::default()
     }
-    fn caps_lock(&self) -> bool {
-        false
+    fn keyboard(&self) -> isize {
+        0
     }
-    fn send(&self, _erase: usize, _keys: &[miftah_core::auto::Key], _keyboard: isize) -> bool {
+    fn caps_lock(&self) -> Option<bool> {
+        None
+    }
+    fn send(
+        &self,
+        _erase: usize,
+        _keys: &[miftah_core::auto::Key],
+        _tail: &[miftah_core::auto::Key],
+        _keyboard: isize,
+    ) -> bool {
         false
     }
     fn wait(&self, _duration: Duration) {}

@@ -10,9 +10,8 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardLayout, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT,
-    VK_SPACE,
+    GetKeyboardLayout, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU,
+    VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
@@ -22,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN,
 };
 
-use super::desktop::{SENT_BY_MIFTAH, focus_window, is_down};
-use crate::auto::{HookEvent, KeyEvent, KeyKind, Modifiers};
+use super::desktop::{SENT_BY_MIFTAH, focus_window, held};
+use crate::auto::{HookEvent, KeyEvent, KeyKind};
 
 /// What runs for every event, on the hook's thread.
 type Handler = Box<dyn FnMut(HookEvent) + Send>;
@@ -155,27 +154,20 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
         _ => KeyKind::Other,
     };
     // SAFETY: plain queries.
-    let (windows, keyboard, caps_lock) = unsafe {
+    let (windows, keyboard) = unsafe {
         let window = GetForegroundWindow();
         let focus = focus_window().unwrap_or(window);
         let thread = GetWindowThreadProcessId(focus, None);
         (
             (window.0 as isize, focus.0 as isize),
             GetKeyboardLayout(thread).0 as isize,
-            GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0,
         )
     };
     KeyEvent {
         kind,
         scan: u16::try_from(info.scanCode).unwrap_or(0),
         extended: info.flags.contains(LLKHF_EXTENDED),
-        modifiers: Modifiers {
-            shift: is_down(VK_SHIFT),
-            ctrl: is_down(VK_CONTROL),
-            alt: is_down(VK_MENU),
-            win: is_down(VK_LWIN) || is_down(VK_RWIN),
-        },
-        caps_lock,
+        modifiers: held(),
         windows,
         keyboard,
     }

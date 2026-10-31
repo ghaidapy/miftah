@@ -1,6 +1,7 @@
 # 8. Auto mode swaps a word by replaying its keys
 
-- Status: accepted
+- Status: accepted; partly changed by [ADR 0009](0009-auto-mode-keeps-up-with-typing.md), under
+  which keys typed before a fix goes out are carried into it instead of cancelling it
 - Date: 2026-10-30
 
 ## Context
@@ -58,7 +59,7 @@ lost Shift (`queen`) is counted as a failure above.
     cursor through UI Automation, for up to 250 ms, until it ends with the engine's `expect` at a
     word start. Latin letters are compared ignoring case, ASCII only, so the character count
     (and with it the number of Backspaces) can't change. Otherwise nothing is done and the engine
-    drops the word.
+    drops the word. (ADR 0009: only the first letter's case may differ, unless Caps Lock is on.)
   - **No marks to delete or write past the first character:** a `Replace` whose `expect` or
     `text` has a combining mark anywhere but its first character isn't carried out, as deleting
     such text wasn't tested (a mark first was tested only right after a space, so a word that
@@ -70,7 +71,8 @@ lost Shift (`queen`) is counted as a failure above.
     key came since). Ctrl or Alt would turn the Backspaces into deleting words or undoing. If
     anything fails, nothing is sent. For the shortcut (F9), Miftah first waits until its keys are released, as
     manual conversion does (ADR 0003, up to 1.5 s), and then checks.
-  - **Any key the user presses before then cancels it.** Nothing is held back or replayed on the
+  - **Any key the user presses before then cancels it.** (ADR 0009: the next word's keys go out
+    with the fix instead; anything else still cancels it.) Nothing is held back or replayed on the
     user's behalf. Keys other programs send (auto-type, an on-screen keyboard) end the word too;
     Miftah's own keys carry a mark so the hook can tell them apart.
   - **Whatever stops a fix makes the engine drop that word** (a failed check, a refused switch, a

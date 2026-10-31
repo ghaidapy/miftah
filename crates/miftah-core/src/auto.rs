@@ -38,11 +38,11 @@ pub struct Context<'a> {
 ///
 /// The app checks `expect` against the screen first. When they differ (an app's autocorrect
 /// changed the word, say) it applies nothing, My words included, and calls [`Engine::abandon`].
-/// Right before sending anything it also checks [`Engine::last_word`] is still `word`: a key typed
-/// in between means the cursor moved on.
+/// Right before sending anything it also asks [`Engine::tail`] what was typed since: keys of the
+/// next word are deleted and typed again with the fix, and anything else lets the fix go.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replace {
-    /// Which word this is about, for [`Engine::last_word`].
+    /// Which word this is about, for [`Engine::tail`] and [`Engine::last_word`].
     pub word: u64,
     pub expect: String,
     pub layout: usize,
@@ -64,6 +64,10 @@ impl Replace {
 }
 
 /// The word just before the cursor, followed by one space.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one fact about the word's history, independent of the others"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct LastWord {
     /// Counts words, so a Replace can be matched to the word it's about.
@@ -74,10 +78,31 @@ struct LastWord {
     shown: usize,
     /// It was fixed on Space; then undoing the fix adds the typed word to My words (S42).
     fixed: bool,
+    /// Its fix is still on its way: keys typed now are carried into it (ADR 0009).
+    pending: bool,
     /// The typed word is in My words because the shortcut put it there.
     remembered: bool,
     /// The shortcut changed it: what shows is the user's choice, never fixed again on its own.
     chosen: bool,
+}
+
+/// A word typed while the last word's fix is still on its way: `on` is the keyboard each key
+/// was typed on, since the fix switches keyboards meanwhile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Following {
+    word: u64,
+    on: Vec<usize>,
+}
+
+/// The keys typed after a word whose fix is still on its way. The fix deletes them too and types
+/// them again on its keyboard, so typing on doesn't stop it (ADR 0009).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tail {
+    pub keys: Vec<Key>,
+    /// What they show now, each on the keyboard it was typed on.
+    pub shown: String,
+    /// What they show once typed again on the fix's keyboard.
+    pub retyped: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -87,12 +112,14 @@ enum State {
     Empty,
     /// A word being typed on one keyboard of the pair. `settled`: a word the shortcut chose,
     /// typed on after a Backspace; Space keeps it as it is. `reopened`: the serial of the last
-    /// word, when Backspace took it back to type on.
+    /// word, when Backspace took it back to type on. `following`: typed while that word's fix
+    /// was on its way; `layout` is then the fix's keyboard, which the keys will show on.
     Typing {
         keys: Vec<Key>,
         layout: usize,
         settled: bool,
         reopened: Option<u64>,
+        following: Option<Following>,
     },
     /// What's on screen is uncertain until the next word boundary: nothing is fixed.
     Skip,
@@ -114,7 +141,9 @@ impl Engine {
 
     /// A key that types something, on keyboard `layout` of the pair (`None` when the keyboard on
     /// is neither). It starts a word or adds to it; the last word is no longer next to the cursor
-    /// after it. A word typed on two keyboards is skipped: its screen text can't be known.
+    /// after it. A word typed on two keyboards is skipped: its screen text can't be known. Keys
+    /// typed while the last word's fix is on its way are the exception: the fix types them again
+    /// on its own keyboard, whichever keyboard they were typed on.
     pub fn key(&mut self, key: Key, layout: Option<usize>) {
         let Some(layout) = layout else {
             self.state = State::Skip;
@@ -122,15 +151,37 @@ impl Engine {
         };
         match &mut self.state {
             State::Typing {
+                keys,
+                following: Some(following),
+                ..
+            } => {
+                keys.push(key);
+                following.on.push(layout);
+            }
+            State::Typing {
                 keys, layout: word, ..
             } if *word == layout => keys.push(key),
             State::Typing { .. } | State::Skip => self.state = State::Skip,
+            State::After(last) if last.pending => {
+                let (word, shown) = (last.serial, last.shown);
+                self.state = State::Typing {
+                    keys: vec![key],
+                    layout: shown,
+                    settled: false,
+                    reopened: None,
+                    following: Some(Following {
+                        word,
+                        on: vec![layout],
+                    }),
+                };
+            }
             State::Empty | State::After(_) => {
                 self.state = State::Typing {
                     keys: vec![key],
                     layout,
                     settled: false,
                     reopened: None,
+                    following: None,
                 }
             }
         }
@@ -139,7 +190,7 @@ impl Engine {
     /// Backspace takes back the last key of the word. Right after a word, it deletes the space
     /// and the word is being typed again, as it shows. Anything else it deletes (part of a key
     /// that typed several characters, like لا, or text before the word) leaves the screen
-    /// uncertain, so the word is skipped.
+    /// uncertain, so the word is skipped; so does one while the last word's fix is on its way.
     pub fn backspace(&mut self, context: &Context<'_>) {
         if let State::After(last) = &mut self.state {
             self.state = State::Typing {
@@ -147,10 +198,17 @@ impl Engine {
                 layout: last.shown,
                 settled: last.chosen,
                 reopened: Some(last.serial),
+                following: None,
             };
             return;
         }
-        if let State::Typing { keys, layout, .. } = &mut self.state {
+        if let State::Typing {
+            keys,
+            layout,
+            following: None,
+            ..
+        } = &mut self.state
+        {
             let popped = keys.pop();
             let whole = popped.is_some_and(|key| {
                 context.layouts[*layout]
@@ -177,23 +235,77 @@ impl Engine {
 
     /// A fix for `word` wasn't made, or not as expected: what the engine took to be on screen for
     /// that word is wrong, so it's dropped, and so is that word taken back with Backspace (its
-    /// keys are uncertain until the next word boundary). A word typed after it is kept: a key
-    /// pressed before the fix went out is what stopped it (ADR 0008).
+    /// keys are uncertain until the next word boundary). A word typed while the fix was on its way
+    /// shows as it was typed: on one keyboard, it goes on as any word; on both (the keyboard
+    /// switched meanwhile), it's skipped.
     pub fn abandon(&mut self, word: u64) {
-        match &self.state {
+        match &mut self.state {
             State::After(last) if last.serial == word => self.state = State::Empty,
             State::Typing { reopened, .. } if *reopened == Some(word) => self.state = State::Skip,
+            State::Typing {
+                layout, following, ..
+            } if following
+                .as_ref()
+                .is_some_and(|following| following.word == word) =>
+            {
+                let on = following
+                    .take()
+                    .map(|following| following.on)
+                    .unwrap_or_default();
+                match on.first() {
+                    Some(&first) if on.iter().all(|&keyboard| keyboard == first) => *layout = first,
+                    _ => self.state = State::Skip,
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The fix of `word` went out but didn't show as expected (or went out only in part): what's
+    /// on screen around it is unknown until the next word boundary, so that word is dropped and a
+    /// word typed after it is skipped.
+    pub fn unsure(&mut self, word: u64) {
+        match &self.state {
+            State::After(last) if last.serial == word => self.state = State::Empty,
+            State::Typing {
+                reopened,
+                following,
+                ..
+            } if *reopened == Some(word)
+                || following
+                    .as_ref()
+                    .is_some_and(|following| following.word == word) =>
+            {
+                self.state = State::Skip;
+            }
+            _ => {}
+        }
+    }
+
+    /// The fix of `word` went out: its keys, and any typed since, show on its keyboard now.
+    pub fn done(&mut self, word: u64) {
+        match &mut self.state {
+            State::After(last) if last.serial == word => last.pending = false,
+            State::Typing { following, .. }
+                if following
+                    .as_ref()
+                    .is_some_and(|following| following.word == word) =>
+            {
+                *following = None;
+            }
             _ => {}
         }
     }
 
     /// Space (F8): decides on the word just typed, and returns the fix to make, if any. The fix is
-    /// carried out once the space has reached the app: after the keyboard hook has returned.
+    /// carried out once the space has reached the app: after the keyboard hook has returned. A
+    /// word finished while the last word's fix is still on its way is mixed: both are let go.
     pub fn space(&mut self, context: &Context<'_>) -> Option<Replace> {
         let State::Typing {
             keys,
             layout,
             settled,
+            following: None,
             ..
         } = std::mem::take(&mut self.state)
         else {
@@ -211,6 +323,7 @@ impl Engine {
             typed: layout,
             shown: if fix { other } else { layout },
             fixed: fix,
+            pending: fix,
             remembered: false,
             chosen: settled,
         });
@@ -227,11 +340,15 @@ impl Engine {
 
     /// The shortcut with nothing selected (F9), while the last word is still next to the cursor:
     /// it flips the word to the other keyboard. A fix that's undone puts the typed word in My
-    /// words, so it isn't fixed again (S42); flipping it back takes it out again.
+    /// words, so it isn't fixed again (S42); flipping it back takes it out again. Nothing happens
+    /// while the word's own fix is still on its way.
     pub fn shortcut(&mut self, context: &Context<'_>) -> Option<Replace> {
         let State::After(last) = &mut self.state else {
             return None;
         };
+        if last.pending {
+            return None;
+        }
         let from = last.shown;
         let to = 1 - from;
         let shown = text(&last.keys, &context.layouts[from]);
@@ -251,6 +368,7 @@ impl Engine {
         last.remembered = last.fixed && showing_typed;
         last.shown = to;
         last.chosen = true;
+        last.pending = true;
         Some(Replace {
             word: last.serial,
             expect: shown + " ",
@@ -269,6 +387,44 @@ impl Engine {
     pub fn last_word(&self) -> Option<u64> {
         match &self.state {
             State::After(last) => Some(last.serial),
+            _ => None,
+        }
+    }
+
+    /// While the fix of `word` is on its way, the keys typed since its Space (none yet, or the
+    /// word being typed after it); `None` once anything else happened, which lets the fix go.
+    ///
+    /// Two kinds of key let it go too. A key that types a mark: deleting marks wasn't tested
+    /// (ADR 0008). And a key that types a different number of characters on the two keyboards
+    /// (`b`: `لا` or `b`): which keyboard the app typed it on can't be known for sure (it may
+    /// read the key only after a switch, Miftah's or the user's Alt+Shift), and with it how many
+    /// characters it left (ADR 0009).
+    pub fn tail(&self, word: u64, layouts: &[Layout; 2]) -> Option<Tail> {
+        match &self.state {
+            State::After(last) if last.serial == word && last.pending => Some(Tail::default()),
+            State::Typing {
+                keys,
+                layout,
+                following: Some(following),
+                ..
+            } if following.word == word => {
+                let mut shown = String::new();
+                for (key, &on) in keys.iter().zip(&following.on) {
+                    let [first, second] = layouts
+                        .each_ref()
+                        .map(|layout| layout.output(key.scan, key.layer));
+                    if first.chars().count() != second.chars().count() {
+                        return None;
+                    }
+                    shown.push_str(layouts[on].output(key.scan, key.layer));
+                }
+                let retyped = text(keys, &layouts[*layout]);
+                (!shown.chars().chain(retyped.chars()).any(is_mark)).then(|| Tail {
+                    keys: keys.clone(),
+                    shown,
+                    retyped,
+                })
+            }
             _ => None,
         }
     }
@@ -309,9 +465,16 @@ fn text(keys: &[Key], layout: &Layout) -> String {
         .collect()
 }
 
+/// How many times more common the other reading of a known word must be for it to be fixed:
+/// `ه` (rank 3,395 in Arabic) typed for `i` (rank 1). Measured on the shipped packs (ADR 0009):
+/// at 1,000 only words of three letters or fewer flip, and those are slips; below it, real words
+/// like `uk` and `id` would turn into Arabic. Ranks count from 0, so each is taken one higher.
+const FAR_MORE_COMMON: u64 = 1000;
+
 /// The F8 decision. Only a word that would be fixed for certain: every key types something on
-/// both keyboards, it's long enough, not in My words, not a word in its own language, and on the
-/// other keyboard a known word made only of letters the current keyboard can't type.
+/// both keyboards, it's long enough, not in My words, not a word in its own language unless the
+/// other reading is far more common, and on the other keyboard a known word made only of letters
+/// the current keyboard can't type.
 fn should_fix(
     keys: &[Key],
     typed: &str,
@@ -320,6 +483,9 @@ fn should_fix(
     context: &Context<'_>,
 ) -> bool {
     let other = 1 - current;
+    let Some(other_rank) = context.lexicons[other].rank(converted) else {
+        return false;
+    };
     keys.iter().all(|key| {
         context
             .layouts
@@ -329,11 +495,14 @@ fn should_fix(
         && !has_inner_mark(typed)
         && !has_inner_mark(converted)
         && !(context.keep)(typed)
-        && context.lexicons[current].rank(typed).is_none()
+        && context.lexicons[current]
+            .rank(typed)
+            .is_none_or(|typed_rank| {
+                (u64::from(other_rank) + 1) * FAR_MORE_COMMON < u64::from(typed_rank) + 1
+            })
         && converted
             .chars()
             .all(|c| c.is_alphabetic() && !context.layouts[current].can_type(c))
-        && context.lexicons[other].rank(converted).is_some()
 }
 
 #[cfg(test)]
@@ -568,6 +737,7 @@ mod tests {
             .type_word(&mut engine, "h", 0)
             .expect("the next word fixed");
         assert_eq!(next.expect, "lvpfh ");
+        engine.done(next.word);
 
         // Taken back with Backspace before the fix went out: what shows is uncertain.
         let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
@@ -575,10 +745,155 @@ mod tests {
         engine.abandon(first.word);
         assert_eq!(engine.space(&setup.context()), None);
 
+        // Stopped once the keyboard had switched: the next word is on both keyboards, so skipped.
+        let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "l", 0);
+        setup.press(&mut engine, "ر", 1);
+        engine.abandon(first.word);
+        assert_eq!(engine.space(&setup.context()), None);
+
         // A stop about an older word changes nothing.
         let second = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         engine.abandon(first.word);
         assert_eq!(engine.last_word(), Some(second.word));
+    }
+
+    #[test]
+    fn s40_keys_typed_while_a_fix_is_on_its_way_are_typed_again_with_it() {
+        let setup = Setup::new();
+        let layouts = &setup.layouts;
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        assert_eq!(
+            engine.tail(fix.word, layouts),
+            Some(Tail::default()),
+            "nothing typed yet"
+        );
+
+        // Two keys before the keyboard switched, one after.
+        setup.press(&mut engine, "lv", 0);
+        setup.press(&mut engine, "ح", 1);
+        let tail = engine.tail(fix.word, layouts).expect("still on its way");
+        assert_eq!(tail.keys, setup.keys("lvp", 0));
+        assert_eq!((tail.shown.as_str(), tail.retyped.as_str()), ("lvح", "مرح"));
+
+        // Sent: the word goes on in Arabic, and Space keeps it.
+        engine.done(fix.word);
+        assert_eq!(engine.tail(fix.word, layouts), None);
+        setup.press(&mut engine, "با", 1);
+        assert_eq!(engine.space(&setup.context()), None, "مرحبا is a word");
+    }
+
+    #[test]
+    fn s49_anything_but_a_key_lets_a_fix_on_its_way_go() {
+        let setup = Setup::new();
+        let layouts = &setup.layouts;
+        let mut engine = Engine::new();
+
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "lv", 0);
+        engine.backspace(&setup.context());
+        assert_eq!(engine.tail(fix.word, layouts), None, "Backspace");
+        engine.reset();
+
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "lv", 0);
+        assert_eq!(engine.space(&setup.context()), None, "both words let go");
+        assert_eq!(engine.tail(fix.word, layouts), None, "Space");
+
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.reset();
+        assert_eq!(engine.tail(fix.word, layouts), None, "a click");
+
+        // Shift+Q on the Arabic keyboard types a fatha: deleting marks wasn't tested.
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "\u{64E}", 1);
+        assert_eq!(engine.tail(fix.word, layouts), None, "a mark");
+    }
+
+    #[test]
+    fn s49_a_key_whose_length_depends_on_the_keyboard_lets_a_fix_on_its_way_go() {
+        // اثممخ typed for hello, then b on the Arabic keyboard before the switch: it shows لا,
+        // or b if the app reads it after the switch, so the Backspaces can't be counted.
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
+        let b = Key {
+            scan: 0x30,
+            layer: Layer::Normal,
+        };
+        engine.key(b, Some(1));
+        assert_eq!(engine.tail(fix.word, &setup.layouts), None);
+
+        // Seen on the new keyboard it's no surer: Alt+Shift may switch back meanwhile.
+        engine.reset();
+        let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
+        engine.key(b, Some(0));
+        assert_eq!(engine.tail(fix.word, &setup.layouts), None);
+
+        // A key of the same length on both is carried, whichever keyboard it's seen on.
+        engine.reset();
+        let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
+        engine.key(setup.keys("t", 0)[0], Some(1));
+        let tail = engine.tail(fix.word, &setup.layouts).expect("carried");
+        assert_eq!((tail.shown.as_str(), tail.retyped.as_str()), ("ف", "t"));
+    }
+
+    #[test]
+    fn s49_a_fix_that_went_out_wrong_skips_the_next_word() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        setup.press(&mut engine, "lv", 0);
+        engine.unsure(fix.word);
+        setup.press(&mut engine, "pfh", 0);
+        assert_eq!(
+            engine.space(&setup.context()),
+            None,
+            "what shows is unknown"
+        );
+
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.unsure(fix.word);
+        assert_eq!(engine.last_word(), None, "the word is dropped");
+    }
+
+    /// A word list with set ranks.
+    struct Ranked(&'static [(&'static str, u32)]);
+
+    impl Lexicon for Ranked {
+        fn rank(&self, word: &str) -> Option<u32> {
+            let word = word.to_lowercase();
+            self.0
+                .iter()
+                .find(|(known, _)| *known == word)
+                .map(|&(_, rank)| rank)
+        }
+    }
+
+    #[test]
+    fn s41_a_known_word_is_fixed_when_the_other_reading_is_far_more_common() {
+        let setup = Setup::new();
+        // Ranks from the shipped packs.
+        let english = Ranked(&[("i", 1), ("a", 4), ("id", 2538)]);
+        let arabic = Ranked(&[("ه", 3395), ("ش", 9552), ("هي", 49)]);
+        let keep = |_: &str| false;
+        let context = Context {
+            layouts: &setup.layouts,
+            lexicons: [&english, &arabic],
+            keep: &keep,
+            shortest: 1,
+        };
+        let mut engine = Engine::new();
+        for (typed, fixed) in [("ه", "i "), ("ش", "a ")] {
+            setup.press(&mut engine, typed, 1);
+            let fix = engine.space(&context).expect(typed);
+            assert_eq!(fix.text, fixed);
+            engine.done(fix.word);
+        }
+        // هي is only 52 times more common than id: id stays.
+        setup.press(&mut engine, "id", 0);
+        assert_eq!(engine.space(&context), None);
     }
 
     #[test]
@@ -670,8 +985,20 @@ mod tests {
         let mut engine = Engine::new();
         let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         assert_eq!(engine.last_word(), Some(fix.word));
+        assert_eq!(
+            engine.shortcut(&setup.context()),
+            None,
+            "not while the fix is on its way"
+        );
+        engine.done(fix.word);
         let undo = engine.shortcut(&setup.context()).expect("undo");
         assert_eq!(undo.word, fix.word, "the same word");
+        assert_eq!(
+            engine.tail(undo.word, &setup.layouts),
+            Some(Tail::default()),
+            "the undo is on its way like any fix"
+        );
+        engine.done(undo.word);
         setup.press(&mut engine, "x", 0);
         assert_eq!(engine.last_word(), None, "the cursor moved on");
         assert_eq!(engine.space(&setup.context()), None, "x is kept");
@@ -692,7 +1019,8 @@ mod tests {
     fn s42_the_shortcut_undoes_a_fix_and_flips_it_back() {
         let setup = Setup::new();
         let mut engine = Engine::new();
-        setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
         let context = setup.context();
 
         let undo = engine.shortcut(&context).expect("undo");
@@ -703,6 +1031,7 @@ mod tests {
             Some("lvpfh"),
             "won't be fixed again"
         );
+        engine.done(undo.word);
 
         let again = engine.shortcut(&context).expect("flip back");
         assert_eq!((again.layout, again.text.as_str()), (1, "مرحبا "));
@@ -711,6 +1040,7 @@ mod tests {
             Some("lvpfh"),
             "taken out of My words"
         );
+        engine.done(again.word);
 
         let third = engine.shortcut(&context).expect("flip");
         assert_eq!(third.layout, 0);
@@ -725,9 +1055,11 @@ mod tests {
     fn s42_undoing_a_lam_alef_word_counts_what_is_shown() {
         let setup = Setup::new();
         let mut engine = Engine::new();
-        setup.type_word(&mut engine, "لاعف", 1).expect("fixed");
+        let fix = setup.type_word(&mut engine, "لاعف", 1).expect("fixed");
+        engine.done(fix.word);
         let undo = engine.shortcut(&setup.context()).expect("undo");
         assert_eq!((undo.expect.as_str(), undo.erase()), ("but ", 4));
+        engine.done(undo.word);
         let again = engine.shortcut(&setup.context()).expect("flip back");
         assert_eq!((again.expect.as_str(), again.erase()), ("لاعف ", 5));
     }
@@ -741,6 +1073,7 @@ mod tests {
             let flip = engine.shortcut(&setup.context()).expect("flip");
             assert_eq!(flip.text, expected);
             assert_eq!((flip.remember, flip.forget), (None, None));
+            engine.done(flip.word);
         }
     }
 
