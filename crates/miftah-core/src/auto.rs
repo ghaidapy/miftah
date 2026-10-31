@@ -471,10 +471,74 @@ fn text(keys: &[Key], layout: &Layout) -> String {
 /// like `uk` and `id` would turn into Arabic. Ranks count from 0, so each is taken one higher.
 const FAR_MORE_COMMON: u64 = 1000;
 
+/// How many times more common the other reading must be when the typed letters have punctuation
+/// before or after them that types letters on the other keyboard: `uk;` (rank 7,368 in English)
+/// typed for `عنك` (rank 391). Measured on the shipped packs (ADR 0010): at 10 only abbreviations
+/// and stray tokens flip (`tm,`, `dvd]`), while words with punctuation around them (`of.`, `hi,`,
+/// `` `if ``) stay as typed.
+const MORE_COMMON: u64 = 10;
+
+/// A single letter with punctuation, or letters joined by it, is weighed as no more common than
+/// this rank, however common its parts: it's fixed only into a word more common than that. The
+/// packs hold rare short words (`أز`, rank 82,186) that would turn initials like `H.` into Arabic,
+/// and code like `k,v` into `نور`, while the words meant are among the most common (`هو` 19, `لك`
+/// 35, `أو` 54). Measured on the shipped packs (ADR 0010).
+const MOST_COMMON: u32 = 5000;
+
+/// Stretches the letter before it. The packs drop it in lookups, so a reading with one could
+/// match a word it isn't.
+const TATWEEL: char = '\u{0640}';
+
+/// The typed text as a word of its own language: the rank of its letters, and how many times more
+/// common the other reading must be to fix it anyway. Letters alone (`id`) take
+/// [`FAR_MORE_COMMON`], and letters with punctuation before or after them (`uk;`, `yes,`) take
+/// [`MORE_COMMON`]. A single letter with punctuation (`g;`, typed for `لك`), punctuation alone, and
+/// letters joined by punctuation (`` i`h ``, for `هذا`, or `k,v`) are no word as such: they're
+/// weighed as the packs split them (`i` and `h`), but never as more common than rank
+/// [`MOST_COMMON`]. Joined letters that the pack doesn't all know make no word (`ugd;l`, for
+/// `عليكم`).
+///
+/// That's for punctuation typed without Shift, the keys where Arabic 101 has letters on US.
+/// Punctuation typed with Shift, like Arabic 101's `،` and `/`, reads as a capital on US, which
+/// no word ends with (`م/` would read as `lL`): the text is then looked up as the packs split it,
+/// with [`FAR_MORE_COMMON`] (ADR 0009).
+fn as_typed(
+    keys: &[Key],
+    typed: &str,
+    layout: &Layout,
+    lexicon: &dyn Lexicon,
+) -> Option<(u32, u64)> {
+    let shifted_punctuation = keys.iter().any(|key| {
+        key.layer == Layer::Shift
+            && !layout
+                .output(key.scan, key.layer)
+                .chars()
+                .all(char::is_alphabetic)
+    });
+    if shifted_punctuation {
+        return lexicon.rank(typed).map(|rank| (rank, FAR_MORE_COMMON));
+    }
+    let letters = typed.trim_matches(|c: char| !c.is_alphabetic());
+    let joined = !letters.chars().all(char::is_alphabetic);
+    if !joined && letters.len() == typed.len() {
+        return lexicon.rank(letters).map(|rank| (rank, FAR_MORE_COMMON));
+    }
+    if !joined && letters.chars().count() >= 2 {
+        return lexicon.rank(letters).map(|rank| (rank, MORE_COMMON));
+    }
+    match lexicon.rank(letters) {
+        Some(rank) => Some((rank.max(MOST_COMMON), 1)),
+        None if !joined => Some((MOST_COMMON, 1)),
+        None => None,
+    }
+}
+
 /// The F8 decision. Only a word that would be fixed for certain: every key types something on
 /// both keyboards, it's long enough, not in My words, not a word in its own language unless the
-/// other reading is far more common, and on the other keyboard a known word made only of letters
-/// the current keyboard can't type.
+/// other reading is more common by the margin [`as_typed`] gives, and on the other keyboard a
+/// known word made only of letters the current keyboard can't type. That word can't start with a
+/// mark, nor hold a tatweel, which the packs drop in lookups: Shift with `A` types a kasra on
+/// Arabic 101, so `A.` would read as `ز`, and Shift with `J` a tatweel (`,J` as `و`).
 fn should_fix(
     keys: &[Key],
     typed: &str,
@@ -494,12 +558,18 @@ fn should_fix(
     }) && converted.chars().count() >= context.shortest
         && !has_inner_mark(typed)
         && !has_inner_mark(converted)
+        && converted.chars().next().is_some_and(|c| !is_mark(c))
+        && !converted.contains(TATWEEL)
         && !(context.keep)(typed)
-        && context.lexicons[current]
-            .rank(typed)
-            .is_none_or(|typed_rank| {
-                (u64::from(other_rank) + 1) * FAR_MORE_COMMON < u64::from(typed_rank) + 1
-            })
+        && as_typed(
+            keys,
+            typed,
+            &context.layouts[current],
+            context.lexicons[current],
+        )
+        .is_none_or(|(typed_rank, margin)| {
+            (u64::from(other_rank) + 1) * margin < u64::from(typed_rank) + 1
+        })
         && converted
             .chars()
             .all(|c| c.is_alphabetic() && !context.layouts[current].can_type(c))
@@ -509,6 +579,7 @@ fn should_fix(
 mod tests {
     use super::*;
     use crate::convert::tests::us_and_arabic;
+    use crate::lexicon::{self, Manifest, WordList};
 
     /// A word list that knows a few words.
     struct Words(&'static [&'static str]);
@@ -894,6 +965,175 @@ mod tests {
         // هي is only 52 times more common than id: id stays.
         setup.press(&mut engine, "id", 0);
         assert_eq!(engine.space(&context), None);
+    }
+
+    /// A word list as the packs make it, with a shipped manifest's normalization: punctuation
+    /// splits words, as in the frequency lists. Each word's rank is its place in `words`.
+    fn pack(manifest: &str, words: &[&str]) -> WordList<Vec<u8>> {
+        let manifest: Manifest = serde_json::from_str(manifest).expect("manifest");
+        let bytes = lexicon::build(&manifest.normalization, words.iter().copied(), usize::MAX)
+            .expect("word file builds");
+        WordList::new(manifest.normalization, bytes).expect("word file")
+    }
+
+    /// `words`, then `count` made-up words of four of `letters`, then `last`: `last` comes
+    /// `count` places further down the ranks.
+    fn ranked(words: &[&str], letters: &str, count: usize, last: &[&str]) -> Vec<String> {
+        let letters: Vec<char> = letters.chars().collect();
+        let made_up = (0..count).map(|n| {
+            (0..4)
+                .map(|place| letters[n / letters.len().pow(place) % letters.len()])
+                .collect()
+        });
+        let words = words.iter().map(|&word| word.to_owned());
+        let last = last.iter().map(|&word| word.to_owned());
+        words.chain(made_up).chain(last).collect()
+    }
+
+    const ENGLISH_PACK: &str = include_str!("../../../packs/en/manifest.json");
+    const ARABIC_PACK: &str = include_str!("../../../packs/ar/manifest.json");
+
+    /// The F8 decision on `typed`, typed on keyboard `layout`, with these word lists.
+    fn decide(
+        setup: &Setup,
+        lexicons: [&dyn Lexicon; 2],
+        typed: &str,
+        layout: usize,
+    ) -> Option<String> {
+        let keep = |_: &str| false;
+        let context = Context {
+            layouts: &setup.layouts,
+            lexicons,
+            keep: &keep,
+            shortest: 2,
+        };
+        let mut engine = Engine::new();
+        setup.press(&mut engine, typed, layout);
+        engine.space(&context).map(|fix| fix.text)
+    }
+
+    #[test]
+    fn s40_arabic_letters_on_punctuation_keys_are_fixed() {
+        let setup = Setup::new();
+        // The packs split words at punctuation: `g;` was looked up as `g`, a known English word,
+        // and kept (ADR 0010). `hk` is a rare English token, far behind `كان`.
+        let english = ranked(&["i", "g", "h", "k"], "qxzjvwpbcf", 40, &["hk"]);
+        let english = pack(
+            ENGLISH_PACK,
+            &english.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let arabic = pack(ARABIC_PACK, &["هذا", "لك", "كان", "لكن"]);
+        for (typed, fixed) in [
+            ("i`h", "هذا "),
+            ("g;", "لك "),
+            (";hk", "كان "),
+            ("g;k", "لكن "),
+        ] {
+            assert_eq!(
+                decide(&setup, [&english, &arabic], typed, 0).as_deref(),
+                Some(fixed),
+                "{typed}"
+            );
+        }
+    }
+
+    #[test]
+    fn s41_a_word_with_punctuation_around_it_stays_unless_the_other_reading_is_more_common() {
+        let setup = Setup::new();
+        let english = pack(
+            ENGLISH_PACK,
+            &[
+                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
+                "we", "me", "lu",
+            ],
+        );
+        let arabic = pack(ARABIC_PACK, &["عنك", "معك", "هو", "خبز", "اهو", "ذهب"]);
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        // معك (rank 1) is only eight times more common than lu (rank 15).
+        for typed in ["of.", "hi,", "`if", "lu;"] {
+            assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
+        }
+        // عنك (rank 0) is more than ten times more common than uk (rank 12).
+        assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
+        // A single letter with punctuation is no word: هو is common enough.
+        assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
+    }
+
+    #[test]
+    fn s41_initials_stay() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["a", "j", "w", "e", "h", "eh"]);
+        // أز is a rare short word, past the most common 5,000.
+        let arabic = ranked(&["ز", "او", "و"], "ضصثقفغعخحج", 5000, &["أز"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        // Shift types a haraka with A, W and E, and a tatweel with J: `ِز` would be looked up as ز,
+        // and `وـ` as و.
+        for typed in ["A.", "J.", "W.", "Eh,", "H.", ",J"] {
+            assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
+        }
+        assert_eq!(decide(&setup, lexicons, "H,", 0).as_deref(), Some("أو "));
+    }
+
+    #[test]
+    fn s41_letters_joined_by_punctuation_stay_unless_the_other_reading_is_common() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["i", "j", "k", "s", "t", "v"]);
+        // سوف is among the most common 5,000; نور and هوت aren't.
+        let arabic = ranked(&["سوف"], "ضصثقفغعخحج", 5000, &["نور", "هوت"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        // `for k,v in` and `for i,j in`, in code.
+        for typed in ["k,v", "i,j"] {
+            assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
+        }
+        assert_eq!(decide(&setup, lexicons, "s,t", 0).as_deref(), Some("سوف "));
+    }
+
+    #[test]
+    fn s41_punctuation_alone_is_fixed_only_into_a_common_word() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["the"]);
+        let arabic = ranked(&["جد"], "ضصثقفغعخحج", 5000, &["وو"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        assert_eq!(decide(&setup, lexicons, "[]", 0).as_deref(), Some("جد "));
+        assert_eq!(decide(&setup, lexicons, ",,", 0), None);
+    }
+
+    #[test]
+    fn s40_joined_letters_the_pack_doesnt_all_know_are_no_word() {
+        let setup = Setup::new();
+        // `ugd` isn't English, so `ugd;l` is fixed into عليكم however rare that is.
+        let english = pack(ENGLISH_PACK, &["l"]);
+        let arabic = ranked(&[], "ضصثقفغعخحج", 5000, &["عليكم"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        assert_eq!(
+            decide(&setup, [&english, &arabic], "ugd;l", 0).as_deref(),
+            Some("عليكم ")
+        );
+    }
+
+    #[test]
+    fn s41_arabic_with_its_own_punctuation_stays() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["ll"]);
+        let arabic = pack(ARABIC_PACK, &["م"]);
+        // Arabic 101 types `/` with Shift, on the key of a US capital: `م/` (Eng.) reads as `lL`,
+        // and is weighed as the packs read it, as `م`.
+        assert_eq!(decide(&setup, [&english, &arabic], "م/", 1), None);
     }
 
     #[test]

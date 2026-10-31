@@ -292,7 +292,8 @@ fn shows_word(before: &str, expect: &str, any_case: bool) -> bool {
 }
 
 /// Whether `text` ends with `tail`. Latin letters may differ in case: the first always, the rest
-/// with `any_case`. ASCII only, so the character count can't change.
+/// with `any_case`. A typed `'` (`ط` on Arabic 101) may show curly, as Word's smart quotes make
+/// it. One character always stands for one, so the count can't change.
 fn ends_with(text: &str, tail: &str, any_case: bool) -> bool {
     let text: Vec<char> = text.chars().collect();
     let tail: Vec<char> = tail.chars().collect();
@@ -302,7 +303,9 @@ fn ends_with(text: &str, tail: &str, any_case: bool) -> bool {
             .zip(&tail)
             .enumerate()
             .all(|(index, (a, b))| {
-                a == b || ((index == 0 || any_case) && a.eq_ignore_ascii_case(b))
+                a == b
+                    || ((index == 0 || any_case) && a.eq_ignore_ascii_case(b))
+                    || (*b == '\'' && matches!(a, '\u{2018}' | '\u{2019}'))
             })
 }
 
@@ -643,6 +646,18 @@ mod tests {
         assert!(ends_with("x Hello ", "hello ", false), "the first letter");
         assert!(!ends_with("x hellö ", "hello ", true), "Latin only");
         assert!(!ends_with("lo ", "hello ", true));
+    }
+
+    #[test]
+    fn s40_a_typed_apostrophe_may_show_curly() {
+        // فقط typed on US, in Word: its smart quotes turn the ط key's `'` curly.
+        assert!(shows_word("x tr\u{2019} ", "tr' ", false));
+        assert!(shows_word("x \u{2018}hi ", "'hi ", false));
+        assert!(!shows_word("x tr\" ", "tr' ", false));
+        assert!(
+            !shows_word("x tr' ", "tr\u{2019} ", false),
+            "only a typed one"
+        );
     }
 
     #[test]

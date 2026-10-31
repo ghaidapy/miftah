@@ -89,7 +89,14 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       never touched (the fix is let go when `b` comes too early)
 - [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
       Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
+- [ ] S40 On the English keyboard, Arabic words with letters on punctuation keys: `g;` → `لك`,
+      `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
+- [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
+      initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
+- [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
+      `[d]` + Space → `جيد`, and `[ldg` + Space → `جميل`. Only what was typed changes; the `]` the
+      editor added after the cursor may go too
 - [ ] A refused Auto setting (make `settings.json` read-only, then change Mode): the select shows
       the stored choice again and the error shows; after making it writable, the change saves
 

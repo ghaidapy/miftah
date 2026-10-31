@@ -1,6 +1,7 @@
 # 9. Auto mode keeps up with typing
 
-- Status: accepted
+- Status: accepted; its word decision is extended by
+  [ADR 0010](0010-auto-mode-reads-punctuation-keys.md) for words with punctuation
 - Date: 2026-10-31
 - Changes part of [ADR 0008](0008-auto-mode-replays-the-keys.md): a key typed before a fix goes out
   no longer cancels it.
