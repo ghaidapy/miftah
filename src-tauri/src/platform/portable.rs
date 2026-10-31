@@ -91,6 +91,9 @@ impl crate::auto::Screen for NoDesktop {
     fn keyboard(&self) -> isize {
         0
     }
+    fn menu_open(&self) -> bool {
+        false
+    }
     fn caps_lock(&self) -> Option<bool> {
         None
     }
