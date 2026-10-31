@@ -81,7 +81,13 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S40 where a word starts: the first word in an Edge and a Chrome text field, the first word of
       a Word document and of a Word table cell, and a word mid-line in Word and Outlook are fixed
 - [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
-- [ ] S49 Type fast right after a wrong word's Space: the next wrong word is still fixed
+- [ ] S40 Type `lvpfh` + Space and straight on at full speed (`lvpfh lvpfh lvpfh`): every word
+      comes out `مرحبا`, with no half-English word in between
+- [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
+      Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
+- [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
+- [ ] A refused Auto setting (make `settings.json` read-only, then change Mode): the select shows
+      the stored choice again and the error shows; after making it writable, the change saves
 
 ## E · Interface
 
