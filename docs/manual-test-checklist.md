@@ -95,7 +95,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
       initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
 - [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
-      `[d]` + Space and `[d` + Space; only what was typed before the cursor changes
+      `[d]` + Space → `جيد`, and `[ldg` + Space → `جميل`. Only what was typed changes; the `]` the
+      editor added after the cursor may go too
 - [ ] A refused Auto setting (make `settings.json` read-only, then change Mode): the select shows
       the stored choice again and the error shows; after making it writable, the change saves
 
