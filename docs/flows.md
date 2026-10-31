@@ -114,7 +114,7 @@ flowchart TD
   CB --> CBT{"Got text?"}
   CBT -->|yes| CORE
   CBT -->|no| EMPTY{"Auto mode with a last word?"}
-  EMPTY -->|yes| F9[["F9 Undo or convert the last word"]]
+  EMPTY -->|yes| F9[["Put your clipboard back if it was used, then F9 Undo or convert the last word"]]
   EMPTY -->|no| HINT["First time only: hint to select text first"] --> RESTORE
   CORE --> DIFF{"Anything to change?"}
   DIFF -->|no| RESTORE
@@ -206,9 +206,9 @@ whenever the settings change, never in the hook. Any fix is carried out on Mifta
 (ADR 0008). Keys typed while a fix is on its way go out with it (ADR 0009).
 
 A shortcut (a key pressed with Ctrl, Alt or Win) ends the word, but sets the last word aside: if
-it was Miftah's own shortcut, F9 finds the word there. The same key again, held down, keeps it
-aside; any other key, click or shortcut drops it. The hook doesn't need to know which key
-combination Miftah's shortcut is.
+it was Miftah's own shortcut, F9 finds the word there. The same shortcut again (the same key
+with the same modifiers), held down, keeps it aside; any other key, click or shortcut drops it.
+The hook doesn't need to know which key combination Miftah's shortcut is.
 
 Not built yet: the password check comes with FR-9. Until FR-8.5, apps on the paste list (Windows
 11 Notepad) get no fix.
@@ -227,7 +227,7 @@ flowchart TD
   UP -->|no| FG{"Different window or focus than the last key?"}
   FG -->|yes| R1["Reset word buffer + last word"] --> CLS
   FG -->|no| CLS{"Which key?"}
-  CLS -->|"a shortcut (Ctrl, Alt or Win held), Miftah's included"| ASIDE["End the word, setting the last word aside for Miftah's shortcut (F9), unless its fix is on its way. The same key again keeps it; anything else drops it"] --> PASS
+  CLS -->|"a shortcut (Ctrl, Alt or Win held), Miftah's included"| ASIDE["End the word, setting the last word aside for Miftah's shortcut (F9), unless its fix is on its way. The same shortcut again keeps it; anything else drops it"] --> PASS
   CLS -->|"a key in your key map"| KB{"Same keyboard as the rest of the word?"}
   KB -->|yes| ADD["Add it to the word buffer"] --> PASS
   KB -->|"either of your two, while the last word's fix is on its way"| CARRY["Add it: the fix types it again on its keyboard (ADR 0009)"] --> PASS
@@ -288,7 +288,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Last word still next to the cursor? The shortcut's own key set it aside (F7); any other key, click or shortcut since drops it"}
+  HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Did the shortcut's own key set the last word aside (F7), with nothing since? Only that word: never one typed after it"}
   LW -->|no| NOP(["Nothing happens; the first time ever, the hint to select text first"])
   LW -->|yes| PL{"App on the paste list (Windows 11 Notepad)?"}
   PL -->|"yes (until FR-8.5)"| NOP
@@ -298,7 +298,7 @@ flowchart TD
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), once the shortcut's keys are released. My words changes only once the screen shows the result. Remember: changed by shortcut"]
+  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), once the shortcut's keys are released, in the windows where it was pressed. Caps Lock doesn't pause it: it's your choice. My words changes only once the screen shows the result. Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
@@ -318,13 +318,10 @@ stateDiagram-v2
   Typing --> Skip: key on another keyboard, Backspace into a key that typed several characters, or the fix of the word it reopened stopped
   Typing --> AfterWord: Space, kept
   Typing --> AfterFix: Space, auto-fixed
-  AfterWord --> Toggled: shortcut, convert
-  AfterFix --> Toggled: shortcut, undo + My words
-  Toggled --> Toggled: shortcut, flip back
   AfterWord --> Empty: a shortcut's key (the word is set aside for Miftah's shortcut)
   AfterFix --> Empty: a shortcut's key (set aside once the fix went out; before, the fix is let go)
   Toggled --> Empty: a shortcut's key (set aside)
-  Empty --> Toggled: Miftah's shortcut, right after its key set the word aside
+  Empty --> Toggled: Miftah's shortcut right after its key set the word aside: convert, undo + My words, or flip back
   AfterWord --> Typing: key
   AfterFix --> Typing: key, once the fix went out
   AfterFix --> Following: key while the fix is on its way

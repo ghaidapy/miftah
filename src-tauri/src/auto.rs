@@ -85,27 +85,22 @@ enum Step {
     Key(Key, Option<usize>),
     Backspace,
     Space,
-    /// A key pressed with Ctrl, Alt or Win: its scan code, with `0xE000` for an extended key.
-    Shortcut(ScanCode),
+    /// A key pressed with Ctrl, Alt or Win, named by [`shortcut_id`].
+    Shortcut(u32),
     Reset,
 }
 
 /// F7, for a key press: modifiers pass; any other key with Ctrl, Alt or Win held is a shortcut,
 /// which ends the word but sets the last word aside in case it's Miftah's own (F9). Keys outside
-/// the key map (Enter, Tab, arrows and the like) and Caps Lock end the word. Whether Caps Lock is on is asked of the app when a fix is carried out (S39): this
-/// thread's own view of it is never updated.
+/// the key map (Enter, Tab, arrows and the like) and Caps Lock end the word. Whether Caps Lock is
+/// on is asked of the app when a fix is carried out (S39): this thread's own view of it is never
+/// updated.
 fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
     let modifiers = event.modifiers;
     match event.kind {
         KeyKind::Modifier => Step::Pass,
         KeyKind::CapsLock => Step::Reset,
-        _ if modifiers.ctrl || modifiers.alt || modifiers.win => {
-            Step::Shortcut(if event.extended {
-                0xE000 | event.scan
-            } else {
-                event.scan
-            })
-        }
+        _ if modifiers.ctrl || modifiers.alt || modifiers.win => Step::Shortcut(shortcut_id(event)),
         KeyKind::Backspace => Step::Backspace,
         KeyKind::Space => Step::Space,
         KeyKind::Other
@@ -123,6 +118,23 @@ fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
         }
         KeyKind::Other => Step::Reset,
     }
+}
+
+/// Names a shortcut for the engine: the key's scan code (with `0xE000` for an extended key, so
+/// Ctrl+Right isn't Ctrl+Numpad 6) and the modifiers held with it. Only the same shortcut, held
+/// down, keeps the last word aside: the app's Ctrl+Z before Miftah's Ctrl+Alt+Z drops it.
+fn shortcut_id(event: &KeyEvent) -> u32 {
+    let key = if event.extended {
+        0xE000 | event.scan
+    } else {
+        event.scan
+    };
+    let held = event.modifiers;
+    let modifiers = [held.shift, held.ctrl, held.alt, held.win]
+        .into_iter()
+        .enumerate()
+        .fold(0, |bits, (place, down)| bits | (u32::from(down) << place));
+    u32::from(key) | modifiers << 16
 }
 
 /// A fix to carry out: the engine's [`Replace`], the keyboard to type it on (Windows' handle),
@@ -346,6 +358,9 @@ pub struct Auto {
     cache: Mutex<Option<Arc<Cache>>>,
     /// The keyboard hook, while it runs.
     hook: Mutex<Option<HookHandle>>,
+    /// The window in front and the focus window when the hook last saw a shortcut's key: where
+    /// Miftah's shortcut was pressed (F9).
+    shortcut_windows: Mutex<(isize, isize)>,
 }
 
 impl Auto {
@@ -467,7 +482,10 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
     match step {
         Step::Pass => {}
         Step::Reset => engine.reset(),
-        Step::Shortcut(scan) => engine.shortcut_key(scan),
+        Step::Shortcut(shortcut) => {
+            *lock(&state.auto.shortcut_windows) = key.windows;
+            engine.shortcut_key(shortcut);
+        }
         Step::Key(typed, layout) => engine.key(typed, layout),
         Step::Backspace => decide(&state, &cache, layouts, |context| engine.backspace(context)),
         Step::Space => {
@@ -508,15 +526,11 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     match carry_out(screen, fix, &tail) {
         Ok(sent) => {
             lock(&state.auto.engine).done(word);
-            // An undone fix joins My words, and leaves it when flipped back (S42): only once the
-            // screen showed it.
-            if sent == Sent::TypedOn {
-                return;
-            }
-            if let Some(word) = &fix.replace.remember {
+            let (remember, forget) = my_words_changes(&fix.replace, sent);
+            if let Some(word) = remember {
                 let _ = state.update_my_words(|list| list.add(word));
             }
-            if let Some(word) = &fix.replace.forget {
+            if let Some(word) = forget {
                 let _ = state.update_my_words(|list| Ok::<_, Infallible>(list.remove(word)));
             }
         }
@@ -525,9 +539,19 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     }
 }
 
+/// What a fix that went out changes in My words (S42): an undone fix's word joins it, and leaves
+/// it when flipped back. Only once the screen showed the result.
+fn my_words_changes(replace: &Replace, sent: Sent) -> (Option<&str>, Option<&str>) {
+    match sent {
+        Sent::Shown => (replace.remember.as_deref(), replace.forget.as_deref()),
+        Sent::TypedOn => (None, None),
+    }
+}
+
 /// The shortcut with nothing selected, in Auto mode (F9): undoes the last fix or converts the
-/// last word, on the worker thread, with every check of a fix. `false` when there's no last word
-/// to work on, or Auto mode is off: the shortcut's hint shows instead, the first time.
+/// last word, on the worker thread, with every check of a fix, in the windows where the shortcut
+/// was pressed. Caps Lock doesn't pause it: it's the user's own choice. `false` when there's no
+/// last word to work on, or Auto mode is off: the shortcut's hint shows instead, the first time.
 pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
     let Some(state) = app.try_state::<AppState>() else {
         return false;
@@ -553,8 +577,8 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
     };
     let fix = Fix {
         keyboard: cache.pair[replace.layout],
-        windows: screen.windows(),
-        caps_lock_pause: cache.caps_lock_pause,
+        windows: *lock(&state.auto.shortcut_windows),
+        caps_lock_pause: false,
         replace,
     };
     run_fix(app, screen, &fix);
@@ -674,7 +698,7 @@ mod tests {
                 modifiers,
                 ..press(KeyKind::Other, 0x2E)
             };
-            assert_eq!(classify(&key, pair), Step::Shortcut(0x2E));
+            assert!(matches!(classify(&key, pair), Step::Shortcut(id) if id & 0xFFFF == 0x2E));
         }
         let ctrl = Modifiers {
             ctrl: true,
@@ -686,7 +710,7 @@ mod tests {
         };
         assert_eq!(
             classify(&space, pair),
-            Step::Shortcut(0x39),
+            Step::Shortcut(0x0006_0039),
             "Ctrl+Alt+Space"
         );
         let right = KeyEvent {
@@ -696,9 +720,33 @@ mod tests {
         };
         assert_eq!(
             classify(&right, pair),
-            Step::Shortcut(0xE04D),
+            Step::Shortcut(0x0002_E04D),
             "not Numpad 6"
         );
+        let z = press(KeyKind::Other, 0x2C);
+        let ctrl_z = KeyEvent {
+            modifiers: ctrl,
+            ..z
+        };
+        let ctrl_alt_z = KeyEvent {
+            modifiers: Modifiers { alt: true, ..ctrl },
+            ..z
+        };
+        assert_ne!(
+            classify(&ctrl_z, pair),
+            classify(&ctrl_alt_z, pair),
+            "the app's undo isn't Miftah's Ctrl+Alt+Z"
+        );
+    }
+
+    #[test]
+    fn s42_my_words_changes_only_once_the_screen_shows_the_undo() {
+        let undo = Replace {
+            remember: Some("lvpfh".to_owned()),
+            ..fix().replace
+        };
+        assert_eq!(my_words_changes(&undo, Sent::Shown), (Some("lvpfh"), None));
+        assert_eq!(my_words_changes(&undo, Sent::TypedOn), (None, None));
     }
 
     #[test]
