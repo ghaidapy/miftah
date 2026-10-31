@@ -917,7 +917,7 @@ impl Screen for WinDesktop {
     }
 
     fn caps_lock(&self) -> Option<bool> {
-        let window = focus_window()?;
+        let window = keyboard_window()?;
         // SAFETY: plain queries. This thread gets no keyboard input, so its own view of Caps Lock
         // is never updated (S39). For a moment it shares the input state of the app's thread and
         // reads the toggle there; an app it can't share with (one running as administrator)

@@ -83,6 +83,10 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
 - [ ] S40 Type `lvpfh` + Space and straight on at full speed (`lvpfh lvpfh lvpfh`): every word
       comes out `مرحبا`, with no half-English word in between
+- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `but`: `hello` and a
+      capital `I` (or `but`); nothing before the word is ever deleted
+- [ ] S49 `x ` then `اثممخ` + Space and `b` straight after, a few times: the `x ` before the word is
+      never touched (the fix is let go when `b` comes too early)
 - [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
       Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`

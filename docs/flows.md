@@ -264,12 +264,12 @@ flowchart TD
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
   PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
   OFFER -->|"an earlier paste is still being put back"| RSET
-  OFFER --> REP{"Right before sending: same window and focus, no modifier down, and last, only the next word's keys since?"}
+  OFFER --> REP{"Right before sending: Shift released (waited for), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard?"}
   REP -->|no| BACK(["Put the clipboard back, do nothing, drop that word"])
   REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
-  SWK -->|yes| RE{"Right before sending: same window and focus, no modifier down, and last, only the next word's keys since?"}
+  SWK -->|yes| RE{"Right before sending: Shift released (waited for), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP --> AFT
@@ -320,7 +320,7 @@ stateDiagram-v2
   AfterFix --> Following: key while the fix is on its way
   Following --> Following: key on either of your two keyboards
   Following --> Typing: the fix went out (its keys show on its keyboard), or it stopped with every key on one keyboard
-  Following --> Skip: Backspace, or the fix stopped after the keyboard switched
+  Following --> Skip: Backspace, the fix stopped with keys on both keyboards, or it went out but didn't show as expected
   Following --> Empty: Space or reset
   Toggled --> Typing: key
   Empty --> Skip: Backspace

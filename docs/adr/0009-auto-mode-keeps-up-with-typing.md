@@ -1,7 +1,7 @@
 # 9. Auto mode keeps up with typing
 
 - Status: accepted
-- Date: 2026-11-01
+- Date: 2026-10-31
 - Changes part of [ADR 0008](0008-auto-mode-replays-the-keys.md): a key typed before a fix goes out
   no longer cancels it.
 
@@ -34,15 +34,23 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
   - One `SendInput` deletes the word, its space and those keys. It then types the word's keys, a
     space and the same keys again, all on the new keyboard. What the user goes on typing lands
     after it, on that keyboard.
+  - A carried key typed on the old keyboard must type as many characters on the new one: `b`
+    types `لا` on Arabic. The hook notes the keyboard when it sees the key, but an app that hasn't
+    read the key before the switch types it on the new keyboard. The Backspaces could then be off
+    by one, so such a key lets the fix go.
+  - Shift held for the next word's capital is waited out, up to 250 ms, before sending. The keys
+    typed meanwhile are carried.
   - Anything else typed before the fix goes out (a Backspace, a second Space, a click, another
-    shortcut) still lets it go, as ADR 0008 says. The word typed meanwhile then shows as it was
+    shortcut, a key that types a mark) still lets it go, as ADR 0008 says. The word typed meanwhile then shows as it was
     typed. If it's all on one keyboard, it goes on as any word; if the keyboard switched halfway
     through it, it's skipped.
   - The check afterwards looks for the new word and the retyped keys at a word start. Once more
-    is typed, it stops looking: everything went out in one batch, ahead of the new keys.
+    is typed, it stops looking: everything went out in one batch, ahead of the new keys. If the
+    check fails, the word typed after it is skipped, as what shows is unknown.
 - **Caps Lock is read from the app being typed in.** Right before a fix, Miftah's worker thread
   briefly shares the input state of the focus window's thread (`AttachThreadInput`) and reads the
-  toggle there. If it can't (an app running as administrator), the state counts as unknown.
+  toggle there. Where Windows reports no focus window, it reads the window in front. If it
+  can't (an app running as administrator), the state counts as unknown.
   The hook no longer reads Caps Lock at all; pressing it still ends the word.
 - **A Caps Lock setting:** "Pause while Caps Lock is on", on by default. On, a fix with Caps Lock
   on or unknown is left as typed. Off, it's carried out as the keys typed it, in small letters.
@@ -51,7 +59,7 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
   sentences). Every letter may differ only while Caps Lock is on and the pause is off. A
   misread Caps Lock therefore can't let a word typed in capitals be fixed.
 - **A known word is fixed when its other reading is far more common:** at least 1,000 times by
-  rank. Measured on the shipped packs, only words of three letters or fewer reach that, and they
+  rank, each rank counted from 1, so the list's most common word (rank 0) is no exception. Measured on the shipped packs, only words of three letters or fewer reach that, and they
   are slips:
   - English to Arabic: `lk` → `من`, `td` → `في`, `ig` → `هل`;
   - Arabic to English: `ه` → `i`, `ش` → `a`, `فخ` → `to`, `صاغ` → `why`.
@@ -68,7 +76,12 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
 - With the pause on, Auto mode never touches a word while Caps Lock is on. Turned off, English
   capitals whose letters also spell a known Arabic word become Arabic, which is what the pause
   is for.
-- `AttachThreadInput` runs once per fix, on the worker thread, for a few microseconds.
+- `AttachThreadInput` runs once per fix, on the worker thread, for a few microseconds. Attaching
+  resets the app's view of its keys to the current state; a Shift+letter the app hadn't read at
+  that instant could come out lowercase, which the manual checks watch for.
+- Real but rare Arabic words flip to far more common English ones: `فخ` (trap) → `to`, `صاغ`
+  (formulated) → `why`. Adding them to My words keeps them; the shortcut's undo (FR-8.4) will do
+  that in one step.
 - Arabic words in the packs are looked up normalized, so `ة` matches `ه`. With the new rule,
   `mg` (rank 23,075) becomes `ةل`, read as `هل`. Checking where `ة` may appear belongs to the
   packs' normalization, and is left for later.

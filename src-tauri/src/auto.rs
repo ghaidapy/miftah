@@ -199,13 +199,15 @@ pub fn carry_out(
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending. What was typed since is taken last, which leaves only the
-    // send itself for a key to slip in before.
+    // Checked right before sending. Shift held for the next word's capital is waited out, as the
+    // keys typed meanwhile go out with the fix; Ctrl, Alt or Win with a key is a shortcut, which
+    // lets the fix go. What was typed since is taken last, which leaves only the send itself for
+    // a key to slip in before.
+    if wait_for(screen, || (!screen.modifiers_down()).then_some(())).is_none() {
+        return Err(Stop::ModifierDown);
+    }
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
-    }
-    if screen.modifiers_down() {
-        return Err(Stop::ModifierDown);
     }
     let Some(sent) = tail() else {
         return Err(Stop::KeyPressed);
@@ -461,8 +463,8 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
     }
 }
 
-/// Carries out a fix on the worker thread. Whatever stops it makes the engine drop that word; a
-/// word typed after it goes on as it shows.
+/// Carries out a fix on the worker thread. Whatever stops it makes the engine drop that word. A
+/// word typed after it goes on as it shows, unless the fix went out: then what shows is unknown.
 pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
@@ -485,6 +487,7 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
                 let _ = state.update_my_words(|list| Ok::<_, Infallible>(list.remove(word)));
             }
         }
+        Err(Stop::ResultDiffers | Stop::SendFailed) => lock(&state.auto.engine).unsure(word),
         Err(_) => lock(&state.auto.engine).abandon(word),
     }
 }
@@ -645,7 +648,8 @@ mod tests {
         after: String,
         switches: bool,
         windows_after: (isize, isize),
-        modifiers: bool,
+        /// How many more times a modifier is reported down.
+        modifiers: Cell<u32>,
         caps: Option<bool>,
         /// Backspaces, keys, keys typed again after the space, keyboard.
         sent: RefCell<Vec<(usize, usize, usize, isize)>>,
@@ -658,7 +662,7 @@ mod tests {
                 after: "x مرحبا ".to_owned(),
                 switches: true,
                 windows_after: (1, 2),
-                modifiers: false,
+                modifiers: Cell::new(0),
                 caps: Some(false),
                 sent: RefCell::new(Vec::new()),
             }
@@ -691,7 +695,9 @@ mod tests {
             self.windows_after
         }
         fn modifiers_down(&self) -> bool {
-            self.modifiers
+            let left = self.modifiers.get();
+            self.modifiers.set(left.saturating_sub(1));
+            left > 0
         }
         fn caps_lock(&self) -> Option<bool> {
             self.caps
@@ -784,7 +790,11 @@ mod tests {
                 |f| f.windows_after = (3, 4),
                 Stop::WindowChanged,
             ),
-            ("Ctrl held", |f| f.modifiers = true, Stop::ModifierDown),
+            (
+                "Ctrl held",
+                |f| f.modifiers = Cell::new(u32::MAX),
+                Stop::ModifierDown,
+            ),
             ("Caps Lock on", |f| f.caps = Some(true), Stop::CapsLock),
             ("Caps Lock can't be read", |f| f.caps = None, Stop::CapsLock),
             (
@@ -808,6 +818,19 @@ mod tests {
         let screen = Fake::new();
         assert_eq!(carry_out(&screen, &fix(), &|| None), Err(Stop::KeyPressed));
         assert!(screen.nothing_sent(), "a Backspace came after Space");
+    }
+
+    #[test]
+    fn s40_shift_held_for_the_next_word_is_waited_out() {
+        let screen = Fake {
+            modifiers: Cell::new(3),
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &fix(), &|| Some(Tail::default())),
+            Ok(())
+        );
+        assert_eq!(screen.sent.borrow().len(), 1);
     }
 
     #[test]
