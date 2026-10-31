@@ -395,10 +395,10 @@ impl Engine {
     /// word being typed after it); `None` once anything else happened, which lets the fix go.
     ///
     /// Two kinds of key let it go too. A key that types a mark: deleting marks wasn't tested
-    /// (ADR 0008). And a key typed on the old keyboard that types a different number of
-    /// characters on the new one (`b`: `لا` or `b`): the app may not have read it before the
-    /// switch, and then types it on the new keyboard, so how many characters it left can't be
-    /// known (ADR 0009).
+    /// (ADR 0008). And a key that types a different number of characters on the two keyboards
+    /// (`b`: `لا` or `b`): which keyboard the app typed it on can't be known for sure (it may
+    /// read the key only after a switch, Miftah's or the user's Alt+Shift), and with it how many
+    /// characters it left (ADR 0009).
     pub fn tail(&self, word: u64, layouts: &[Layout; 2]) -> Option<Tail> {
         match &self.state {
             State::After(last) if last.serial == word && last.pending => Some(Tail::default()),
@@ -410,12 +410,13 @@ impl Engine {
             } if following.word == word => {
                 let mut shown = String::new();
                 for (key, &on) in keys.iter().zip(&following.on) {
-                    let typed = layouts[on].output(key.scan, key.layer);
-                    let either = layouts[*layout].output(key.scan, key.layer);
-                    if typed.chars().count() != either.chars().count() {
+                    let [first, second] = layouts
+                        .each_ref()
+                        .map(|layout| layout.output(key.scan, key.layer));
+                    if first.chars().count() != second.chars().count() {
                         return None;
                     }
-                    shown.push_str(typed);
+                    shown.push_str(layouts[on].output(key.scan, key.layer));
                 }
                 let retyped = text(keys, &layouts[*layout]);
                 (!shown.chars().chain(retyped.chars()).any(is_mark)).then(|| Tail {
@@ -824,12 +825,18 @@ mod tests {
         engine.key(b, Some(1));
         assert_eq!(engine.tail(fix.word, &setup.layouts), None);
 
-        // Typed once the switch is in, the same key is counted on the new keyboard: carried.
+        // Seen on the new keyboard it's no surer: Alt+Shift may switch back meanwhile.
         engine.reset();
         let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
         engine.key(b, Some(0));
+        assert_eq!(engine.tail(fix.word, &setup.layouts), None);
+
+        // A key of the same length on both is carried, whichever keyboard it's seen on.
+        engine.reset();
+        let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
+        engine.key(setup.keys("t", 0)[0], Some(1));
         let tail = engine.tail(fix.word, &setup.layouts).expect("carried");
-        assert_eq!((tail.shown.as_str(), tail.retyped.as_str()), ("b", "b"));
+        assert_eq!((tail.shown.as_str(), tail.retyped.as_str()), ("ف", "t"));
     }
 
     #[test]

@@ -137,7 +137,10 @@ pub trait Screen {
     fn switch_keyboard(&self, keyboard: isize, wait: Duration) -> bool;
     /// The window in front and the window with the keyboard focus.
     fn windows(&self) -> (isize, isize);
-    fn modifiers_down(&self) -> bool;
+    /// The modifier keys held now.
+    fn modifiers(&self) -> Modifiers;
+    /// The keyboard the focus window's thread has now (Windows' handle).
+    fn keyboard(&self) -> isize;
     /// Whether Caps Lock is on for the app being typed in; `None` when that can't be read.
     fn caps_lock(&self) -> Option<bool>;
     /// One `SendInput`: `erase` Backspaces, then on `keyboard` (Shift for the Shift layer) `keys`,
@@ -156,7 +159,7 @@ pub enum Stop {
     /// Something other than the next word's keys came after the Space (a Backspace, a click,
     /// another Space): the fix can't carry it.
     KeyPressed,
-    /// The app didn't take the keyboard switch in time.
+    /// The app didn't take the keyboard switch in time, or switched away again (Alt+Shift).
     NotSwitched,
     WindowChanged,
     ModifierDown,
@@ -199,15 +202,24 @@ pub fn carry_out(
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending. Shift held for the next word's capital is waited out, as the
-    // keys typed meanwhile go out with the fix; Ctrl, Alt or Win with a key is a shortcut, which
-    // lets the fix go. What was typed since is taken last, which leaves only the send itself for
-    // a key to slip in before.
-    if wait_for(screen, || (!screen.modifiers_down()).then_some(())).is_none() {
-        return Err(Stop::ModifierDown);
-    }
+    // Checked right before sending. Shift alone, held for the next word's capital, is waited out:
+    // the keys typed meanwhile go out with the fix. Ctrl, Alt or Win is the user doing something
+    // else (a shortcut, Alt+Shift, the Start menu), which lets the fix go. The app must still
+    // have the new keyboard. What was typed since is taken last, which leaves only the send
+    // itself for a key to slip in before.
+    let released = wait_for(screen, || {
+        let held = screen.modifiers();
+        if held.ctrl || held.alt || held.win {
+            return Some(Err(Stop::ModifierDown));
+        }
+        (!held.shift).then_some(Ok(()))
+    });
+    released.unwrap_or(Err(Stop::ModifierDown))?;
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
+    }
+    if screen.keyboard() != fix.keyboard {
+        return Err(Stop::NotSwitched);
     }
     let Some(sent) = tail() else {
         return Err(Stop::KeyPressed);
@@ -648,8 +660,10 @@ mod tests {
         after: String,
         switches: bool,
         windows_after: (isize, isize),
-        /// How many more times a modifier is reported down.
-        modifiers: Cell<u32>,
+        /// How many more times Shift is reported down.
+        shift: Cell<u32>,
+        ctrl: bool,
+        keyboard_after: isize,
         caps: Option<bool>,
         /// Backspaces, keys, keys typed again after the space, keyboard.
         sent: RefCell<Vec<(usize, usize, usize, isize)>>,
@@ -662,7 +676,9 @@ mod tests {
                 after: "x مرحبا ".to_owned(),
                 switches: true,
                 windows_after: (1, 2),
-                modifiers: Cell::new(0),
+                shift: Cell::new(0),
+                ctrl: false,
+                keyboard_after: ARABIC,
                 caps: Some(false),
                 sent: RefCell::new(Vec::new()),
             }
@@ -694,10 +710,17 @@ mod tests {
         fn windows(&self) -> (isize, isize) {
             self.windows_after
         }
-        fn modifiers_down(&self) -> bool {
-            let left = self.modifiers.get();
-            self.modifiers.set(left.saturating_sub(1));
-            left > 0
+        fn modifiers(&self) -> Modifiers {
+            let left = self.shift.get();
+            self.shift.set(left.saturating_sub(1));
+            Modifiers {
+                shift: left > 0,
+                ctrl: self.ctrl,
+                ..Modifiers::default()
+            }
+        }
+        fn keyboard(&self) -> isize {
+            self.keyboard_after
         }
         fn caps_lock(&self) -> Option<bool> {
             self.caps
@@ -776,7 +799,7 @@ mod tests {
 
     #[test]
     fn s49_nothing_is_sent_when_any_check_fails() {
-        let cases: [Case; 7] = [
+        let cases: [Case; 9] = [
             (
                 "app changed the word",
                 |f| {
@@ -790,10 +813,19 @@ mod tests {
                 |f| f.windows_after = (3, 4),
                 Stop::WindowChanged,
             ),
+            ("Ctrl held", |f| f.ctrl = true, Stop::ModifierDown),
             (
-                "Ctrl held",
-                |f| f.modifiers = Cell::new(u32::MAX),
+                "Ctrl held with Shift: Ctrl+Shift switches keyboards",
+                |f| {
+                    f.ctrl = true;
+                    f.shift = Cell::new(u32::MAX);
+                },
                 Stop::ModifierDown,
+            ),
+            (
+                "switched back by the user meanwhile",
+                |f| f.keyboard_after = US,
+                Stop::NotSwitched,
             ),
             ("Caps Lock on", |f| f.caps = Some(true), Stop::CapsLock),
             ("Caps Lock can't be read", |f| f.caps = None, Stop::CapsLock),
@@ -823,7 +855,7 @@ mod tests {
     #[test]
     fn s40_shift_held_for_the_next_word_is_waited_out() {
         let screen = Fake {
-            modifiers: Cell::new(3),
+            shift: Cell::new(3),
             ..Fake::new()
         };
         assert_eq!(

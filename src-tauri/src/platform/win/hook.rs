@@ -21,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN,
 };
 
-use super::desktop::{SENT_BY_MIFTAH, focus_window, is_down};
-use crate::auto::{HookEvent, KeyEvent, KeyKind, Modifiers};
+use super::desktop::{SENT_BY_MIFTAH, focus_window, held};
+use crate::auto::{HookEvent, KeyEvent, KeyKind};
 
 /// What runs for every event, on the hook's thread.
 type Handler = Box<dyn FnMut(HookEvent) + Send>;
@@ -167,12 +167,7 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
         kind,
         scan: u16::try_from(info.scanCode).unwrap_or(0),
         extended: info.flags.contains(LLKHF_EXTENDED),
-        modifiers: Modifiers {
-            shift: is_down(VK_SHIFT),
-            ctrl: is_down(VK_CONTROL),
-            alt: is_down(VK_MENU),
-            win: is_down(VK_LWIN) || is_down(VK_RWIN),
-        },
+        modifiers: held(),
         windows,
         keyboard,
     }
