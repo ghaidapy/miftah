@@ -484,7 +484,8 @@ const MORE_COMMON: u64 = 10;
 /// packs (ADR 0010).
 const MOST_COMMON: u32 = 5000;
 
-/// Stretches the letter before it; no word starts with it.
+/// Stretches the letter before it. The packs drop it in lookups, so a reading with one could
+/// match a word it isn't.
 const TATWEEL: char = '\u{0640}';
 
 /// The typed text as a word of its own language: the rank of its letters, and how many times more
@@ -493,7 +494,27 @@ const TATWEEL: char = '\u{0640}';
 /// [`MORE_COMMON`]. Punctuation among the letters (`` i`h ``, typed for `هذا`) makes no word: a
 /// lookup would split it into `i` and `h`. A single letter with punctuation (`g;`, for `لك`), or
 /// none, counts as a word of rank [`MOST_COMMON`], whatever the letter.
-fn as_typed(typed: &str, lexicon: &dyn Lexicon) -> Option<(u32, u64)> {
+///
+/// That's for punctuation typed without Shift, the keys where Arabic 101 has letters on US.
+/// Punctuation typed with Shift, like Arabic 101's `،` and `/`, reads as a capital on US, which
+/// no word ends with (`م/` would read as `lL`): the text is then looked up as the packs split it,
+/// with [`FAR_MORE_COMMON`] (ADR 0009).
+fn as_typed(
+    keys: &[Key],
+    typed: &str,
+    layout: &Layout,
+    lexicon: &dyn Lexicon,
+) -> Option<(u32, u64)> {
+    let shifted_punctuation = keys.iter().any(|key| {
+        key.layer == Layer::Shift
+            && !layout
+                .output(key.scan, key.layer)
+                .chars()
+                .all(char::is_alphabetic)
+    });
+    if shifted_punctuation {
+        return lexicon.rank(typed).map(|rank| (rank, FAR_MORE_COMMON));
+    }
     let letters = typed.trim_matches(|c: char| !c.is_alphabetic());
     if !letters.chars().all(char::is_alphabetic) {
         return None;
@@ -511,8 +532,8 @@ fn as_typed(typed: &str, lexicon: &dyn Lexicon) -> Option<(u32, u64)> {
 /// both keyboards, it's long enough, not in My words, not a word in its own language unless the
 /// other reading is more common by the margin [`as_typed`] gives, and on the other keyboard a
 /// known word made only of letters the current keyboard can't type. That word can't start with a
-/// mark or a tatweel, which the packs drop in lookups: Shift with `A` types a kasra on Arabic 101,
-/// so `A.` would read as `ز`.
+/// mark, nor hold a tatweel, which the packs drop in lookups: Shift with `A` types a kasra on
+/// Arabic 101, so `A.` would read as `ز`, and Shift with `J` a tatweel (`,J` as `و`).
 fn should_fix(
     keys: &[Key],
     typed: &str,
@@ -532,12 +553,16 @@ fn should_fix(
     }) && converted.chars().count() >= context.shortest
         && !has_inner_mark(typed)
         && !has_inner_mark(converted)
-        && converted
-            .chars()
-            .next()
-            .is_some_and(|c| !is_mark(c) && c != TATWEEL)
+        && converted.chars().next().is_some_and(|c| !is_mark(c))
+        && !converted.contains(TATWEEL)
         && !(context.keep)(typed)
-        && as_typed(typed, context.lexicons[current]).is_none_or(|(typed_rank, margin)| {
+        && as_typed(
+            keys,
+            typed,
+            &context.layouts[current],
+            context.lexicons[current],
+        )
+        .is_none_or(|(typed_rank, margin)| {
             (u64::from(other_rank) + 1) * margin < u64::from(typed_rank) + 1
         })
         && converted
@@ -1012,15 +1037,17 @@ mod tests {
         let english = pack(
             ENGLISH_PACK,
             &[
-                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
+                "i", "of", "hi", "if", "lu", "the", "you", "and", "to", "it", "that", "is", "what",
+                "uk",
             ],
         );
-        let arabic = pack(ARABIC_PACK, &["عنك", "هو", "خبز", "اهو", "ذهب"]);
+        let arabic = pack(ARABIC_PACK, &["عنك", "معك", "هو", "خبز", "اهو", "ذهب"]);
         let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
-        for typed in ["of.", "hi,", "`if"] {
+        // معك (rank 1) is only two and a half times more common than lu (rank 4).
+        for typed in ["of.", "hi,", "`if", "lu;"] {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
-        // عنك (rank 0) is more than ten times more common than uk (rank 12).
+        // عنك (rank 0) is more than ten times more common than uk (rank 13).
         assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
         // A single letter with punctuation is no word: هو is common enough.
         assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
@@ -1031,17 +1058,28 @@ mod tests {
         let setup = Setup::new();
         let english = pack(ENGLISH_PACK, &["a", "j", "w", "e", "h", "eh"]);
         // أز is a rare short word, past the most common 5,000.
-        let arabic = ranked(&["ز", "او"], "ضصثقفغعخحج", 5000, "أز");
+        let arabic = ranked(&["ز", "او", "و"], "ضصثقفغعخحج", 5000, "أز");
         let arabic = pack(
             ARABIC_PACK,
             &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
         );
         let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
-        // Shift types a haraka with A, W and E, and a tatweel with J: `ِز` would be looked up as ز.
-        for typed in ["A.", "J.", "W.", "Eh,", "H."] {
+        // Shift types a haraka with A, W and E, and a tatweel with J: `ِز` would be looked up as ز,
+        // and `وـ` as و.
+        for typed in ["A.", "J.", "W.", "Eh,", "H.", ",J"] {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
         assert_eq!(decide(&setup, lexicons, "H,", 0).as_deref(), Some("أو "));
+    }
+
+    #[test]
+    fn s41_arabic_with_its_own_punctuation_stays() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["ll"]);
+        let arabic = pack(ARABIC_PACK, &["م"]);
+        // Arabic 101 types `/` with Shift, on the key of a US capital: `م/` (Eng.) reads as `lL`,
+        // and is weighed as the packs read it, as `م`.
+        assert_eq!(decide(&setup, [&english, &arabic], "م/", 1), None);
     }
 
     #[test]
