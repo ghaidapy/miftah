@@ -132,6 +132,9 @@ pub struct Engine {
     state: State,
     /// The serial of the last word that reached After.
     words: u64,
+    /// The last word, set aside by the key of a shortcut pressed right after it, which may be
+    /// Miftah's own (F9).
+    aside: Option<(ScanCode, LastWord)>,
 }
 
 impl Engine {
@@ -145,6 +148,7 @@ impl Engine {
     /// typed while the last word's fix is on its way are the exception: the fix types them again
     /// on its own keyboard, whichever keyboard they were typed on.
     pub fn key(&mut self, key: Key, layout: Option<usize>) {
+        self.aside = None;
         let Some(layout) = layout else {
             self.state = State::Skip;
             return;
@@ -192,6 +196,7 @@ impl Engine {
     /// that typed several characters, like لا, or text before the word) leaves the screen
     /// uncertain, so the word is skipped; so does one while the last word's fix is on its way.
     pub fn backspace(&mut self, context: &Context<'_>) {
+        self.aside = None;
         if let State::After(last) = &mut self.state {
             self.state = State::Typing {
                 keys: std::mem::take(&mut last.keys),
@@ -227,10 +232,25 @@ impl Engine {
         self.state = State::Skip;
     }
 
-    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc, an
-    /// arrow key or another shortcut (S43, S44). Nothing is fixed, and nothing is undone later.
+    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc or an
+    /// arrow key (S43, S44). Nothing is fixed, and nothing is undone later.
     pub fn reset(&mut self) {
         self.state = State::Empty;
+        self.aside = None;
+    }
+
+    /// A key pressed with Ctrl, Alt or Win: a shortcut, maybe Miftah's own. It ends the word like
+    /// [`Engine::reset`], but the last word, if it's next to the cursor and no fix of it is on its
+    /// way, is set aside: Miftah's shortcut, pressed with this key, still finds it (F9). The same
+    /// key again, held down, keeps it aside; anything else drops it.
+    pub fn shortcut_key(&mut self, scan: ScanCode) {
+        if self.aside.as_ref().is_some_and(|(key, _)| *key == scan) {
+            return;
+        }
+        self.aside = match std::mem::take(&mut self.state) {
+            State::After(last) if !last.pending => Some((scan, last)),
+            _ => None,
+        };
     }
 
     /// A fix for `word` wasn't made, or not as expected: what the engine took to be on screen for
@@ -301,6 +321,7 @@ impl Engine {
     /// carried out once the space has reached the app: after the keyboard hook has returned. A
     /// word finished while the last word's fix is still on its way is mixed: both are let go.
     pub fn space(&mut self, context: &Context<'_>) -> Option<Replace> {
+        self.aside = None;
         let State::Typing {
             keys,
             layout,
@@ -341,8 +362,15 @@ impl Engine {
     /// The shortcut with nothing selected (F9), while the last word is still next to the cursor:
     /// it flips the word to the other keyboard. A fix that's undone puts the typed word in My
     /// words, so it isn't fixed again (S42); flipping it back takes it out again. Nothing happens
-    /// while the word's own fix is still on its way.
+    /// while the word's own fix is still on its way. The shortcut's own key set the word aside
+    /// ([`Engine::shortcut_key`]), and it comes back here if nothing else happened since.
     pub fn shortcut(&mut self, context: &Context<'_>) -> Option<Replace> {
+        let aside = self.aside.take();
+        if matches!(self.state, State::Empty)
+            && let Some((_, last)) = aside
+        {
+            self.state = State::After(last);
+        }
         let State::After(last) = &mut self.state else {
             return None;
         };
@@ -478,8 +506,8 @@ const FAR_MORE_COMMON: u64 = 1000;
 /// `` `if ``) stay as typed.
 const MORE_COMMON: u64 = 10;
 
-/// A single letter with punctuation, or letters joined by it, is weighed as no more common than
-/// this rank, however common its parts: it's fixed only into a word more common than that. The
+/// A single letter with punctuation, punctuation alone, or letters joined by it, is weighed as no
+/// more common than this rank, however common its parts: it's fixed only into a word more common than that. The
 /// packs hold rare short words (`أز`, rank 82,186) that would turn initials like `H.` into Arabic,
 /// and code like `k,v` into `نور`, while the words meant are among the most common (`هو` 19, `لك`
 /// 35, `أو` 54). Measured on the shipped packs (ADR 0010).
@@ -902,6 +930,18 @@ mod tests {
         engine.key(b, Some(0));
         assert_eq!(engine.tail(fix.word, &setup.layouts), None);
 
+        // Shift with g and t too: لأ and لإ on Arabic, G and T on US.
+        for scan in [0x22, 0x14] {
+            engine.reset();
+            let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
+            let key = Key {
+                scan,
+                layer: Layer::Shift,
+            };
+            engine.key(key, Some(0));
+            assert_eq!(engine.tail(fix.word, &setup.layouts), None, "{scan:#x}");
+        }
+
         // A key of the same length on both is carried, whichever keyboard it's seen on.
         engine.reset();
         let fix = setup.type_word(&mut engine, "اثممخ", 1).expect("fixed");
@@ -1043,17 +1083,17 @@ mod tests {
         let english = pack(
             ENGLISH_PACK,
             &[
-                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
-                "we", "me", "lu",
+                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "uk", "we", "me",
+                "he", "she", "they", "was", "for", "on", "lu",
             ],
         );
         let arabic = pack(ARABIC_PACK, &["عنك", "معك", "هو", "خبز", "اهو", "ذهب"]);
         let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
-        // معك (rank 1) is only eight times more common than lu (rank 15).
+        // معك (rank 1) is only ten times more common than lu (rank 19), not more.
         for typed in ["of.", "hi,", "`if", "lu;"] {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
-        // عنك (rank 0) is more than ten times more common than uk (rank 12).
+        // عنك (rank 0) is eleven times more common than uk (rank 10).
         assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
         // A single letter with punctuation is no word: هو is common enough.
         assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
@@ -1100,7 +1140,7 @@ mod tests {
     fn s41_punctuation_alone_is_fixed_only_into_a_common_word() {
         let setup = Setup::new();
         let english = pack(ENGLISH_PACK, &["the"]);
-        let arabic = ranked(&["جد"], "ضصثقفغعخحج", 5000, &["وو"]);
+        let arabic = ranked(&["جد"], "ضصثقفغعخحج", 4999, &["وو"]);
         let arabic = pack(
             ARABIC_PACK,
             &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -1289,6 +1329,67 @@ mod tests {
             Some("lvpfh"),
             "the typed word showing again is in My words again"
         );
+    }
+
+    /// The scan code of Space, the default shortcut's key (Ctrl+Alt+Space).
+    const SPACE: ScanCode = 0x39;
+
+    #[test]
+    fn s42_the_shortcut_finds_the_last_word_through_its_own_key() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SPACE);
+        let undo = engine.shortcut(&setup.context()).expect("undo");
+        assert_eq!((undo.word, undo.expect.as_str()), (fix.word, "مرحبا "));
+    }
+
+    #[test]
+    fn s43_anything_after_a_shortcut_key_drops_the_word_set_aside() {
+        let setup = Setup::new();
+        let context = setup.context();
+        let after_a_word = |engine: &mut Engine| {
+            let fix = setup.type_word(engine, "lvpfh", 0).expect("fixed");
+            engine.done(fix.word);
+        };
+        let mut engine = Engine::new();
+        after_a_word(&mut engine);
+        engine.shortcut_key(0x1F); // Ctrl+S, say
+        engine.shortcut_key(SPACE);
+        assert_eq!(
+            engine.shortcut(&context),
+            None,
+            "another shortcut came first"
+        );
+
+        after_a_word(&mut engine);
+        engine.shortcut_key(SPACE);
+        engine.reset();
+        assert_eq!(engine.shortcut(&context), None, "a click");
+
+        after_a_word(&mut engine);
+        engine.shortcut_key(SPACE);
+        setup.press(&mut engine, "a", 0);
+        assert_eq!(engine.shortcut(&context), None, "a key");
+        assert_eq!(
+            setup
+                .type_word(&mut engine, "lvpfh", 0)
+                .map(|fix| fix.expect),
+            None,
+            "the word typed after it goes on as any word: `alvpfh`"
+        );
+    }
+
+    #[test]
+    fn s49_a_shortcut_key_lets_a_fix_on_its_way_go() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.shortcut_key(SPACE);
+        assert_eq!(engine.tail(fix.word, &setup.layouts), None);
+        assert_eq!(engine.shortcut(&setup.context()), None, "nothing set aside");
     }
 
     #[test]
