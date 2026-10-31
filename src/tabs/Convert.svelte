@@ -3,7 +3,7 @@
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
   import { type ConvertSettings, getConvertSettings, setConvertSettings } from "../lib/convert";
-  import { app, chooseAuto } from "../lib/app.svelte";
+  import { app, chooseAuto, setAuto } from "../lib/app.svelte";
   import { formatNumber, t } from "../lib/i18n.svelte";
 
   const lengths = [1, 2, 3, 4, 5];
@@ -99,6 +99,22 @@
         <option value={length}>{formatNumber(length)}</option>
       {/each}
     </select>
+  {/snippet}
+</SettingRow>
+
+<!-- Auto mode (S39): with Caps Lock on, words are left alone unless this is turned off. -->
+<SettingRow
+  label={t("convert.capsLockPause.label")}
+  description={t("convert.capsLockPause.description")}
+  labelId="caps-lock-pause"
+>
+  {#snippet control()}
+    <Switch
+      checked={app.auto.capsLockPause}
+      labelledby="caps-lock-pause"
+      describedby="caps-lock-pause-description"
+      onchange={(on) => void setAuto({ capsLockPause: on })}
+    />
   {/snippet}
 </SettingRow>
 

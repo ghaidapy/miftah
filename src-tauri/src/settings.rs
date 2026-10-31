@@ -139,6 +139,9 @@ pub struct AutoSettings {
     pub enabled: bool,
     /// The shortest word, in letters, that's fixed.
     pub shortest: u8,
+    /// Leave words alone while Caps Lock is on (S39). Turned off, they're fixed as the keys
+    /// typed them, small letters and all.
+    pub caps_lock_pause: bool,
 }
 
 impl Default for AutoSettings {
@@ -146,6 +149,7 @@ impl Default for AutoSettings {
         Self {
             enabled: false,
             shortest: 2,
+            caps_lock_pause: true,
         }
     }
 }
@@ -356,6 +360,10 @@ mod tests {
             settings.auto,
             AutoSettings::default(),
             "Manual mode, as before FR-8"
+        );
+        assert!(
+            settings.auto.caps_lock_pause,
+            "Auto mode pauses with Caps Lock on"
         );
     }
 }

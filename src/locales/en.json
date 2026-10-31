@@ -167,6 +167,10 @@
     "shortest": {
       "label": "Shortest word to fix",
       "description": "In Auto mode, shorter words are left as typed."
+    },
+    "capsLockPause": {
+      "label": "Pause while Caps Lock is on",
+      "description": "In Auto mode, words typed with Caps Lock on are left as typed. Turn this off to fix them as if typed in small letters."
     }
   },
   "general": {
