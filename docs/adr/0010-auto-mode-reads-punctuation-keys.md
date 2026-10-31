@@ -18,7 +18,14 @@ against 89% for the others. The ones missed include the most common Arabic words
 `كان`, `هو`, `كل`, `لكن`, `لك` and `إذا`. Many of them start sentences, which is likely part of
 what the maintainer saw as first words not converting.
 
-Reviews of earlier versions of this change found three more cases. Capitals with punctuation flipped: `A.` became `ِز`, a kasra and `ز`. Punctuation before a word flipped real words: `` `if `` became `ذهب`. And Arabic with its own punctuation flipped: `م/` (Eng.) became `lL`. The rules below cover all three.
+Reviews of earlier versions of this change found four more cases:
+
+- Capitals with punctuation flipped: `A.` became `ِز`, a kasra and `ز`.
+- Punctuation before a word flipped real words: `` `if `` became `ذهب`.
+- Arabic with its own punctuation flipped: `م/` (Eng.) became `lL`.
+- Letters joined by punctuation flipped in code: `k,v` became `نور`.
+
+The rules below cover all four.
 
 Word also turns a typed `'` into `’` as it's typed, so the screen check never found a word typed
 with the `ط` key there.
@@ -33,11 +40,15 @@ with the `ط` key there.
     punctuation as letters, are fixed when the other reading is at least **10 times** more
     common. `uk;` (English rank 7,368) becomes `عنك` (Arabic rank 391). `of.`, `hi,` and
     `` `if `` stay as typed.
-  - Punctuation among the letters (``i`h``, `g;k`) makes no word.
-  - A single letter with punctuation (`g;`), or punctuation alone, counts as a word of rank
-    **5,000**, whatever the letter. It is fixed only into one of the 5,000 most common words. The
-    packs hold rare short words (`أز`, rank 82,186) that would otherwise turn initials like `H.`
-    into Arabic. The words meant are among the most common: `هو` 19, `لك` 35, `أو` 54.
+  - A single letter with punctuation (`g;`), punctuation alone, and letters joined by
+    punctuation (``i`h``, `g;k`, `k,v`) are no word as such. They're weighed as the packs split
+    them, but never as more common than rank **5,000**: they're fixed only into a word more
+    common than their rarest part, and one of the 5,000 most common words. The packs hold rare
+    short words (`أز`, rank 82,186; `نور`, 9,625) that would otherwise turn initials like `H.` or
+    code like `k,v` into Arabic. The words meant are among the most common: `هو` 19, `لك` 35,
+    `أو` 54, `هذا` 4.
+  - Letters joined by punctuation that the pack doesn't all know (`ugd;l`, for `عليكم`) make no
+    word.
   - This is for punctuation typed without Shift: those are the keys where Arabic 101 has letters
     on US. Punctuation typed with Shift, like Arabic 101's `،`, `؛`, `/` and `’`, types a capital
     on US, which no word ends with. Text with it is looked up as the packs split it, with the
@@ -56,16 +67,19 @@ The engine was driven with the shipped packs and the US and Arabic 101 key maps:
   weighted by how often each word is used.
 - **English:** the 50,000 English words, in small letters and with a capital, typed on US. Each
   appears alone, in quotes and in backticks, with `,` `.` `;` `'` `/` `]` after it, and with
-  `'` `[` `,` `;` `]` `` ` `` `.` `/` before it. The counts are of forms that flip.
+  `'` `[` `,` `;` `]` `` ` `` `.` `/` before it. Then every pair of letters, and of the 200 most
+  common words, joined by `,` `.` `/` `;` `'` (203,380 forms, `k,v` and `and/or` among them). The
+  counts are of forms that flip.
 
-| Rule                                                                                 | Arabic words with those letters fixed | English forms that flip                                                                                                                                                    |
-| ------------------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before                                                                               | 50%                                   | none with punctuation                                                                                                                                                      |
-| Any punctuation makes no word                                                        | 95%                                   | real words: `of.` → `خبز`, `hi,` → `اهو`, `in,`, `oh,`, `dog,`                                                                                                             |
-| Punctuation after only, margin 10; one letter is no word                             | 94%                                   | 424 with one letter (`A.` → `ِز`, `J.` → `ـز`, `i,` → `هو`); 1,246 with punctuation before (`` `if `` → `ذهب`, `,so` → `وسخ`); 163 others                                  |
-| The same, with punctuation before and the haraka rule                                | 93%                                   | 351 with one letter (`H.` → `أز`, `T.` → `لإز`); 75 with punctuation before; 62 others                                                                                     |
-| The same, with one letter as rank 5,000                                              | 92%                                   | 70 with one letter (`i,` → `هو`, `H,` → `أو`); 75 with punctuation before; 62 others                                                                                       |
-| **Chosen:** the same, with Shift-typed punctuation as before and no tatweel anywhere | **92%**                               | 65 with one letter (`i,` → `هو`, `a,` → `شو`, `H,` → `أو`, `g,` → `لو`); 67 with punctuation before, and 62 others, all stray tokens (`,hk` → `وان`, `tm,`, `gd,`, `dvd]`) |
+| Rule                                                                               | Arabic words with those letters fixed | English forms that flip                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Before                                                                             | 50%                                   | none with punctuation                                                                                                                                                                                                                      |
+| Any punctuation makes no word                                                      | 95%                                   | real words: `of.` → `خبز`, `hi,` → `اهو`, `in,`, `oh,`, `dog,`                                                                                                                                                                             |
+| Punctuation after only, margin 10; one letter is no word                           | 94%                                   | 424 with one letter (`A.` → `ِز`, `J.` → `ـز`, `i,` → `هو`); 1,246 with punctuation before (`` `if `` → `ذهب`, `,so` → `وسخ`); 163 others                                                                                                  |
+| The same, with punctuation before and the haraka rule                              | 93%                                   | 351 with one letter (`H.` → `أز`, `T.` → `لإز`); 75 with punctuation before; 62 others                                                                                                                                                     |
+| The same, with one letter as rank 5,000                                            | 92%                                   | 70 with one letter (`i,` → `هو`, `H,` → `أو`); 75 with punctuation before; 62 others                                                                                                                                                       |
+| The same, with Shift-typed punctuation as before and no tatweel anywhere           | 92%                                   | 65 with one letter; 67 with punctuation before; 62 others; 621 joined                                                                                                                                                                      |
+| **Chosen:** the same, with joined letters weighed as split and at least rank 5,000 | **90%**                               | 65 with one letter (`i,` → `هو`, `a,` → `شو`, `H,` → `أو`, `g,` → `لو`); 66 with punctuation before, and 59 others, all stray tokens (`,hk` → `وان`, `tm,`, `gd,`, `dvd]`); 76 joined, all pairs of letters (`s,t` → `سوف`, `p,q` → `حوض`) |
 
 - **The one-letter rank.** Caps of 1,000, 5,000 and 10,000 fix 91.6%, 92.4% and 92.7%, with 41,
   70 and 96 one-letter forms flipping. Weighing the letter by its own rank instead fixes 89%:
@@ -83,19 +97,19 @@ The engine was driven with the shipped packs and the US and Arabic 101 key maps:
 ## Consequences
 
 - `لك`, `هذا`, `كان`, `بعد`, `عند`, `فقط`, `لقد` and the like are fixed. Typed on US, all
-  Arabic words are now fixed for 90.1% of their uses, up from 71%. Most of the rest have harakat
+  Arabic words are now fixed for 89.3% of their uses, up from 71%. Most of the rest have harakat
   (`جداً`, `شكراً`), which Auto mode leaves alone (ADR 0008). Words written with a tatweel (`مـن`,
   0.6% of uses in the source) are left as typed too.
-- English contractions and abbreviations practically never flip (`don't`, `it's`, `e.g.`), nor
-  do words with punctuation around them. Punctuation among the letters protects nothing, so the
-  rare ones whose Arabic reading is a word do: `o'` → `خط`, `Hu's` → `أعطس`. Initials don't flip
-  (`A.`, `J.`, `W.`, `H.`).
+- English contractions, abbreviations, and words with punctuation around them or between them
+  don't flip (`don't`, `it's`, `e.g.`, `of.`, `and/or`). Nor do initials (`A.`, `J.`, `W.`,
+  `H.`), or code such as `k,v` and `a,b`.
 - Some correctly typed forms still flip, all rare in English. Adding the word to My words keeps
   it.
-  - A lone small letter with punctuation: `i,` → `هو`, `a,` → `شو`. That includes units after a
-    number followed by a comma (`200 g,` → `لو`, `3 h,` → `او`) and bracketed markers (`[d]` →
-    `جيد`). Text that is punctuation alone is weighed the same way (`[]` → `جد`).
-  - `H,`, which is also how `أو` is typed on US.
+  - A lone letter with punctuation: `i,` → `هو`, `a,` → `شو`, `;d` → `كي`, and `H,`, which is
+    also how `أو` is typed on US. That includes units after a number followed by a comma
+    (`200 g,` → `لو`, `3 h,` → `او`) and bracketed markers (`[s]` → `جسد`). Punctuation alone is
+    weighed the same way (`,,` → `وو`, `[]` → `جد`).
+  - Two letters joined by punctuation, into a common word: `s,t` → `سوف`, `p,q` → `حوض`.
   - Tokens that aren't English words, with punctuation before or after them: `,hk`, `tm,`.
 - Lookups ignore the hamza and madda on alef, so readings that aren't words can match one that
   is: `N,` → `آو` and `Y,` → `إو` match `أو`, and `m,` → `ةو` matches `هو`. The same happens without punctuation, and already did before this
