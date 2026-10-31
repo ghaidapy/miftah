@@ -10,9 +10,8 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardLayout, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT,
-    VK_SPACE,
+    GetKeyboardLayout, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_LMENU,
+    VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
@@ -155,14 +154,13 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
         _ => KeyKind::Other,
     };
     // SAFETY: plain queries.
-    let (windows, keyboard, caps_lock) = unsafe {
+    let (windows, keyboard) = unsafe {
         let window = GetForegroundWindow();
         let focus = focus_window().unwrap_or(window);
         let thread = GetWindowThreadProcessId(focus, None);
         (
             (window.0 as isize, focus.0 as isize),
             GetKeyboardLayout(thread).0 as isize,
-            GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0,
         )
     };
     KeyEvent {
@@ -175,7 +173,6 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
             alt: is_down(VK_MENU),
             win: is_down(VK_LWIN) || is_down(VK_RWIN),
         },
-        caps_lock,
         windows,
         keyboard,
     }

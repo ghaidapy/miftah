@@ -14,7 +14,7 @@ const ipc = vi.hoisted(() => {
       defaultKeys: ["Ctrl", "Alt", "Space"],
     },
     paused: false,
-    auto: { enabled: false, shortest: 2 },
+    auto: { enabled: false, shortest: 2, capsLockPause: true },
   });
   return {
     loaded,
@@ -25,7 +25,9 @@ const ipc = vi.hoisted(() => {
     listenForNotices: vi.fn(async () => {}),
     listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
-    setAutoSettings: vi.fn(async (auto: { enabled: boolean; shortest: number }) => auto),
+    setAutoSettings: vi.fn(
+      async (auto: { enabled: boolean; shortest: number; capsLockPause: boolean }) => auto,
+    ),
   };
 });
 
@@ -134,10 +136,26 @@ describe("updateUi", () => {
     await loadApp();
     expect(app.auto.enabled).toBe(false);
     await setAuto({ enabled: true });
-    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith({ enabled: true, shortest: 2 });
+    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith({
+      enabled: true,
+      shortest: 2,
+      capsLockPause: true,
+    });
     expect(app.auto.enabled).toBe(true);
     await setAuto({ enabled: false });
     expect(app.auto.enabled).toBe(false);
+  });
+
+  it("s39_the_caps_lock_pause_is_on_by_default_and_turns_off", async () => {
+    await loadApp();
+    expect(app.auto.capsLockPause).toBe(true);
+    await setAuto({ capsLockPause: false });
+    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith({
+      enabled: false,
+      shortest: 2,
+      capsLockPause: false,
+    });
+    expect(app.auto.capsLockPause).toBe(false);
   });
 
   it("a refused Auto mode choice shows the stored one again and says so", async () => {

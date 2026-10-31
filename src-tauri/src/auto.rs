@@ -1,7 +1,8 @@
 //! Auto mode (FR-8.3): fixes a word typed in the wrong layout as soon as Space follows it. The
 //! keyboard hook runs only while Auto mode is on and Miftah is on (ADR 0002); it tells
 //! [`Engine`](miftah_core::auto::Engine) about each key (F7) and returns at once. A fix the engine
-//! asks for is carried out on Miftah's worker thread, with every check of ADR 0008.
+//! asks for is carried out on Miftah's worker thread, with every check of ADR 0008; keys typed
+//! meanwhile go out with it, and Caps Lock is read from the app (ADR 0009).
 //!
 //! The rules here are pure and tested with fakes; the Windows calls are in `platform`.
 
@@ -10,7 +11,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use miftah_core::auto::{Context, Engine, Key, Replace};
+use miftah_core::auto::{Context, Engine, Key, Replace, Tail};
 use miftah_core::convert::{Layout, NoLexicon};
 use miftah_core::keymap::{self, Layer, ScanCode};
 use tauri::{AppHandle, Manager};
@@ -59,7 +60,6 @@ pub struct KeyEvent {
     /// One of the keys that share a scan code with another (the arrows, the numeric keypad).
     pub extended: bool,
     pub modifiers: Modifiers,
-    pub caps_lock: bool,
     /// The window in front and the window with the keyboard focus, and the focus window's
     /// keyboard (Windows' handle).
     pub windows: (isize, isize),
@@ -88,9 +88,9 @@ enum Step {
 }
 
 /// F7, for a key press: modifiers pass; any other key with Ctrl, Alt or Win held is a shortcut
-/// and ends the word, and so do keys outside the key map (Enter, Tab, arrows and the like). With
-/// Caps Lock on a letter's case isn't known, so the word is skipped; pressing it ends the word,
-/// as Windows may report its new state a key late.
+/// and ends the word, and so do keys outside the key map (Enter, Tab, arrows and the like) and
+/// Caps Lock. Whether Caps Lock is on is asked of the app when a fix is carried out (S39): this
+/// thread's own view of it is never updated.
 fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
     let modifiers = event.modifiers;
     match event.kind {
@@ -110,20 +110,21 @@ fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
                     Layer::Normal
                 },
             };
-            let layout = pair.iter().position(|&hkl| hkl == event.keyboard);
-            Step::Key(key, layout.filter(|_| !event.caps_lock))
+            Step::Key(key, pair.iter().position(|&hkl| hkl == event.keyboard))
         }
         KeyKind::Other => Step::Reset,
     }
 }
 
 /// A fix to carry out: the engine's [`Replace`], the keyboard to type it on (Windows' handle),
-/// and the window and focus window in front when Space was pressed.
+/// the window and focus window in front when Space was pressed, and whether to leave it while
+/// Caps Lock is on (the setting, S39).
 #[derive(Debug, Clone)]
 pub struct Fix {
     pub replace: Replace,
     pub keyboard: isize,
     pub windows: (isize, isize),
+    pub caps_lock_pause: bool,
 }
 
 /// What carrying out a fix needs from Windows (ADR 0008). Implemented in `platform`; a fake here.
@@ -137,48 +138,60 @@ pub trait Screen {
     /// The window in front and the window with the keyboard focus.
     fn windows(&self) -> (isize, isize);
     fn modifiers_down(&self) -> bool;
-    fn caps_lock(&self) -> bool;
-    /// One `SendInput`: `erase` Backspaces, `keys` on `keyboard` (Shift for the Shift layer), a
-    /// space.
-    fn send(&self, erase: usize, keys: &[Key], keyboard: isize) -> bool;
+    /// Whether Caps Lock is on for the app being typed in; `None` when that can't be read.
+    fn caps_lock(&self) -> Option<bool>;
+    /// One `SendInput`: `erase` Backspaces, then on `keyboard` (Shift for the Shift layer) `keys`,
+    /// a space, and `tail`, the keys typed since (ADR 0009).
+    fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool;
     /// Waits, answering the window's messages meanwhile.
     fn wait(&self, duration: Duration);
 }
 
-/// Why a fix wasn't made. Nothing was deleted in any of these.
+/// Why a fix wasn't made. Nothing was deleted, except with `ResultDiffers`: sent, but not
+/// shown as expected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
     /// The screen didn't show the word as the engine expected (S49).
     ScreenDiffers,
-    /// A key came after the Space: the cursor moved on.
+    /// Something other than the next word's keys came after the Space (a Backspace, a click,
+    /// another Space): the fix can't carry it.
     KeyPressed,
     /// The app didn't take the keyboard switch in time.
     NotSwitched,
     WindowChanged,
     ModifierDown,
+    /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
     ResultDiffers,
 }
 
-/// Carries out a fix with ADR 0008's checks. `still_last` says whether the engine's last word is
-/// still the fix's word (no key since the Space).
+/// Carries out a fix with the checks of ADR 0008. `tail` asks the engine what was typed since
+/// the Space: the next word's keys go out with the fix (ADR 0009), and `None` lets it go.
 pub fn carry_out(
     screen: &impl Screen,
     fix: &Fix,
-    still_last: &dyn Fn() -> bool,
+    tail: &dyn Fn() -> Option<Tail>,
 ) -> Result<(), Stop> {
     let replace = &fix.replace;
-    // Checked before: the space has reached the app and the screen shows the word.
-    let expect_len = replace.expect.chars().count() + 1;
+    // With Caps Lock on, capitals show where the keys typed small letters (S39).
+    let caps_lock = screen.caps_lock();
+    if fix.caps_lock_pause && caps_lock != Some(false) {
+        return Err(Stop::CapsLock);
+    }
+    let any_case = caps_lock != Some(false);
+
+    // Checked before: the space has reached the app and the screen shows the word, followed by
+    // what was typed since (or the start of it: the app may not have drawn the last keys yet).
     let shown = wait_for(screen, || {
-        if !still_last() {
+        let Some(tail) = tail() else {
             return Some(Err(Stop::KeyPressed));
-        }
+        };
+        let length = replace.expect.chars().count() + tail.shown.chars().count() + 1;
         screen
-            .before_caret(expect_len)
-            .filter(|before| shows_word(before, &replace.expect))
+            .before_caret(length)
+            .filter(|before| shows_word_then(before, &replace.expect, &tail.shown, any_case))
             .map(|_| Ok(()))
     });
     shown.unwrap_or(Err(Stop::ScreenDiffers))?;
@@ -186,33 +199,33 @@ pub fn carry_out(
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending; a key pressed since, last, which leaves only the send itself
-    // for a key to slip in before.
+    // Checked right before sending. What was typed since is taken last, which leaves only the
+    // send itself for a key to slip in before.
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
     }
     if screen.modifiers_down() {
         return Err(Stop::ModifierDown);
     }
-    if screen.caps_lock() {
-        return Err(Stop::CapsLock);
-    }
-    if !still_last() {
+    let Some(sent) = tail() else {
         return Err(Stop::KeyPressed);
-    }
-    if !screen.send(replace.erase(), &replace.keys, fix.keyboard) {
+    };
+    let erase = replace.erase() + sent.shown.chars().count();
+    if !screen.send(erase, &replace.keys, &sent.keys, fix.keyboard) {
         return Err(Stop::SendFailed);
     }
-    // Checked after: the new word shows at a word start. Once the user types on, the screen can't
-    // show it any more; the keys went out in one batch before theirs, so the fix stands.
-    let after_len = replace.text.chars().count() + 1;
+    // Checked after: the new word, and the keys typed again, show at a word start. Once more is
+    // typed, the screen can't show just that any more; it all went out in one batch before the
+    // new keys, so the fix stands.
+    let after = format!("{}{}", replace.text, sent.retyped);
+    let after_len = after.chars().count() + 1;
     wait_for(screen, || {
-        if !still_last() {
+        if tail().is_none_or(|now| now.keys.len() != sent.keys.len()) {
             return Some(());
         }
         screen
             .before_caret(after_len)
-            .filter(|after| shows_word(after, &replace.text))
+            .filter(|text| shows_word(text, &after, any_case))
             .map(|_| ())
     })
     .ok_or(Stop::ResultDiffers)
@@ -232,11 +245,24 @@ fn wait_for<T>(screen: &impl Screen, mut check: impl FnMut() -> Option<T>) -> Op
     }
 }
 
+/// [`shows_word`] for `expect` followed by `tail`, or by the start of it.
+fn shows_word_then(before: &str, expect: &str, tail: &str, any_case: bool) -> bool {
+    let tail: Vec<char> = tail.chars().collect();
+    (0..=tail.len()).rev().any(|drawn| {
+        let shown: String = expect
+            .chars()
+            .chain(tail[..drawn].iter().copied())
+            .collect();
+        shows_word(before, &shown, any_case)
+    })
+}
+
 /// Whether the text before the caret ends with `expect` at a word start: after whitespace or at
 /// the start of the text. A word that starts with a mark only counts right after a space (all
-/// that was tested, ADR 0008). Latin letters compare ignoring case, for Word's `AutoCorrect`.
-fn shows_word(before: &str, expect: &str) -> bool {
-    if !ends_with(before, expect) {
+/// that was tested, ADR 0008). A Latin first letter may show in either case (Word's
+/// `AutoCorrect` capitalizes sentences); the rest only with `any_case` (Caps Lock on).
+fn shows_word(before: &str, expect: &str, any_case: bool) -> bool {
+    if !ends_with(before, expect, any_case) {
         return false;
     }
     let previous = before.chars().rev().nth(expect.chars().count());
@@ -251,16 +277,19 @@ fn shows_word(before: &str, expect: &str) -> bool {
     }
 }
 
-/// Whether `text` ends with `tail`, Latin letters compared ignoring case; ASCII only, so the
-/// character count can't change.
-fn ends_with(text: &str, tail: &str) -> bool {
+/// Whether `text` ends with `tail`. Latin letters may differ in case: the first always, the rest
+/// with `any_case`. ASCII only, so the character count can't change.
+fn ends_with(text: &str, tail: &str, any_case: bool) -> bool {
     let text: Vec<char> = text.chars().collect();
     let tail: Vec<char> = tail.chars().collect();
     text.len() >= tail.len()
         && text[text.len() - tail.len()..]
             .iter()
             .zip(&tail)
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+            .enumerate()
+            .all(|(index, (a, b))| {
+                a == b || ((index == 0 || any_case) && a.eq_ignore_ascii_case(b))
+            })
 }
 
 /// Auto mode's state, kept in [`AppState`].
@@ -339,6 +368,7 @@ struct Cache {
     /// The word pack each keyboard's words are looked up in, as its place in the packs.
     lexicons: [Option<usize>; 2],
     shortest: usize,
+    caps_lock_pause: bool,
 }
 
 impl Cache {
@@ -357,6 +387,7 @@ impl Cache {
             layouts: keymaps.map(|keymaps| keymaps.map(Layout::new)),
             lexicons,
             shortest: usize::from(settings.auto.shortest),
+            caps_lock_pause: settings.auto.caps_lock_pause,
         }
     }
 }
@@ -421,6 +452,7 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
             let fix = Fix {
                 keyboard: cache.pair[replace.layout],
                 windows: key.windows,
+                caps_lock_pause: cache.caps_lock_pause,
                 replace,
             };
             drop(engine);
@@ -430,15 +462,21 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
 }
 
 /// Carries out a fix on the worker thread. Whatever stops it makes the engine drop that word; a
-/// word typed after it is kept.
+/// word typed after it goes on as it shows.
 pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
     let word = fix.replace.word;
-    let still_last = || lock(&state.auto.engine).last_word() == Some(word);
-    match carry_out(screen, fix, &still_last) {
+    let cache = lock(&state.auto.cache).clone();
+    let Some(layouts) = cache.as_ref().and_then(|cache| cache.layouts.as_ref()) else {
+        lock(&state.auto.engine).abandon(word);
+        return;
+    };
+    let tail = || lock(&state.auto.engine).tail(word, layouts);
+    match carry_out(screen, fix, &tail) {
         Ok(()) => {
+            lock(&state.auto.engine).done(word);
             // An undone fix joins My words, and leaves it when flipped back (S42).
             if let Some(word) = &fix.replace.remember {
                 let _ = state.update_my_words(|list| list.add(word));
@@ -453,12 +491,16 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     use super::*;
 
     const US: isize = 0x0409_0409;
     const ARABIC: isize = 0x0401_0c01;
+    const L: Key = Key {
+        scan: 0x26,
+        layer: Layer::Normal,
+    };
 
     fn press(kind: KeyKind, scan: ScanCode) -> KeyEvent {
         KeyEvent {
@@ -466,7 +508,6 @@ mod tests {
             scan,
             extended: false,
             modifiers: Modifiers::default(),
-            caps_lock: false,
             windows: (1, 2),
             keyboard: US,
         }
@@ -476,16 +517,7 @@ mod tests {
     fn f7_keys_are_sorted_as_the_flow_says() {
         let pair = [US, ARABIC];
         let l = press(KeyKind::Other, 0x26);
-        assert_eq!(
-            classify(&l, pair),
-            Step::Key(
-                Key {
-                    scan: 0x26,
-                    layer: Layer::Normal
-                },
-                Some(0)
-            )
-        );
+        assert_eq!(classify(&l, pair), Step::Key(L, Some(0)));
         let shifted = KeyEvent {
             modifiers: Modifiers {
                 shift: true,
@@ -508,7 +540,7 @@ mod tests {
         assert_eq!(
             classify(&press(KeyKind::CapsLock, 0x3A), pair),
             Step::Reset,
-            "its new state may show a key late"
+            "the letters' case changes"
         );
         assert_eq!(
             classify(&press(KeyKind::Backspace, 0x0E), pair),
@@ -553,31 +585,58 @@ mod tests {
     }
 
     #[test]
-    fn caps_lock_and_other_keyboards_make_the_word_unknown() {
-        let pair = [US, ARABIC];
-        let caps = KeyEvent {
-            caps_lock: true,
-            ..press(KeyKind::Other, 0x26)
-        };
-        assert!(matches!(classify(&caps, pair), Step::Key(_, None)));
+    fn another_keyboard_makes_the_word_unknown() {
         let french = KeyEvent {
             keyboard: 0x040C_040C,
             ..press(KeyKind::Other, 0x26)
         };
-        assert!(matches!(classify(&french, pair), Step::Key(_, None)));
+        assert!(matches!(
+            classify(&french, [US, ARABIC]),
+            Step::Key(_, None)
+        ));
     }
 
     #[test]
     fn the_word_must_show_at_a_word_start() {
-        assert!(shows_word("x lvpfh ", "lvpfh "));
-        assert!(shows_word("lvpfh ", "lvpfh "), "at the start of the text");
-        assert!(shows_word("\nLvpfh ", "lvpfh "), "AutoCorrect's capital");
-        assert!(!shows_word("hglvpfh ", "lvpfh "), "glued to earlier text");
-        assert!(!shows_word("x lvpfh", "lvpfh "), "the space hasn't arrived");
+        assert!(shows_word("x lvpfh ", "lvpfh ", false));
+        assert!(
+            shows_word("lvpfh ", "lvpfh ", false),
+            "at the start of the text"
+        );
+        assert!(
+            shows_word("\nLvpfh ", "lvpfh ", false),
+            "AutoCorrect's capital"
+        );
+        assert!(
+            !shows_word("hglvpfh ", "lvpfh ", false),
+            "glued to earlier text"
+        );
+        assert!(
+            !shows_word("x lvpfh", "lvpfh ", false),
+            "the space hasn't arrived"
+        );
         // A word starting with a mark counts only right after a space.
-        assert!(shows_word("x \u{64E}عثثى ", "\u{64E}عثثى "));
-        assert!(!shows_word("x\n\u{64E}عثثى ", "\u{64E}عثثى "));
-        assert!(!shows_word("\u{64E}عثثى ", "\u{64E}عثثى "));
+        assert!(shows_word("x \u{64E}عثثى ", "\u{64E}عثثى ", false));
+        assert!(!shows_word("x\n\u{64E}عثثى ", "\u{64E}عثثى ", false));
+        assert!(!shows_word("\u{64E}عثثى ", "\u{64E}عثثى ", false));
+    }
+
+    #[test]
+    fn s39_capitals_past_the_first_letter_show_only_with_caps_lock() {
+        assert!(!shows_word("x LVPFH ", "lvpfh ", false));
+        assert!(shows_word("x LVPFH ", "lvpfh ", true));
+        assert!(ends_with("x Hello ", "hello ", false), "the first letter");
+        assert!(!ends_with("x hellö ", "hello ", true), "Latin only");
+        assert!(!ends_with("lo ", "hello ", true));
+    }
+
+    #[test]
+    fn the_next_words_keys_may_not_have_reached_the_screen_yet() {
+        assert!(shows_word_then("x lvpfh lv", "lvpfh ", "lv", false));
+        assert!(shows_word_then("x lvpfh l", "lvpfh ", "lv", false));
+        assert!(shows_word_then("x lvpfh ", "lvpfh ", "lv", false));
+        assert!(!shows_word_then("x lvpfh vv", "lvpfh ", "lv", false));
+        assert!(!shows_word_then("xlvpfh lv", "lvpfh ", "lv", false));
     }
 
     /// A screen whose answers are set per test, recording what was sent.
@@ -587,8 +646,9 @@ mod tests {
         switches: bool,
         windows_after: (isize, isize),
         modifiers: bool,
-        caps: bool,
-        sent: RefCell<Vec<(usize, usize, isize)>>,
+        caps: Option<bool>,
+        /// Backspaces, keys, keys typed again after the space, keyboard.
+        sent: RefCell<Vec<(usize, usize, usize, isize)>>,
     }
 
     impl Fake {
@@ -599,15 +659,19 @@ mod tests {
                 switches: true,
                 windows_after: (1, 2),
                 modifiers: false,
-                caps: false,
+                caps: Some(false),
                 sent: RefCell::new(Vec::new()),
             }
+        }
+
+        fn nothing_sent(&self) -> bool {
+            self.sent.borrow().is_empty()
         }
     }
 
     impl Screen for Fake {
         fn before_caret(&self, chars: usize) -> Option<String> {
-            let text = if self.sent.borrow().is_empty() {
+            let text = if self.nothing_sent() {
                 let mut before = self.before.borrow_mut();
                 if before.len() > 1 {
                     before.remove(0)
@@ -629,11 +693,13 @@ mod tests {
         fn modifiers_down(&self) -> bool {
             self.modifiers
         }
-        fn caps_lock(&self) -> bool {
+        fn caps_lock(&self) -> Option<bool> {
             self.caps
         }
-        fn send(&self, erase: usize, keys: &[Key], keyboard: isize) -> bool {
-            self.sent.borrow_mut().push((erase, keys.len(), keyboard));
+        fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool {
+            self.sent
+                .borrow_mut()
+                .push((erase, keys.len(), tail.len(), keyboard));
             true
         }
         fn wait(&self, _duration: Duration) {}
@@ -645,34 +711,58 @@ mod tests {
                 word: 1,
                 expect: "lvpfh ".to_owned(),
                 layout: 1,
-                keys: vec![
-                    Key {
-                        scan: 0x26,
-                        layer: Layer::Normal
-                    };
-                    5
-                ],
+                keys: vec![L; 5],
                 text: "مرحبا ".to_owned(),
                 remember: None,
                 forget: None,
             },
             keyboard: ARABIC,
             windows: (1, 2),
+            caps_lock_pause: true,
         }
     }
 
     #[test]
     fn s40_a_checked_fix_sends_one_batch() {
         let screen = Fake::new();
-        assert_eq!(carry_out(&screen, &fix(), &|| true), Ok(()));
-        assert_eq!(*screen.sent.borrow(), [(6, 5, ARABIC)]);
+        assert_eq!(
+            carry_out(&screen, &fix(), &|| Some(Tail::default())),
+            Ok(())
+        );
+        assert_eq!(*screen.sent.borrow(), [(6, 5, 0, ARABIC)]);
+    }
+
+    #[test]
+    fn s40_keys_typed_on_go_out_with_the_fix() {
+        let screen = Fake {
+            // The app hasn't drawn the second key yet.
+            before: RefCell::new(vec!["x lvpfh l".to_owned()]),
+            after: "x مرحبا مر".to_owned(),
+            ..Fake::new()
+        };
+        let tail = || {
+            Some(Tail {
+                keys: vec![L; 2],
+                shown: "lv".to_owned(),
+                retyped: "مر".to_owned(),
+            })
+        };
+        assert_eq!(carry_out(&screen, &fix(), &tail), Ok(()));
+        assert_eq!(
+            *screen.sent.borrow(),
+            [(8, 5, 2, ARABIC)],
+            "the word, its space and both keys"
+        );
     }
 
     #[test]
     fn the_space_may_reach_the_app_a_moment_after_the_hook() {
         let screen = Fake::new();
         *screen.before.borrow_mut() = vec!["x lvpfh".to_owned(), "x lvpfh ".to_owned()];
-        assert_eq!(carry_out(&screen, &fix(), &|| true), Ok(()));
+        assert_eq!(
+            carry_out(&screen, &fix(), &|| Some(Tail::default())),
+            Ok(())
+        );
     }
 
     /// A check that fails, how to make it fail, and the stop it gives.
@@ -680,7 +770,7 @@ mod tests {
 
     #[test]
     fn s49_nothing_is_sent_when_any_check_fails() {
-        let cases: [Case; 5] = [
+        let cases: [Case; 7] = [
             (
                 "app changed the word",
                 |f| {
@@ -695,33 +785,57 @@ mod tests {
                 Stop::WindowChanged,
             ),
             ("Ctrl held", |f| f.modifiers = true, Stop::ModifierDown),
-            ("Caps Lock on", |f| f.caps = true, Stop::CapsLock),
+            ("Caps Lock on", |f| f.caps = Some(true), Stop::CapsLock),
+            ("Caps Lock can't be read", |f| f.caps = None, Stop::CapsLock),
+            (
+                "Caps Lock misread: the capitals show",
+                |f| {
+                    *f.before.borrow_mut() = vec!["x LVPFH ".to_owned()];
+                },
+                Stop::ScreenDiffers,
+            ),
         ];
         for (name, setup, stop) in cases {
             let mut screen = Fake::new();
             setup(&mut screen);
-            assert_eq!(carry_out(&screen, &fix(), &|| true), Err(stop), "{name}");
-            assert!(screen.sent.borrow().is_empty(), "{name}: nothing sent");
+            assert_eq!(
+                carry_out(&screen, &fix(), &|| Some(Tail::default())),
+                Err(stop),
+                "{name}"
+            );
+            assert!(screen.nothing_sent(), "{name}: nothing sent");
         }
         let screen = Fake::new();
-        assert_eq!(carry_out(&screen, &fix(), &|| false), Err(Stop::KeyPressed));
-        assert!(screen.sent.borrow().is_empty(), "a key came after Space");
+        assert_eq!(carry_out(&screen, &fix(), &|| None), Err(Stop::KeyPressed));
+        assert!(screen.nothing_sent(), "a Backspace came after Space");
     }
 
     #[test]
-    fn s49_a_key_during_the_switch_stops_the_fix_last_thing_before_sending() {
-        let screen = Fake::new();
-        // True while the screen is checked; a key arrives while the keyboard switches.
-        let checks = std::cell::Cell::new(0);
-        let still_last = || {
-            checks.set(checks.get() + 1);
-            checks.get() == 1
+    fn s39_with_the_pause_off_a_word_typed_with_caps_lock_is_fixed() {
+        let screen = Fake {
+            before: RefCell::new(vec!["x LVPFH ".to_owned()]),
+            caps: Some(true),
+            ..Fake::new()
         };
-        assert_eq!(
-            carry_out(&screen, &fix(), &still_last),
-            Err(Stop::KeyPressed)
-        );
-        assert!(screen.sent.borrow().is_empty());
+        let fix = Fix {
+            caps_lock_pause: false,
+            ..fix()
+        };
+        assert_eq!(carry_out(&screen, &fix, &|| Some(Tail::default())), Ok(()));
+        assert_eq!(*screen.sent.borrow(), [(6, 5, 0, ARABIC)]);
+    }
+
+    #[test]
+    fn s49_anything_else_typed_stops_the_fix_last_thing_before_sending() {
+        let screen = Fake::new();
+        // The word shows; then a Backspace comes while the keyboard switches.
+        let asked = Cell::new(0);
+        let tail = || {
+            asked.set(asked.get() + 1);
+            (asked.get() == 1).then(Tail::default)
+        };
+        assert_eq!(carry_out(&screen, &fix(), &tail), Err(Stop::KeyPressed));
+        assert!(screen.nothing_sent());
     }
 
     #[test]
@@ -730,7 +844,7 @@ mod tests {
             let mut screen = Fake::new();
             screen.after = after.to_owned();
             assert_eq!(
-                carry_out(&screen, &fix(), &|| true),
+                carry_out(&screen, &fix(), &|| Some(Tail::default())),
                 Err(Stop::ResultDiffers),
                 "{after}"
             );
@@ -741,15 +855,17 @@ mod tests {
     fn typing_on_after_a_fix_ends_the_check_after_it() {
         let mut screen = Fake::new();
         screen.after = "x مرحبا ك".to_owned();
-        let sent = || screen.sent.borrow().is_empty();
-        assert_eq!(carry_out(&screen, &fix(), &sent), Ok(()));
+        let tail = || {
+            if screen.nothing_sent() {
+                Some(Tail::default())
+            } else {
+                Some(Tail {
+                    keys: vec![L],
+                    ..Tail::default()
+                })
+            }
+        };
+        assert_eq!(carry_out(&screen, &fix(), &tail), Ok(()));
         assert_eq!(screen.sent.borrow().len(), 1);
-    }
-
-    #[test]
-    fn latin_case_is_ignored_and_nothing_else() {
-        assert!(ends_with("x Hello ", "hello "));
-        assert!(!ends_with("x hellö ", "hello "));
-        assert!(!ends_with("lo ", "hello "));
     }
 }
