@@ -133,8 +133,8 @@ pub struct Engine {
     /// The serial of the last word that reached After.
     words: u64,
     /// The last word, set aside by the key of a shortcut pressed right after it, which may be
-    /// Miftah's own (F9).
-    aside: Option<(ScanCode, LastWord)>,
+    /// Miftah's own (F9), with the shortcut that set it aside.
+    aside: Option<(u32, LastWord)>,
 }
 
 impl Engine {
@@ -239,16 +239,17 @@ impl Engine {
         self.aside = None;
     }
 
-    /// A key pressed with Ctrl, Alt or Win: a shortcut, maybe Miftah's own. It ends the word like
-    /// [`Engine::reset`], but the last word, if it's next to the cursor and no fix of it is on its
-    /// way, is set aside: Miftah's shortcut, pressed with this key, still finds it (F9). The same
-    /// key again, held down, keeps it aside; anything else drops it.
-    pub fn shortcut_key(&mut self, scan: ScanCode) {
-        if self.aside.as_ref().is_some_and(|(key, _)| *key == scan) {
+    /// A key pressed with Ctrl, Alt or Win: a shortcut, maybe Miftah's own. `shortcut` names the
+    /// key and the modifiers held with it. It ends the word like [`Engine::reset`], but the last
+    /// word, if it's next to the cursor and no fix of it is on its way, is set aside: Miftah's
+    /// shortcut, if that's what it was, finds it there (F9). The same shortcut again, held down,
+    /// keeps it aside; anything else drops it.
+    pub fn shortcut_key(&mut self, shortcut: u32) {
+        if self.aside.as_ref().is_some_and(|(key, _)| *key == shortcut) {
             return;
         }
         self.aside = match std::mem::take(&mut self.state) {
-            State::After(last) if !last.pending => Some((scan, last)),
+            State::After(last) if !last.pending => Some((shortcut, last)),
             _ => None,
         };
     }
@@ -361,22 +362,18 @@ impl Engine {
 
     /// The shortcut with nothing selected (F9), while the last word is still next to the cursor:
     /// it flips the word to the other keyboard. A fix that's undone puts the typed word in My
-    /// words, so it isn't fixed again (S42); flipping it back takes it out again. Nothing happens
-    /// while the word's own fix is still on its way. The shortcut's own key set the word aside
-    /// ([`Engine::shortcut_key`]), and it comes back here if nothing else happened since.
+    /// words, so it isn't fixed again (S42); flipping it back takes it out again. It works only on
+    /// the word its own key set aside ([`Engine::shortcut_key`]), and only if nothing happened
+    /// since: never on a word typed after it.
     pub fn shortcut(&mut self, context: &Context<'_>) -> Option<Replace> {
-        let aside = self.aside.take();
-        if matches!(self.state, State::Empty)
-            && let Some((_, last)) = aside
-        {
-            self.state = State::After(last);
+        let (_, aside) = self.aside.take()?;
+        if !matches!(self.state, State::Empty) {
+            return None;
         }
+        self.state = State::After(aside);
         let State::After(last) = &mut self.state else {
             return None;
         };
-        if last.pending {
-            return None;
-        }
         let from = last.shown;
         let to = 1 - from;
         let shown = text(&last.keys, &context.layouts[from]);
@@ -507,10 +504,10 @@ const FAR_MORE_COMMON: u64 = 1000;
 const MORE_COMMON: u64 = 10;
 
 /// A single letter with punctuation, punctuation alone, or letters joined by it, is weighed as no
-/// more common than this rank, however common its parts: it's fixed only into a word more common than that. The
-/// packs hold rare short words (`أز`, rank 82,186) that would turn initials like `H.` into Arabic,
-/// and code like `k,v` into `نور`, while the words meant are among the most common (`هو` 19, `لك`
-/// 35, `أو` 54). Measured on the shipped packs (ADR 0010).
+/// more common than this rank, however common its parts: it's fixed only into a word more common
+/// than that. The packs hold rare short words (`أز`, rank 82,186) that would turn initials like
+/// `H.` into Arabic, and code like `k,v` into `نور`, while the words meant are among the most
+/// common (`هو` 19, `لك` 35, `أو` 54). Measured on the shipped packs (ADR 0010).
 const MOST_COMMON: u32 = 5000;
 
 /// Stretches the letter before it. The packs drop it in lookups, so a reading with one could
@@ -780,7 +777,7 @@ mod tests {
             "hEllo is a known word"
         );
         let word = engine.last_word();
-        assert_eq!(engine.shortcut(&setup.context()), None);
+        assert_eq!(press_shortcut(&mut engine, &setup.context()), None);
         assert_eq!(engine.last_word(), word, "still the last word");
 
         assert!(has_inner_mark("مَرحبا") && !has_inner_mark("\u{64E}عثثى"));
@@ -794,7 +791,11 @@ mod tests {
         engine.key(setup.keys("f", 0)[0], None);
         setup.press(&mut engine, "h", 0);
         assert_eq!(engine.space(&setup.context()), None);
-        assert_eq!(engine.shortcut(&setup.context()), None, "nothing to undo");
+        assert_eq!(
+            press_shortcut(&mut engine, &setup.context()),
+            None,
+            "nothing to undo"
+        );
     }
 
     #[test]
@@ -826,7 +827,11 @@ mod tests {
         let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         engine.abandon(first.word);
         assert_eq!(engine.last_word(), None, "the word is dropped");
-        assert_eq!(engine.shortcut(&setup.context()), None, "nothing to undo");
+        assert_eq!(
+            press_shortcut(&mut engine, &setup.context()),
+            None,
+            "nothing to undo"
+        );
 
         // A key came before the fix went out: the word typed after it is still followed.
         let first = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
@@ -1221,7 +1226,7 @@ mod tests {
         setup.type_word(&mut engine, "hello", 0);
         engine.backspace(&setup.context());
         assert_eq!(
-            engine.shortcut(&setup.context()),
+            press_shortcut(&mut engine, &setup.context()),
             None,
             "the space was deleted"
         );
@@ -1247,7 +1252,7 @@ mod tests {
         let setup = Setup::new();
         let mut engine = Engine::new();
         assert_eq!(setup.type_word(&mut engine, "hello", 0), None);
-        engine.shortcut(&setup.context()).expect("converted");
+        press_shortcut(&mut engine, &setup.context()).expect("converted");
         engine.backspace(&setup.context());
         assert_eq!(engine.space(&setup.context()), None);
         assert!(engine.last_word().is_some(), "still the last word");
@@ -1265,13 +1270,9 @@ mod tests {
         let mut engine = Engine::new();
         let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         assert_eq!(engine.last_word(), Some(fix.word));
-        assert_eq!(
-            engine.shortcut(&setup.context()),
-            None,
-            "not while the fix is on its way"
-        );
+        // The shortcut while the fix is on its way lets it go: s49 below.
         engine.done(fix.word);
-        let undo = engine.shortcut(&setup.context()).expect("undo");
+        let undo = press_shortcut(&mut engine, &setup.context()).expect("undo");
         assert_eq!(undo.word, fix.word, "the same word");
         assert_eq!(
             engine.tail(undo.word, &setup.layouts),
@@ -1292,7 +1293,7 @@ mod tests {
         let mut engine = Engine::new();
         setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         assert_eq!(engine.space(&setup.context()), None);
-        assert_eq!(engine.shortcut(&setup.context()), None);
+        assert_eq!(press_shortcut(&mut engine, &setup.context()), None);
     }
 
     #[test]
@@ -1303,7 +1304,7 @@ mod tests {
         engine.done(fix.word);
         let context = setup.context();
 
-        let undo = engine.shortcut(&context).expect("undo");
+        let undo = press_shortcut(&mut engine, &context).expect("undo");
         assert_eq!(undo.expect, "مرحبا ");
         assert_eq!((undo.layout, undo.text.as_str()), (0, "lvpfh "));
         assert_eq!(
@@ -1313,7 +1314,7 @@ mod tests {
         );
         engine.done(undo.word);
 
-        let again = engine.shortcut(&context).expect("flip back");
+        let again = press_shortcut(&mut engine, &context).expect("flip back");
         assert_eq!((again.layout, again.text.as_str()), (1, "مرحبا "));
         assert_eq!(
             again.forget.as_deref(),
@@ -1322,7 +1323,7 @@ mod tests {
         );
         engine.done(again.word);
 
-        let third = engine.shortcut(&context).expect("flip");
+        let third = press_shortcut(&mut engine, &context).expect("flip");
         assert_eq!(third.layout, 0);
         assert_eq!(
             third.remember.as_deref(),
@@ -1331,8 +1332,14 @@ mod tests {
         );
     }
 
-    /// The scan code of Space, the default shortcut's key (Ctrl+Alt+Space).
-    const SPACE: ScanCode = 0x39;
+    /// Miftah's shortcut as the hook names it (Ctrl+Alt+Space, say).
+    const SHORTCUT: u32 = 0x39;
+
+    /// The shortcut pressed: the hook sees its key, then the worker asks the engine (F9).
+    fn press_shortcut(engine: &mut Engine, context: &Context<'_>) -> Option<Replace> {
+        engine.shortcut_key(SHORTCUT);
+        engine.shortcut(context)
+    }
 
     #[test]
     fn s42_the_shortcut_finds_the_last_word_through_its_own_key() {
@@ -1340,8 +1347,8 @@ mod tests {
         let mut engine = Engine::new();
         let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         engine.done(fix.word);
-        engine.shortcut_key(SPACE);
-        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SHORTCUT);
+        engine.shortcut_key(SHORTCUT);
         let undo = engine.shortcut(&setup.context()).expect("undo");
         assert_eq!((undo.word, undo.expect.as_str()), (fix.word, "مرحبا "));
     }
@@ -1357,7 +1364,7 @@ mod tests {
         let mut engine = Engine::new();
         after_a_word(&mut engine);
         engine.shortcut_key(0x1F); // Ctrl+S, say
-        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SHORTCUT);
         assert_eq!(
             engine.shortcut(&context),
             None,
@@ -1365,12 +1372,12 @@ mod tests {
         );
 
         after_a_word(&mut engine);
-        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SHORTCUT);
         engine.reset();
         assert_eq!(engine.shortcut(&context), None, "a click");
 
         after_a_word(&mut engine);
-        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SHORTCUT);
         setup.press(&mut engine, "a", 0);
         assert_eq!(engine.shortcut(&context), None, "a key");
         assert_eq!(
@@ -1383,11 +1390,39 @@ mod tests {
     }
 
     #[test]
+    fn s42_a_word_typed_after_the_shortcut_is_never_touched() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        engine.shortcut_key(SHORTCUT);
+        // Typed on before the worker got to it.
+        assert_eq!(setup.type_word(&mut engine, "is", 0), None);
+        assert_eq!(engine.shortcut(&setup.context()), None);
+
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        engine.shortcut_key(SHORTCUT);
+        engine.space(&setup.context());
+        assert_eq!(engine.shortcut(&setup.context()), None, "a Space");
+    }
+
+    #[test]
+    fn s42_the_shortcut_does_nothing_without_its_key() {
+        // The hook didn't see the shortcut's key (Windows removed it, say): nothing is guessed.
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        assert_eq!(engine.shortcut(&setup.context()), None);
+    }
+
+    #[test]
     fn s49_a_shortcut_key_lets_a_fix_on_its_way_go() {
         let setup = Setup::new();
         let mut engine = Engine::new();
         let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
-        engine.shortcut_key(SPACE);
+        engine.shortcut_key(SHORTCUT);
         assert_eq!(engine.tail(fix.word, &setup.layouts), None);
         assert_eq!(engine.shortcut(&setup.context()), None, "nothing set aside");
     }
@@ -1398,10 +1433,10 @@ mod tests {
         let mut engine = Engine::new();
         let fix = setup.type_word(&mut engine, "لاعف", 1).expect("fixed");
         engine.done(fix.word);
-        let undo = engine.shortcut(&setup.context()).expect("undo");
+        let undo = press_shortcut(&mut engine, &setup.context()).expect("undo");
         assert_eq!((undo.expect.as_str(), undo.erase()), ("but ", 4));
         engine.done(undo.word);
-        let again = engine.shortcut(&setup.context()).expect("flip back");
+        let again = press_shortcut(&mut engine, &setup.context()).expect("flip back");
         assert_eq!((again.expect.as_str(), again.erase()), ("لاعف ", 5));
     }
 
@@ -1411,7 +1446,7 @@ mod tests {
         let mut engine = Engine::new();
         assert_eq!(setup.type_word(&mut engine, "hello", 0), None);
         for expected in ["اثممخ ", "hello ", "اثممخ "] {
-            let flip = engine.shortcut(&setup.context()).expect("flip");
+            let flip = press_shortcut(&mut engine, &setup.context()).expect("flip");
             assert_eq!(flip.text, expected);
             assert_eq!((flip.remember, flip.forget), (None, None));
             engine.done(flip.word);
@@ -1424,6 +1459,6 @@ mod tests {
         let mut engine = Engine::new();
         setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         setup.press(&mut engine, "x", 0);
-        assert_eq!(engine.shortcut(&setup.context()), None);
+        assert_eq!(press_shortcut(&mut engine, &setup.context()), None);
     }
 }
