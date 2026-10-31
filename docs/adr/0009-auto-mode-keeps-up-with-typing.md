@@ -34,12 +34,16 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
   - One `SendInput` deletes the word, its space and those keys. It then types the word's keys, a
     space and the same keys again, all on the new keyboard. What the user goes on typing lands
     after it, on that keyboard.
-  - A carried key typed on the old keyboard must type as many characters on the new one: `b`
-    types `لا` on Arabic. The hook notes the keyboard when it sees the key, but an app that hasn't
-    read the key before the switch types it on the new keyboard. The Backspaces could then be off
-    by one, so such a key lets the fix go.
-  - Shift held for the next word's capital is waited out, up to 250 ms, before sending. The keys
-    typed meanwhile are carried.
+  - A carried key must type as many characters on both keyboards: `b` types `لا` on Arabic.
+    The hook notes the keyboard when it sees the key, but an app that reads the key only after a
+    switch (Miftah's, or the user's Alt+Shift) types it on the other keyboard. The Backspaces
+    could then be off by one, so such a key (`b`, and Shift with `b`, `g` or `t` on Arabic)
+    lets the fix go, whichever keyboard it was seen on.
+  - Shift alone, held for the next word's capital, is waited out, up to 250 ms, before sending.
+    The keys typed meanwhile are carried. Ctrl, Alt or Win held is the user doing something else
+    (a shortcut, Alt+Shift, the Start menu): the fix is let go at once.
+  - Right before sending, the app must still have the new keyboard; one switched back
+    meanwhile lets the fix go.
   - Anything else typed before the fix goes out (a Backspace, a second Space, a click, another
     shortcut, a key that types a mark) still lets it go, as ADR 0008 says. The word typed meanwhile then shows as it was
     typed. If it's all on one keyboard, it goes on as any word; if the keyboard switched halfway
@@ -78,7 +82,9 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
   is for.
 - `AttachThreadInput` runs once per fix, on the worker thread, for a few microseconds. Attaching
   resets the app's view of its keys to the current state; a Shift+letter the app hadn't read at
-  that instant could come out lowercase, which the manual checks watch for.
+  that instant could come out lowercase, which the manual checks watch for. It can't change how
+  many characters a carried key typed, as keys whose length depends on the layer or keyboard are
+  never carried.
 - Real but rare Arabic words flip to far more common English ones: `فخ` (trap) → `to`, `صاغ`
   (formulated) → `why`. Adding them to My words keeps them; the shortcut's undo (FR-8.4) will do
   that in one step.

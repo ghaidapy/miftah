@@ -52,7 +52,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
-use crate::auto::Screen;
+use crate::auto::{Modifiers, Screen};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 use miftah_core::auto::Key;
 use miftah_core::keymap::Layer;
@@ -567,6 +567,16 @@ fn any_key_down() -> bool {
         .any(|code| is_down(VIRTUAL_KEY(code)))
 }
 
+/// The modifier keys held now.
+pub(super) fn held() -> Modifiers {
+    Modifiers {
+        shift: is_down(VK_SHIFT),
+        ctrl: is_down(VK_CONTROL),
+        alt: is_down(VK_MENU),
+        win: is_down(VK_LWIN) || is_down(VK_RWIN),
+    }
+}
+
 pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
@@ -910,10 +920,16 @@ impl Screen for WinDesktop {
         front_windows()
     }
 
-    fn modifiers_down(&self) -> bool {
-        [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
-            .into_iter()
-            .any(is_down)
+    fn modifiers(&self) -> Modifiers {
+        held()
+    }
+
+    fn keyboard(&self) -> isize {
+        let Some(window) = keyboard_window() else {
+            return 0;
+        };
+        // SAFETY: plain queries about the window's thread.
+        unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, None)).0 as isize }
     }
 
     fn caps_lock(&self) -> Option<bool> {

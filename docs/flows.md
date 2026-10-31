@@ -264,17 +264,17 @@ flowchart TD
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
   PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
   OFFER -->|"an earlier paste is still being put back"| RSET
-  OFFER --> REP{"Right before sending: Shift released (waited for), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard?"}
+  OFFER --> REP{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard?"}
   REP -->|no| BACK(["Put the clipboard back, do nothing, drop that word"])
   REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
-  SWK -->|yes| RE{"Right before sending: Shift released (waited for), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
+  SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard, and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
-  AFT -->|no| RSET
+  AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
