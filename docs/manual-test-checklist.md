@@ -90,6 +90,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
       Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
+- [ ] S40 On the English keyboard, Arabic words with letters on punctuation keys: `g;` → `لك`,
+      `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
+- [ ] S41 English followed by punctuation stays: `of.`, `hi,`, `yes;`, `don't`
 - [ ] A refused Auto setting (make `settings.json` read-only, then change Mode): the select shows
       the stored choice again and the error shows; after making it writable, the change saves
 
