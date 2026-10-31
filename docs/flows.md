@@ -248,7 +248,7 @@ flowchart TD
   LEN -->|yes| MY{"typed is in My words?"}
   MY -->|yes| KEEP
   MY -->|no| C1{"typed reads as a word? Its letters, without punctuation before or after them, are a known word; or it's a single letter with punctuation (g; typed for لك), punctuation alone, or letters joined by punctuation whose parts are all known (i`h typed for هذا, k,v), ADR 0010. With punctuation typed with Shift (، / on Arabic), as the packs split it, as before"}
-  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009)? 10 times when typed has punctuation before or after its letters (uk; typed for عنك); more common than its rarest part and among the 5,000 most common when typed is a single letter with punctuation, punctuation alone or joined letters (ADR 0010)"}
+  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009)? 10 times when typed has punctuation before or after its letters (uk; typed for عنك); more common than its rarest part, or than rank 5,000 when every part is more common, when typed is a single letter with punctuation, punctuation alone or joined letters (ADR 0010)"}
   FAR -->|no| KEEP
   FAR -->|yes| SC
   C1 -->|no| SC{"other is only letters of its own script, not starting with a haraka nor holding a tatweel? (A. would read as ز, ADR 0010)"}
