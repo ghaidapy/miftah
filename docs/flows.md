@@ -205,8 +205,13 @@ hook only tells the engine about each key and returns at once: what it decides w
 whenever the settings change, never in the hook. Any fix is carried out on Miftah's worker thread
 (ADR 0008). Keys typed while a fix is on its way go out with it (ADR 0009).
 
-Not built yet: the password check comes with FR-9, and until FR-8.4 the Miftah shortcut ends the
-word like any other shortcut. Until FR-8.5, apps on the paste list (Windows 11 Notepad) get no fix.
+A shortcut (a key pressed with Ctrl, Alt or Win) ends the word, but sets the last word aside: if
+it was Miftah's own shortcut, F9 finds the word there. The same key again, held down, keeps it
+aside; any other key, click or shortcut drops it. The hook doesn't need to know which key
+combination Miftah's shortcut is.
+
+Not built yet: the password check comes with FR-9. Until FR-8.5, apps on the paste list (Windows
+11 Notepad) get no fix.
 
 ```mermaid
 flowchart TD
@@ -219,12 +224,10 @@ flowchart TD
   MOD -->|yes| TRK["Track modifier state"] --> PASS
   MOD -->|no| UP{"Key released?"}
   UP -->|yes| PASS
-  UP -->|no| HKC{"Part of the Miftah shortcut?"}
-  HKC -->|yes| PASS
-  HKC -->|no| FG{"Different window or focus than the last key?"}
+  UP -->|no| FG{"Different window or focus than the last key?"}
   FG -->|yes| R1["Reset word buffer + last word"] --> CLS
   FG -->|no| CLS{"Which key?"}
-  CLS -->|"other shortcut (Ctrl, Alt or Win held)"| RST["Reset word buffer + last word"] --> PASS
+  CLS -->|"a shortcut (Ctrl, Alt or Win held), Miftah's included"| ASIDE["End the word, setting the last word aside for Miftah's shortcut (F9), unless its fix is on its way. The same key again keeps it; anything else drops it"] --> PASS
   CLS -->|"a key in your key map"| KB{"Same keyboard as the rest of the word?"}
   KB -->|yes| ADD["Add it to the word buffer"] --> PASS
   KB -->|"either of your two, while the last word's fix is on its way"| CARRY["Add it: the fix types it again on its keyboard (ADR 0009)"] --> PASS
@@ -233,7 +236,7 @@ flowchart TD
   BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
   BS -->|"yes, or right after a word"| SKIPB["Skip the next word (right after a word: the word is typed on)"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
-  CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST
+  CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST["Reset word buffer + last word"] --> PASS
 ```
 
 ## F8 Auto mode: the word decision
@@ -269,12 +272,13 @@ flowchart TD
   REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
-  SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard, and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
+  SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard and not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
   AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
+  FIX -->|"Windows took only part of it"| UNSURE
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
@@ -284,15 +288,17 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Last word still next to the cursor?"}
-  LW -->|no| NOP(["Nothing happens"])
-  LW -->|yes| MK9{"Text to delete or type has a mark past its first character? (ADR 0008)"}
+  HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Last word still next to the cursor? The shortcut's own key set it aside (F7); any other key, click or shortcut since drops it"}
+  LW -->|no| NOP(["Nothing happens; the first time ever, the hint to select text first"])
+  LW -->|yes| PL{"App on the paste list (Windows 11 Notepad)?"}
+  PL -->|"yes (until FR-8.5)"| NOP
+  PL -->|no| MK9{"Text to delete or type has a mark past its first character? (ADR 0008)"}
   MK9 -->|yes| SEL(["Nothing happens: select the word and press the shortcut"])
   MK9 -->|no| WAS{"How was it last changed?"}
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Carried out with F8's checks and steps (ADR 0008), once the shortcut's keys are released. Remember: changed by shortcut"]
+  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), once the shortcut's keys are released. My words changes only once the screen shows the result. Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
@@ -315,6 +321,10 @@ stateDiagram-v2
   AfterWord --> Toggled: shortcut, convert
   AfterFix --> Toggled: shortcut, undo + My words
   Toggled --> Toggled: shortcut, flip back
+  AfterWord --> Empty: a shortcut's key (the word is set aside for Miftah's shortcut)
+  AfterFix --> Empty: a shortcut's key (set aside once the fix went out; before, the fix is let go)
+  Toggled --> Empty: a shortcut's key (set aside)
+  Empty --> Toggled: Miftah's shortcut, right after its key set the word aside
   AfterWord --> Typing: key
   AfterFix --> Typing: key, once the fix went out
   AfterFix --> Following: key while the fix is on its way
@@ -331,6 +341,7 @@ stateDiagram-v2
   AfterWord --> Empty: Space again, or reset
   AfterFix --> Empty: Space again, or reset
   AfterFix --> Empty: the fix stopped (the word is dropped)
+  Toggled --> Empty: the flip stopped (the word is dropped)
   Toggled --> Empty: Space again, or reset
   Typing --> Empty: reset
 ```
