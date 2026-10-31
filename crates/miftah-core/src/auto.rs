@@ -478,10 +478,11 @@ const FAR_MORE_COMMON: u64 = 1000;
 /// `` `if ``) stay as typed.
 const MORE_COMMON: u64 = 10;
 
-/// A single letter with punctuation, or letters joined by it, is fixed only into a word this common
-/// or more: the packs hold rare short words (`أز`, rank 82,186) that would turn initials like `H.`
-/// into Arabic, and code like `k,v` into `نور`, while the words meant are among the most common
-/// (`هو` 19, `لك` 35, `أو` 54). Measured on the shipped packs (ADR 0010).
+/// A single letter with punctuation, or letters joined by it, is weighed as no more common than
+/// this rank, however common its parts: it's fixed only into a word more common than that. The
+/// packs hold rare short words (`أز`, rank 82,186) that would turn initials like `H.` into Arabic,
+/// and code like `k,v` into `نور`, while the words meant are among the most common (`هو` 19, `لك`
+/// 35, `أو` 54). Measured on the shipped packs (ADR 0010).
 const MOST_COMMON: u32 = 5000;
 
 /// Stretches the letter before it. The packs drop it in lookups, so a reading with one could
@@ -1042,17 +1043,17 @@ mod tests {
         let english = pack(
             ENGLISH_PACK,
             &[
-                "i", "of", "hi", "if", "lu", "the", "you", "and", "to", "it", "that", "is", "what",
-                "uk",
+                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
+                "we", "me", "lu",
             ],
         );
         let arabic = pack(ARABIC_PACK, &["عنك", "معك", "هو", "خبز", "اهو", "ذهب"]);
         let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
-        // معك (rank 1) is only two and a half times more common than lu (rank 4).
+        // معك (rank 1) is only eight times more common than lu (rank 15).
         for typed in ["of.", "hi,", "`if", "lu;"] {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
-        // عنك (rank 0) is more than ten times more common than uk (rank 13).
+        // عنك (rank 0) is more than ten times more common than uk (rank 12).
         assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
         // A single letter with punctuation is no word: هو is common enough.
         assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
@@ -1093,6 +1094,36 @@ mod tests {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
         assert_eq!(decide(&setup, lexicons, "s,t", 0).as_deref(), Some("سوف "));
+    }
+
+    #[test]
+    fn s41_punctuation_alone_is_fixed_only_into_a_common_word() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["the"]);
+        let arabic = ranked(&["جد"], "ضصثقفغعخحج", 5000, &["وو"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        assert_eq!(decide(&setup, lexicons, "[]", 0).as_deref(), Some("جد "));
+        assert_eq!(decide(&setup, lexicons, ",,", 0), None);
+    }
+
+    #[test]
+    fn s40_joined_letters_the_pack_doesnt_all_know_are_no_word() {
+        let setup = Setup::new();
+        // `ugd` isn't English, so `ugd;l` is fixed into عليكم however rare that is.
+        let english = pack(ENGLISH_PACK, &["l"]);
+        let arabic = ranked(&[], "ضصثقفغعخحج", 5000, &["عليكم"]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        assert_eq!(
+            decide(&setup, [&english, &arabic], "ugd;l", 0).as_deref(),
+            Some("عليكم ")
+        );
     }
 
     #[test]
