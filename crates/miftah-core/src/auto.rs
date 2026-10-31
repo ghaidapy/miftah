@@ -471,36 +471,48 @@ fn text(keys: &[Key], layout: &Layout) -> String {
 /// like `uk` and `id` would turn into Arabic. Ranks count from 0, so each is taken one higher.
 const FAR_MORE_COMMON: u64 = 1000;
 
-/// How many times more common the other reading must be when the typed letters are followed by
-/// punctuation that types letters on the other keyboard: `uk;` (rank 7,368 in English) typed for
-/// `عنك` (rank 391). Measured on the shipped packs (ADR 0010): at 10 only abbreviations and stray
-/// tokens flip (`tm,`, `dvd]`), while words followed by punctuation (`of.`, `hi,`) stay as typed.
+/// How many times more common the other reading must be when the typed letters have punctuation
+/// before or after them that types letters on the other keyboard: `uk;` (rank 7,368 in English)
+/// typed for `عنك` (rank 391). Measured on the shipped packs (ADR 0010): at 10 only abbreviations
+/// and stray tokens flip (`tm,`, `dvd]`), while words with punctuation around them (`of.`, `hi,`,
+/// `` `if ``) stay as typed.
 const MORE_COMMON: u64 = 10;
+
+/// A single letter with punctuation is fixed only into a word this common or more: the packs hold
+/// rare short words (`أز`, rank 82,186) that would turn initials like `H.` into Arabic, while the
+/// words meant are among the most common (`هو` 19, `لك` 35, `أو` 54). Measured on the shipped
+/// packs (ADR 0010).
+const MOST_COMMON: u32 = 5000;
+
+/// Stretches the letter before it; no word starts with it.
+const TATWEEL: char = '\u{0640}';
 
 /// The typed text as a word of its own language: the rank of its letters, and how many times more
 /// common the other reading must be to fix it anyway. Letters alone (`id`) take
-/// [`FAR_MORE_COMMON`], and letters followed by punctuation (`uk;`, `yes,`) take [`MORE_COMMON`].
-/// Punctuation before or among the letters (`` i`h ``, typed for `هذا`), or after a single letter
-/// (`g;`, for `لك`), makes no word: a lookup would split it into `i` and `h`, or find `g`.
+/// [`FAR_MORE_COMMON`], and letters with punctuation before or after them (`uk;`, `yes,`) take
+/// [`MORE_COMMON`]. Punctuation among the letters (`` i`h ``, typed for `هذا`) makes no word: a
+/// lookup would split it into `i` and `h`. A single letter with punctuation (`g;`, for `لك`), or
+/// none, counts as a word of rank [`MOST_COMMON`], whatever the letter.
 fn as_typed(typed: &str, lexicon: &dyn Lexicon) -> Option<(u32, u64)> {
-    let letters = typed.trim_end_matches(|c: char| !c.is_alphabetic());
+    let letters = typed.trim_matches(|c: char| !c.is_alphabetic());
     if !letters.chars().all(char::is_alphabetic) {
         return None;
     }
-    let margin = if letters.len() == typed.len() {
-        FAR_MORE_COMMON
-    } else if letters.chars().count() >= 2 {
-        MORE_COMMON
-    } else {
-        return None;
-    };
-    lexicon.rank(letters).map(|rank| (rank, margin))
+    if letters.len() == typed.len() {
+        return lexicon.rank(letters).map(|rank| (rank, FAR_MORE_COMMON));
+    }
+    if letters.chars().count() < 2 {
+        return Some((MOST_COMMON, 1));
+    }
+    lexicon.rank(letters).map(|rank| (rank, MORE_COMMON))
 }
 
 /// The F8 decision. Only a word that would be fixed for certain: every key types something on
 /// both keyboards, it's long enough, not in My words, not a word in its own language unless the
 /// other reading is more common by the margin [`as_typed`] gives, and on the other keyboard a
-/// known word made only of letters the current keyboard can't type.
+/// known word made only of letters the current keyboard can't type. That word can't start with a
+/// mark or a tatweel, which the packs drop in lookups: Shift with `A` types a kasra on Arabic 101,
+/// so `A.` would read as `ز`.
 fn should_fix(
     keys: &[Key],
     typed: &str,
@@ -520,6 +532,10 @@ fn should_fix(
     }) && converted.chars().count() >= context.shortest
         && !has_inner_mark(typed)
         && !has_inner_mark(converted)
+        && converted
+            .chars()
+            .next()
+            .is_some_and(|c| !is_mark(c) && c != TATWEEL)
         && !(context.keep)(typed)
         && as_typed(typed, context.lexicons[current]).is_none_or(|(typed_rank, margin)| {
             (u64::from(other_rank) + 1) * margin < u64::from(typed_rank) + 1
@@ -930,6 +946,19 @@ mod tests {
         WordList::new(manifest.normalization, bytes).expect("word file")
     }
 
+    /// `words`, then `count` made-up words of four of `letters`, then `last`: `last` comes
+    /// `count` places further down the ranks.
+    fn ranked(words: &[&str], letters: &str, count: usize, last: &str) -> Vec<String> {
+        let letters: Vec<char> = letters.chars().collect();
+        let made_up = (0..count).map(|n| {
+            (0..4)
+                .map(|place| letters[n / letters.len().pow(place) % letters.len()])
+                .collect()
+        });
+        let words = words.iter().map(|&word| word.to_owned());
+        words.chain(made_up).chain([last.to_owned()]).collect()
+    }
+
     const ENGLISH_PACK: &str = include_str!("../../../packs/en/manifest.json");
     const ARABIC_PACK: &str = include_str!("../../../packs/ar/manifest.json");
 
@@ -956,8 +985,12 @@ mod tests {
     fn s40_arabic_letters_on_punctuation_keys_are_fixed() {
         let setup = Setup::new();
         // The packs split words at punctuation: `g;` was looked up as `g`, a known English word,
-        // and kept (ADR 0010).
-        let english = pack(ENGLISH_PACK, &["i", "g", "h", "k", "hk"]);
+        // and kept (ADR 0010). `hk` is a rare English token, far behind `كان`.
+        let english = ranked(&["i", "g", "h", "k"], "qxzjvwpbcf", 40, "hk");
+        let english = pack(
+            ENGLISH_PACK,
+            &english.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
         let arabic = pack(ARABIC_PACK, &["هذا", "لك", "كان", "لكن"]);
         for (typed, fixed) in [
             ("i`h", "هذا "),
@@ -974,23 +1007,41 @@ mod tests {
     }
 
     #[test]
-    fn s41_a_word_followed_by_punctuation_stays_unless_the_other_reading_is_more_common() {
+    fn s41_a_word_with_punctuation_around_it_stays_unless_the_other_reading_is_more_common() {
         let setup = Setup::new();
         let english = pack(
             ENGLISH_PACK,
             &[
-                "i", "of", "hi", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
+                "i", "of", "hi", "if", "the", "you", "and", "to", "it", "that", "is", "what", "uk",
             ],
         );
-        let arabic = pack(ARABIC_PACK, &["عنك", "هو", "خبز", "اهو"]);
+        let arabic = pack(ARABIC_PACK, &["عنك", "هو", "خبز", "اهو", "ذهب"]);
         let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
-        for typed in ["of.", "hi,"] {
+        for typed in ["of.", "hi,", "`if"] {
             assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
         }
-        // عنك (rank 0) is more than ten times more common than uk (rank 11).
+        // عنك (rank 0) is more than ten times more common than uk (rank 12).
         assert_eq!(decide(&setup, lexicons, "uk;", 0).as_deref(), Some("عنك "));
-        // A single letter followed by punctuation is no word.
+        // A single letter with punctuation is no word: هو is common enough.
         assert_eq!(decide(&setup, lexicons, "i,", 0).as_deref(), Some("هو "));
+    }
+
+    #[test]
+    fn s41_initials_stay() {
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["a", "j", "w", "e", "h", "eh"]);
+        // أز is a rare short word, past the most common 5,000.
+        let arabic = ranked(&["ز", "او"], "ضصثقفغعخحج", 5000, "أز");
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        // Shift types a haraka with A, W and E, and a tatweel with J: `ِز` would be looked up as ز.
+        for typed in ["A.", "J.", "W.", "Eh,", "H."] {
+            assert_eq!(decide(&setup, lexicons, typed, 0), None, "{typed}");
+        }
+        assert_eq!(decide(&setup, lexicons, "H,", 0).as_deref(), Some("أو "));
     }
 
     #[test]

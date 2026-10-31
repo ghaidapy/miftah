@@ -247,11 +247,11 @@ flowchart TD
   LEN -->|no| KEEP
   LEN -->|yes| MY{"typed is in My words?"}
   MY -->|yes| KEEP
-  MY -->|no| C1{"typed is a known word as typed? Punctuation before or among its letters, or after a single letter, makes no word (g; typed for لك, ADR 0010)"}
-  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009), or 10 times when typed's letters are followed by punctuation (uk; typed for عنك, ADR 0010)?"}
+  MY -->|no| C1{"typed reads as a word? Its letters, without punctuation before or after them, are a known word, or a single letter has punctuation (g; typed for لك). Punctuation among the letters makes no word (i`h typed for هذا, ADR 0010)"}
+  C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009)? 10 times when typed has punctuation before or after its letters (uk; typed for عنك); among the 5,000 most common when typed is a single letter with punctuation (ADR 0010)"}
   FAR -->|no| KEEP
   FAR -->|yes| SC
-  C1 -->|no| SC{"other is only letters of its own script?"}
+  C1 -->|no| SC{"other is only letters of its own script, and doesn't start with a haraka or tatweel? (A. would read as ز, ADR 0010)"}
   SC -->|no| KEEP
   SC -->|yes| C2{"other is a known word?"}
   C2 -->|no| KEEP
