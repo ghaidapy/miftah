@@ -234,7 +234,8 @@ flowchart TD
   KB -->|"no, or not one of your two"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
   CLS -->|Backspace| BS{"Buffer empty?"}
   BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
-  BS -->|"yes, or right after a word"| SKIPB["Skip the next word (right after a word: the word is typed on)"] --> PASS
+  BS -->|"right after a word"| REOPEN["The word is typed on, as it shows"] --> PASS
+  BS -->|"yes"| FRESH["Nothing to take back: it deleted text Miftah didn't see. The next word is decided as usual, and the screen check makes sure it starts at a word start"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
   CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST["Reset word buffer + last word"] --> PASS
 ```
@@ -330,7 +331,7 @@ stateDiagram-v2
   Following --> Skip: Backspace, the fix stopped with keys on both keyboards, or it went out but didn't show as expected
   Following --> Empty: Space or reset
   Toggled --> Typing: key
-  Empty --> Skip: Backspace
+  Empty --> Empty: Backspace (it deleted text the engine didn't see; the screen check covers the next word)
   AfterWord --> Typing: Backspace (the word, as it shows)
   AfterFix --> Typing: Backspace (the word, as it shows)
   Toggled --> Typing: Backspace (the word, as it shows)

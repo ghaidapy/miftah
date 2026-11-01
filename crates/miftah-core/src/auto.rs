@@ -192,11 +192,16 @@ impl Engine {
     }
 
     /// Backspace takes back the last key of the word. Right after a word, it deletes the space
-    /// and the word is being typed again, as it shows. Anything else it deletes (part of a key
-    /// that typed several characters, like لا, or text before the word) leaves the screen
-    /// uncertain, so the word is skipped; so does one while the last word's fix is on its way.
+    /// and the word is being typed again, as it shows. With no word in progress, it deletes text
+    /// the engine didn't see: the next word is decided as usual, and the screen check makes sure
+    /// it starts at a word start before anything is deleted (S40). Part of a key that typed
+    /// several characters, like لا, leaves the screen uncertain, so the word is skipped; so does
+    /// a Backspace while the last word's fix is on its way.
     pub fn backspace(&mut self, context: &Context<'_>) {
         self.aside = None;
+        if matches!(self.state, State::Empty) {
+            return;
+        }
         if let State::After(last) = &mut self.state {
             self.state = State::Typing {
                 keys: std::mem::take(&mut last.keys),
@@ -1201,22 +1206,30 @@ mod tests {
     }
 
     #[test]
-    fn backspace_into_text_the_engine_didnt_see_skips_the_word() {
+    fn backspace_into_a_key_that_typed_two_characters_skips_the_word() {
+        // One Backspace leaves ل of لا on screen.
         let setup = Setup::new();
-        // Into a key that typed two characters: one Backspace leaves ل on screen.
         let mut engine = Engine::new();
         setup.press(&mut engine, "اثممخلا", 1);
         engine.backspace(&setup.context());
         assert_eq!(setup.type_word(&mut engine, "خ", 1), None);
-
-        // Into whatever was there before (after a click, say).
-        let mut engine = Engine::new();
-        engine.backspace(&setup.context());
-        assert_eq!(setup.type_word(&mut engine, "lvpfh", 0), None);
         assert!(
             setup.type_word(&mut engine, "lvpfh", 0).is_some(),
             "a space ends the skip"
         );
+    }
+
+    #[test]
+    fn s40_a_word_typed_after_a_backspace_is_decided_as_usual() {
+        // A Backspace with no word in progress (a line cleared, say) deleted text the engine
+        // didn't see. The word typed next is decided as usual; before anything is deleted, the
+        // screen check makes sure it starts at a word start, not glued to what's left.
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        engine.backspace(&setup.context());
+        engine.backspace(&setup.context());
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        assert_eq!(fix.expect, "lvpfh ");
     }
 
     #[test]
@@ -1225,11 +1238,6 @@ mod tests {
         let mut engine = Engine::new();
         setup.type_word(&mut engine, "hello", 0);
         engine.backspace(&setup.context());
-        assert_eq!(
-            press_shortcut(&mut engine, &setup.context()),
-            None,
-            "the space was deleted"
-        );
         engine.backspace(&setup.context());
         let fix = setup.type_word(&mut engine, "w", 0);
         assert_eq!(fix, None, "hellw is typed on, as one word");
