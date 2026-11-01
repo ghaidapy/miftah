@@ -98,6 +98,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       Convert → Pause while Caps Lock is on turned off, `LVPFH` + Space → `مرحبا`
 - [ ] S40 On the English keyboard, Arabic words with letters on punctuation keys: `g;` → `لك`,
       `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
+- [ ] S40 Clear a line with Backspace, then type `lvpfh` + Space: it's fixed. Backspace into a word
+      (`hello`, Backspace, then `lvpfh`): left alone, as it's glued to `hell`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
       initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
