@@ -1088,6 +1088,44 @@ mod tests {
     }
 
     #[test]
+    fn s40_a_word_known_by_its_pieces_is_fixed() {
+        // حلالك isn't in the pack; حلال + ك is (ADR 0011).
+        let setup = Setup::new();
+        let english = pack(ENGLISH_PACK, &["the"]);
+        let arabic = pack(ARABIC_PACK, &["حلال", "كتاب", "مدرسة"]);
+        let lexicons: [&dyn Lexicon; 2] = [&english, &arabic];
+        for (typed, fixed) in [
+            ("pghg;", "حلالك "),
+            (",;jhf;", "وكتابك "),
+            ("fl]vsj;l", "بمدرستكم "),
+        ] {
+            assert_eq!(
+                decide(&setup, lexicons, typed, 0).as_deref(),
+                Some(fixed),
+                "{typed}"
+            );
+        }
+    }
+
+    #[test]
+    fn s41_a_word_known_by_its_pieces_ranks_past_the_pack() {
+        // `gunk;` reads as لعىنك, لعين + ك. لعين is far more common than gunk, but لعىنك ranks past
+        // every listed word, so gunk followed by a semicolon stays.
+        let setup = Setup::new();
+        let english = ranked(&[], "qxzjvwpbcf", 20, &["gunk"]);
+        let english = pack(
+            ENGLISH_PACK,
+            &english.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let arabic = ranked(&["لعين"], "ضصثقفغعخحج", 5000, &[]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        assert_eq!(decide(&setup, [&english, &arabic], "gunk;", 0), None);
+    }
+
+    #[test]
     fn s41_a_word_with_punctuation_around_it_stays_unless_the_other_reading_is_more_common() {
         let setup = Setup::new();
         let english = pack(
