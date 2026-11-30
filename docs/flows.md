@@ -252,13 +252,13 @@ flowchart TD
   LEN -->|no| KEEP
   LEN -->|yes| MY{"typed is in My words?"}
   MY -->|yes| KEEP
-  MY -->|no| C1{"typed reads as a word? Its letters, without punctuation before or after them, are a known word; or it's a single letter with punctuation (g; typed for لك), punctuation alone, or letters joined by punctuation whose parts are all known (i`h typed for هذا, k,v), ADR 0010. With punctuation typed with Shift (، / on Arabic), as the packs split it, as before"}
+  MY -->|no| C1{"typed reads as a word? Its letters, without punctuation before or after them, are a known word; or it's a single letter with punctuation (g; typed for لك), punctuation alone, or letters joined by punctuation whose parts are all known (i`h typed for هذا, k,v), ADR 0010. A form known by its pieces counts too (ADR 0011). With punctuation typed with Shift (، / on Arabic), as the packs split it, as before"}
   C1 -->|yes| FAR{"other is a known word at least 1,000 times more common (ه typed for i, ADR 0009)? 10 times when typed has punctuation before or after its letters (uk; typed for عنك); more common than its rarest part, or than rank 5,000 when every part is more common, when typed is a single letter with punctuation, punctuation alone or joined letters (ADR 0010)"}
   FAR -->|no| KEEP
   FAR -->|yes| SC
   C1 -->|no| SC{"other is only letters of its own script, not starting with a haraka nor holding a tatweel? (A. would read as ز, ADR 0010)"}
   SC -->|no| KEEP
-  SC -->|yes| C2{"other is a known word?"}
+  SC -->|yes| C2{"other is a known word? A form the pack doesn't hold counts when it's pieces around a listed word of 4 letters or more among the 50,000 most common (pghg; typed for حلالك, حلال + ك), ranked just past the list (ADR 0011)"}
   C2 -->|no| KEEP
   C2 -->|yes| MK{"A mark past the first character, in typed or other?"}
   MK -->|yes| KEEP
