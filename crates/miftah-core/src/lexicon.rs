@@ -12,7 +12,7 @@
 //! lists split contractions), ranked as its rarest run. A letter of another script makes it
 //! unknown.
 //!
-//! A run the list doesn't hold may still be a word made of a known one and the pieces the
+//! A run the list doesn't hold may still be a word made of a common one and the pieces the
 //! language attaches to it ([`Pieces`]): Arabic writes `حلالك` for `حلال` + `ك`. It ranks just
 //! past every listed word (ADR 0011).
 
@@ -74,6 +74,9 @@ pub struct Pieces {
     pub after: Vec<String>,
     /// The fewest letters the known word between them may have.
     pub shortest: usize,
+    /// How far down the list the known word between them may rank, so a rare word can't make a
+    /// typo read as a word. 0 for anywhere.
+    pub within: u64,
     /// A last letter that changes when a piece follows it, and what it is on its own: `ت` is `ة`
     /// in `مدرستك`, from `مدرسة`.
     pub changes: BTreeMap<char, char>,
@@ -202,7 +205,8 @@ impl<D: AsRef<[u8]>> WordList<D> {
                 .iter()
                 .map(|piece| normalization.apply(piece))
                 .collect();
-            // The longest first, so `وال` is tried before `و`.
+            // The longest first. Every pair is tried, so the order only changes how soon a match
+            // is found.
             normalized.sort_by_key(|piece| std::cmp::Reverse(piece.chars().count()));
             normalized
         };
@@ -211,6 +215,7 @@ impl<D: AsRef<[u8]>> WordList<D> {
             before: normalize(&given.before),
             after: normalize(&given.after),
             shortest: given.shortest,
+            within: given.within,
             changes: given
                 .changes
                 .iter()
@@ -244,11 +249,16 @@ impl<D: AsRef<[u8]>> WordList<D> {
         })
     }
 
-    /// Whether `run` is pieces before, a known word of [`Pieces::shortest`] letters or more,
-    /// and pieces after, with at least one piece. Up to a few lookups for each pair of pieces the
-    /// run starts and ends with.
+    /// Whether `run` is pieces before, a known word of [`Pieces::shortest`] letters or more
+    /// that ranks [`Pieces::within`], and pieces after, with at least one piece. Up to a few
+    /// lookups for each pair of pieces the run starts and ends with.
     fn has_pieces_around_a_word(&self, run: &str) -> bool {
         let pieces = &self.pieces;
+        let known = |word: &str| {
+            self.map
+                .get(word)
+                .is_some_and(|rank| pieces.within == 0 || rank < pieces.within)
+        };
         let before = std::iter::once("").chain(pieces.before.iter().map(String::as_str));
         before
             .filter_map(|piece| run.strip_prefix(piece).map(|rest| (piece, rest)))
@@ -264,7 +274,7 @@ impl<D: AsRef<[u8]>> WordList<D> {
                     if word.chars().count() < pieces.shortest.max(1) {
                         return false;
                     }
-                    if self.map.contains_key(word) {
+                    if known(word) {
                         return true;
                     }
                     // The word's last letter may change before a piece: مدرست is مدرسة.
@@ -272,7 +282,7 @@ impl<D: AsRef<[u8]>> WordList<D> {
                         let own = pieces.changes.get(&end)?;
                         Some(format!("{}{own}", &word[..word.len() - end.len_utf8()]))
                     });
-                    !last.is_empty() && changed.is_some_and(|word| self.map.contains_key(word))
+                    !last.is_empty() && changed.is_some_and(|word| known(&word))
                 })
             })
     }
@@ -374,10 +384,13 @@ mod tests {
     }
 
     #[test]
-    fn arabic_words_are_known_by_the_pieces_around_a_known_word() {
-        let list = words(&arabic().normalization, &["حلال", "كتاب", "مدرسة", "من"]);
+    fn s40_arabic_words_are_known_by_the_pieces_around_a_known_word() {
+        let list = words(
+            &arabic().normalization,
+            &["حلال", "كتاب", "مدرسة", "من", "بيت"],
+        );
         // Just past every listed word: rarer than any of them.
-        let past_the_list = Some(4);
+        let past_the_list = Some(5);
         assert_eq!(list.rank("حلالك"), past_the_list, "حلال + ك");
         assert_eq!(list.rank("وكتابك"), past_the_list, "و + كتاب + ك");
         assert_eq!(list.rank("بالكتاب"), past_the_list, "بال + كتاب");
@@ -387,15 +400,26 @@ mod tests {
             "ة is written ت before ك"
         );
         assert_eq!(list.rank("كتاب"), Some(1), "a listed word keeps its rank");
-        assert_eq!(list.rank("منك"), None, "the word needs three letters");
+        assert_eq!(list.rank("منك"), None, "the word needs four letters");
+        assert_eq!(list.rank("بيتك"), None, "the word needs four letters");
         assert_eq!(list.rank("حلالكتاب"), None, "two words aren't pieces");
         assert_eq!(list.rank("مدرست"), None, "ت changes only before a piece");
     }
 
     #[test]
-    fn a_pack_without_pieces_knows_only_its_words() {
+    fn s40_a_pack_without_pieces_knows_only_its_words() {
         let list = words(&english().normalization, &["night"]);
         assert_eq!(list.rank("nights"), None);
+    }
+
+    #[test]
+    fn s41_pieces_go_only_around_a_common_word() {
+        let mut normalization = arabic().normalization;
+        normalization.pieces.within = 2;
+        let list = words(&normalization, &["كتاب", "مدرسة", "حلال"]);
+        assert_eq!(list.rank("كتابك"), Some(3));
+        assert_eq!(list.rank("مدرستك"), Some(3), "the changed letter too");
+        assert_eq!(list.rank("حلالك"), None, "حلال ranks past the first 2");
     }
 
     #[test]

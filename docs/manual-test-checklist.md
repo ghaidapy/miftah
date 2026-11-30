@@ -99,11 +99,12 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S40 On the English keyboard, Arabic words with letters on punctuation keys: `g;` → `لك`,
       `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
 - [ ] S40 On the English keyboard, Arabic words known by their pieces: `pghg;` → `حلالك`,
-      `,;jhf;` → `وكتابك`, `fhg;jhf` → `بالكتاب`, `l]vsj;` → `مدرستك`
+      `,pghg;l` → `وحلالكم`, `g;jhf;l` → `لكتابكم`, `fl]vsj;l` → `بمدرستكم`, `,hgpghg` → `والحلال`
 - [ ] S40 Clear a line with Backspace, then type `lvpfh` + Space: it's fixed. Backspace into a word
       (`hello`, Backspace, then `lvpfh`): left alone, as it's glued to `hell`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
-- [ ] S41 `ski;` stays, though its Arabic reading is `سنة` + `ك`
+- [ ] S41 `gunk;` stays, though its Arabic reading is `لعين` + `ك`; the typos `stod`, `sukn`,
+      `drwn` and `afrid` stay
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
       initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
 - [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
