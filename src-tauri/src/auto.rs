@@ -265,7 +265,7 @@ pub fn carry_out(
         }
         // Put back however the paste ends, a panic included (S83).
         let _put_back = PutBack(screen);
-        return paste(screen, fix, tail, any_case);
+        return paste(screen, fix, tail, caps_lock);
     }
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
@@ -293,17 +293,23 @@ impl<S: Screen> Drop for PutBack<'_, S> {
 /// clipboard can take a while (another program may hold it), so it comes before the last check,
 /// never between it and the send. The app switches keyboard once it has read the paste. Keys
 /// typed before then come out on the old keyboard, and the screen check leaves that word as it
-/// shows.
+/// shows. With Caps Lock on, letters are pasted as the keys type them then (S39).
 fn paste(
     screen: &impl Screen,
     fix: &Fix,
     tail: &dyn Fn() -> Option<Tail>,
-    any_case: bool,
+    caps_lock: Option<bool>,
 ) -> Result<Sent, Stop> {
     let replace = &fix.replace;
+    let any_case = caps_lock != Some(false);
     let sent = ready_to_send(screen, fix, tail)?;
     let erase = replace.erase() + sent.shown.chars().count();
     let text = format!("{}{}", replace.text, sent.retyped);
+    let text = if caps_lock == Some(true) {
+        swap_case(&text)
+    } else {
+        text
+    };
     let stopped = Cell::new(Stop::ClipboardBusy);
     let ready = || {
         still_ready(screen, fix, tail, &sent)
@@ -315,6 +321,20 @@ fn paste(
         Pasted::NotSent => Err(stopped.get()),
         Pasted::Partly => Err(Stop::SendFailed),
     }
+}
+
+/// What keys type with Caps Lock on: capitals for small letters, and the other way round.
+fn swap_case(text: &str) -> String {
+    text.chars()
+        .flat_map(|c| {
+            let swapped: Vec<char> = if c.is_lowercase() {
+                c.to_uppercase().collect()
+            } else {
+                c.to_lowercase().collect()
+            };
+            swapped
+        })
+        .collect()
 }
 
 /// The last check of a paste, with the clipboard set: nothing changed since [`ready_to_send`].
@@ -953,10 +973,23 @@ mod tests {
         Whole,
         /// Windows takes only part of it.
         Partly,
-        /// Shift is down once the clipboard is set.
+        /// The clipboard can't be set, or no longer holds the paste.
+        NotSet,
+        /// Once the clipboard is set, Shift or Ctrl is down, another window is in front, or a
+        /// menu is open.
         ShiftDown,
+        CtrlDown,
+        WindowMoves,
+        MenuOpens,
         /// A bug panics in it.
         Panics,
+    }
+
+    impl Fake {
+        /// Whether `goes` is how the paste goes, and the clipboard is set for it now.
+        fn once_set(&self, goes: PasteGoes) -> bool {
+            self.paste_goes == goes && self.offering.get()
+        }
     }
 
     impl Fake {
@@ -1005,14 +1038,19 @@ mod tests {
             self.switches
         }
         fn windows(&self) -> (isize, isize) {
-            self.windows_after
+            if self.once_set(PasteGoes::WindowMoves) {
+                (5, 6)
+            } else {
+                self.windows_after
+            }
         }
         fn modifiers(&self) -> Modifiers {
             let left = self.shift.get();
             self.shift.set(left.saturating_sub(1));
             Modifiers {
-                shift: left > 0 || (self.paste_goes == PasteGoes::ShiftDown && self.offering.get()),
-                ctrl: self.ctrl_after.is_some_and(|after| left <= after),
+                shift: left > 0 || self.once_set(PasteGoes::ShiftDown),
+                ctrl: self.ctrl_after.is_some_and(|after| left <= after)
+                    || self.once_set(PasteGoes::CtrlDown),
                 ..Modifiers::default()
             }
         }
@@ -1020,7 +1058,7 @@ mod tests {
             self.keyboard_after
         }
         fn menu_open(&self) -> bool {
-            self.menu
+            self.menu || self.once_set(PasteGoes::MenuOpens)
         }
         fn caps_lock(&self) -> Option<bool> {
             self.caps
@@ -1043,6 +1081,9 @@ mod tests {
             ready: &dyn Fn() -> bool,
         ) -> Pasted {
             assert!(self.paste_goes != PasteGoes::Panics, "a bug while pasting");
+            if self.paste_goes == PasteGoes::NotSet {
+                return Pasted::NotSent;
+            }
             self.offering.set(true);
             if !ready() {
                 return Pasted::NotSent;
@@ -1180,17 +1221,58 @@ mod tests {
         );
         assert!(screen.nothing_sent());
         assert!(screen.put_back.get());
+    }
 
+    #[test]
+    fn s49_anything_else_once_the_clipboard_is_set_stops_the_paste() {
+        for (goes, stop) in [
+            // No waiting once the clipboard is set: even Shift lets it go.
+            (PasteGoes::ShiftDown, Stop::ModifierDown),
+            (PasteGoes::CtrlDown, Stop::ModifierDown),
+            (PasteGoes::WindowMoves, Stop::WindowChanged),
+            (PasteGoes::MenuOpens, Stop::MenuOpen),
+            (PasteGoes::NotSet, Stop::ClipboardBusy),
+        ] {
+            let screen = Fake {
+                paste_goes: goes,
+                ..Fake::new()
+            };
+            assert_eq!(
+                carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+                Err(stop),
+                "{goes:?}"
+            );
+            assert!(screen.nothing_sent(), "{goes:?}");
+            assert!(screen.put_back.get(), "{goes:?}");
+        }
+    }
+
+    #[test]
+    fn s39_with_caps_lock_on_a_paste_comes_out_as_the_keys_type() {
+        // With the pause off: hello typed on Arabic with Caps Lock on would replay as HELLO.
         let screen = Fake {
-            paste_goes: PasteGoes::ShiftDown,
+            before: RefCell::new(vec!["x اثممخ ".to_owned()]),
+            after: "x HELLO ".to_owned(),
+            caps: Some(true),
             ..Fake::new()
         };
+        let fix = Fix {
+            replace: Replace {
+                expect: "اثممخ ".to_owned(),
+                layout: 0,
+                text: "hello ".to_owned(),
+                ..fix().replace
+            },
+            keyboard: US,
+            caps_lock_pause: false,
+            paste: true,
+            ..fix()
+        };
         assert_eq!(
-            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
-            Err(Stop::ModifierDown),
-            "no waiting once the clipboard is set: even Shift lets it go"
+            carry_out(&screen, &fix, &|| Some(Tail::default())),
+            Ok(Sent::Shown)
         );
-        assert!(screen.nothing_sent());
+        assert_eq!(*screen.pasted.borrow(), [(6, "HELLO ".to_owned(), US)]);
     }
 
     #[test]
