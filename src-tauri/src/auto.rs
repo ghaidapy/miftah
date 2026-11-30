@@ -2,7 +2,8 @@
 //! keyboard hook runs only while Auto mode is on and Miftah is on (ADR 0002); it tells
 //! [`Engine`](miftah_core::auto::Engine) about each key (F7) and returns at once. A fix the engine
 //! asks for is carried out on Miftah's worker thread, with every check of ADR 0008; keys typed
-//! meanwhile go out with it, and Caps Lock is read from the app (ADR 0009).
+//! meanwhile go out with it, and Caps Lock is read from the app (ADR 0009). The shortcut with
+//! nothing selected undoes or converts the last word the same way (F9).
 //!
 //! The rules here are pure and tested with fakes; the Windows calls are in `platform`.
 
@@ -84,19 +85,22 @@ enum Step {
     Key(Key, Option<usize>),
     Backspace,
     Space,
+    /// A key pressed with Ctrl, Alt or Win, named by [`shortcut_id`].
+    Shortcut(u32),
     Reset,
 }
 
-/// F7, for a key press: modifiers pass; any other key with Ctrl, Alt or Win held is a shortcut
-/// and ends the word, and so do keys outside the key map (Enter, Tab, arrows and the like) and
-/// Caps Lock. Whether Caps Lock is on is asked of the app when a fix is carried out (S39): this
-/// thread's own view of it is never updated.
+/// F7, for a key press: modifiers pass; any other key with Ctrl, Alt or Win held is a shortcut,
+/// which ends the word but sets the last word aside in case it's Miftah's own (F9). Keys outside
+/// the key map (Enter, Tab, arrows and the like) and Caps Lock end the word. Whether Caps Lock is
+/// on is asked of the app when a fix is carried out (S39): this thread's own view of it is never
+/// updated.
 fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
     let modifiers = event.modifiers;
     match event.kind {
         KeyKind::Modifier => Step::Pass,
         KeyKind::CapsLock => Step::Reset,
-        _ if modifiers.ctrl || modifiers.alt || modifiers.win => Step::Reset,
+        _ if modifiers.ctrl || modifiers.alt || modifiers.win => Step::Shortcut(shortcut_id(event)),
         KeyKind::Backspace => Step::Backspace,
         KeyKind::Space => Step::Space,
         KeyKind::Other
@@ -114,6 +118,23 @@ fn classify(event: &KeyEvent, pair: [isize; 2]) -> Step {
         }
         KeyKind::Other => Step::Reset,
     }
+}
+
+/// Names a shortcut for the engine: the key's scan code (with `0xE000` for an extended key, so
+/// Ctrl+Right isn't Ctrl+Numpad 6) and the modifiers held with it. Only the same shortcut, held
+/// down, keeps the last word aside: the app's Ctrl+Z before Miftah's Ctrl+Alt+Z drops it.
+fn shortcut_id(event: &KeyEvent) -> u32 {
+    let key = if event.extended {
+        0xE000 | event.scan
+    } else {
+        event.scan
+    };
+    let held = event.modifiers;
+    let modifiers = [held.shift, held.ctrl, held.alt, held.win]
+        .into_iter()
+        .enumerate()
+        .fold(0, |bits, (place, down)| bits | (u32::from(down) << place));
+    u32::from(key) | modifiers << 16
 }
 
 /// A fix to carry out: the engine's [`Replace`], the keyboard to type it on (Windows' handle),
@@ -141,6 +162,9 @@ pub trait Screen {
     fn modifiers(&self) -> Modifiers;
     /// The keyboard the focus window's thread has now (Windows' handle).
     fn keyboard(&self) -> isize;
+    /// Whether the app in front is in menu mode (Alt tapped, a menu open): keys sent now would go
+    /// to its menu.
+    fn menu_open(&self) -> bool;
     /// Whether Caps Lock is on for the app being typed in; `None` when that can't be read.
     fn caps_lock(&self) -> Option<bool>;
     /// One `SendInput`: `erase` Backspaces, then on `keyboard` (Shift for the Shift layer) `keys`,
@@ -150,8 +174,8 @@ pub trait Screen {
     fn wait(&self, duration: Duration);
 }
 
-/// Why a fix wasn't made. Nothing was deleted, except with `ResultDiffers`: sent, but not
-/// shown as expected.
+/// Why a fix wasn't made. Nothing was deleted, except with `ResultDiffers` and `SendFailed`:
+/// sent, or sent in part, but not shown as expected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
     /// The screen didn't show the word as the engine expected (S49).
@@ -163,11 +187,23 @@ pub enum Stop {
     NotSwitched,
     WindowChanged,
     ModifierDown,
+    /// The app in front is in menu mode: the fix would be typed into its menu.
+    MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
     ResultDiffers,
+}
+
+/// How a fix that went out ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sent {
+    /// The screen showed the new word.
+    Shown,
+    /// More was typed before the screen could show just the new word. It went out in one batch,
+    /// ahead of the new keys, so it stands, but unconfirmed.
+    TypedOn,
 }
 
 /// Carries out a fix with the checks of ADR 0008. `tail` asks the engine what was typed since
@@ -176,7 +212,7 @@ pub fn carry_out(
     screen: &impl Screen,
     fix: &Fix,
     tail: &dyn Fn() -> Option<Tail>,
-) -> Result<(), Stop> {
+) -> Result<Sent, Stop> {
     let replace = &fix.replace;
     // With Caps Lock on, capitals show where the keys typed small letters (S39).
     let caps_lock = screen.caps_lock();
@@ -205,8 +241,9 @@ pub fn carry_out(
     // Checked right before sending. Shift alone, held for the next word's capital, is waited out:
     // the keys typed meanwhile go out with the fix. Ctrl, Alt or Win is the user doing something
     // else (a shortcut, Alt+Shift, the Start menu), which lets the fix go. The app must still
-    // have the new keyboard. What was typed since is taken last, which leaves only the send
-    // itself for a key to slip in before.
+    // have the new keyboard, and not be in menu mode: a quick Alt tap leaves no modifier to see.
+    // What was typed since is taken last, which leaves only the send itself for a key to slip in
+    // before.
     let released = wait_for(screen, || {
         let held = screen.modifiers();
         if held.ctrl || held.alt || held.win {
@@ -220,6 +257,9 @@ pub fn carry_out(
     }
     if screen.keyboard() != fix.keyboard {
         return Err(Stop::NotSwitched);
+    }
+    if screen.menu_open() {
+        return Err(Stop::MenuOpen);
     }
     let Some(sent) = tail() else {
         return Err(Stop::KeyPressed);
@@ -235,12 +275,12 @@ pub fn carry_out(
     let after_len = after.chars().count() + 1;
     wait_for(screen, || {
         if tail().is_none_or(|now| now.keys.len() != sent.keys.len()) {
-            return Some(());
+            return Some(Sent::TypedOn);
         }
         screen
             .before_caret(after_len)
             .filter(|text| shows_word(text, &after, any_case))
-            .map(|_| ())
+            .map(|_| Sent::Shown)
     })
     .ok_or(Stop::ResultDiffers)
 }
@@ -318,6 +358,9 @@ pub struct Auto {
     cache: Mutex<Option<Arc<Cache>>>,
     /// The keyboard hook, while it runs.
     hook: Mutex<Option<HookHandle>>,
+    /// The window in front and the focus window when the hook last saw a shortcut's key: where
+    /// Miftah's shortcut was pressed (F9).
+    shortcut_windows: Mutex<(isize, isize)>,
 }
 
 impl Auto {
@@ -439,26 +482,15 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
     match step {
         Step::Pass => {}
         Step::Reset => engine.reset(),
+        Step::Shortcut(shortcut) => {
+            *lock(&state.auto.shortcut_windows) = key.windows;
+            engine.shortcut_key(shortcut);
+        }
         Step::Key(typed, layout) => engine.key(typed, layout),
-        Step::Backspace | Step::Space => {
-            let my_words = state.my_words();
-            let keep = |word: &str| my_words.contains(word);
-            let lexicons = cache.lexicons.map(|index| {
-                index
-                    .and_then(|index| packs::lexicon_at(&state.packs, index))
-                    .unwrap_or(&NoLexicon)
-            });
-            let context = Context {
-                layouts,
-                lexicons,
-                keep: &keep,
-                shortest: cache.shortest,
-            };
-            if step == Step::Backspace {
-                engine.backspace(&context);
-                return;
-            }
-            let Some(replace) = engine.space(&context) else {
+        Step::Backspace => decide(&state, &cache, layouts, |context| engine.backspace(context)),
+        Step::Space => {
+            let Some(replace) = decide(&state, &cache, layouts, |context| engine.space(context))
+            else {
                 return;
             };
             // Apps that drop keys Miftah sends get no fix yet (FR-8.5 pastes there).
@@ -492,19 +524,87 @@ pub fn run_fix(app: &AppHandle, screen: &impl Screen, fix: &Fix) {
     };
     let tail = || lock(&state.auto.engine).tail(word, layouts);
     match carry_out(screen, fix, &tail) {
-        Ok(()) => {
+        Ok(sent) => {
             lock(&state.auto.engine).done(word);
-            // An undone fix joins My words, and leaves it when flipped back (S42).
-            if let Some(word) = &fix.replace.remember {
+            let (remember, forget) = my_words_changes(&fix.replace, sent);
+            if let Some(word) = remember {
                 let _ = state.update_my_words(|list| list.add(word));
             }
-            if let Some(word) = &fix.replace.forget {
+            if let Some(word) = forget {
                 let _ = state.update_my_words(|list| Ok::<_, Infallible>(list.remove(word)));
             }
         }
         Err(Stop::ResultDiffers | Stop::SendFailed) => lock(&state.auto.engine).unsure(word),
         Err(_) => lock(&state.auto.engine).abandon(word),
     }
+}
+
+/// What a fix that went out changes in My words (S42): an undone fix's word joins it, and leaves
+/// it when flipped back. Only once the screen showed the result.
+fn my_words_changes(replace: &Replace, sent: Sent) -> (Option<&str>, Option<&str>) {
+    match sent {
+        Sent::Shown => (replace.remember.as_deref(), replace.forget.as_deref()),
+        Sent::TypedOn => (None, None),
+    }
+}
+
+/// The shortcut with nothing selected, in Auto mode (F9): undoes the last fix or converts the
+/// last word, on the worker thread, with every check of a fix, in the windows where the shortcut
+/// was pressed. Caps Lock doesn't pause it: it's the user's own choice. `false` when there's no
+/// last word to work on, or Auto mode is off: the shortcut's hint shows instead, the first time.
+pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
+    let Some(state) = app.try_state::<AppState>() else {
+        return false;
+    };
+    if lock(&state.auto.hook).is_none() {
+        return false;
+    }
+    let Some(cache) = lock(&state.auto.cache).clone() else {
+        return false;
+    };
+    let Some(layouts) = &cache.layouts else {
+        return false;
+    };
+    // Apps that drop keys Miftah sends get no fix yet (FR-8.5 pastes there).
+    if platform::paste_app_in_front() {
+        return false;
+    }
+    let replace = decide(&state, &cache, layouts, |context| {
+        lock(&state.auto.engine).shortcut(context)
+    });
+    let Some(replace) = replace else {
+        return false;
+    };
+    let fix = Fix {
+        keyboard: cache.pair[replace.layout],
+        windows: *lock(&state.auto.shortcut_windows),
+        caps_lock_pause: false,
+        replace,
+    };
+    run_fix(app, screen, &fix);
+    true
+}
+
+/// Runs an engine decision with the word lists and My words as they are now.
+fn decide<T>(
+    state: &AppState,
+    cache: &Cache,
+    layouts: &[Layout; 2],
+    decision: impl FnOnce(&Context<'_>) -> T,
+) -> T {
+    let my_words = state.my_words();
+    let keep = |word: &str| my_words.contains(word);
+    let lexicons = cache.lexicons.map(|index| {
+        index
+            .and_then(|index| packs::lexicon_at(&state.packs, index))
+            .unwrap_or(&NoLexicon)
+    });
+    decision(&Context {
+        layouts,
+        lexicons,
+        keep: &keep,
+        shortest: cache.shortest,
+    })
 }
 
 #[cfg(test)]
@@ -578,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn s43_another_shortcut_ends_the_word() {
+    fn s43_a_shortcut_ends_the_word_and_names_its_key() {
         let pair = [US, ARABIC];
         for modifiers in [
             Modifiers {
@@ -598,8 +698,55 @@ mod tests {
                 modifiers,
                 ..press(KeyKind::Other, 0x2E)
             };
-            assert_eq!(classify(&key, pair), Step::Reset);
+            assert!(matches!(classify(&key, pair), Step::Shortcut(id) if id & 0xFFFF == 0x2E));
         }
+        let ctrl = Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        };
+        let space = KeyEvent {
+            modifiers: Modifiers { alt: true, ..ctrl },
+            ..press(KeyKind::Space, 0x39)
+        };
+        assert_eq!(
+            classify(&space, pair),
+            Step::Shortcut(0x0006_0039),
+            "Ctrl+Alt+Space"
+        );
+        let right = KeyEvent {
+            modifiers: ctrl,
+            extended: true,
+            ..press(KeyKind::Other, 0x4D)
+        };
+        assert_eq!(
+            classify(&right, pair),
+            Step::Shortcut(0x0002_E04D),
+            "not Numpad 6"
+        );
+        let z = press(KeyKind::Other, 0x2C);
+        let ctrl_z = KeyEvent {
+            modifiers: ctrl,
+            ..z
+        };
+        let ctrl_alt_z = KeyEvent {
+            modifiers: Modifiers { alt: true, ..ctrl },
+            ..z
+        };
+        assert_ne!(
+            classify(&ctrl_z, pair),
+            classify(&ctrl_alt_z, pair),
+            "the app's undo isn't Miftah's Ctrl+Alt+Z"
+        );
+    }
+
+    #[test]
+    fn s42_my_words_changes_only_once_the_screen_shows_the_undo() {
+        let undo = Replace {
+            remember: Some("lvpfh".to_owned()),
+            ..fix().replace
+        };
+        assert_eq!(my_words_changes(&undo, Sent::Shown), (Some("lvpfh"), None));
+        assert_eq!(my_words_changes(&undo, Sent::TypedOn), (None, None));
     }
 
     #[test]
@@ -677,8 +824,10 @@ mod tests {
         windows_after: (isize, isize),
         /// How many more times Shift is reported down.
         shift: Cell<u32>,
-        ctrl: bool,
+        /// How many polls with Shift alone come before Ctrl is down too, if ever.
+        ctrl_after: Option<u32>,
         keyboard_after: isize,
+        menu: bool,
         caps: Option<bool>,
         /// Backspaces, keys, keys typed again after the space, keyboard.
         sent: RefCell<Vec<(usize, usize, usize, isize)>>,
@@ -692,8 +841,9 @@ mod tests {
                 switches: true,
                 windows_after: (1, 2),
                 shift: Cell::new(0),
-                ctrl: false,
+                ctrl_after: None,
                 keyboard_after: ARABIC,
+                menu: false,
                 caps: Some(false),
                 sent: RefCell::new(Vec::new()),
             }
@@ -730,12 +880,15 @@ mod tests {
             self.shift.set(left.saturating_sub(1));
             Modifiers {
                 shift: left > 0,
-                ctrl: self.ctrl,
+                ctrl: self.ctrl_after.is_some_and(|after| left <= after),
                 ..Modifiers::default()
             }
         }
         fn keyboard(&self) -> isize {
             self.keyboard_after
+        }
+        fn menu_open(&self) -> bool {
+            self.menu
         }
         fn caps_lock(&self) -> Option<bool> {
             self.caps
@@ -771,7 +924,7 @@ mod tests {
         let screen = Fake::new();
         assert_eq!(
             carry_out(&screen, &fix(), &|| Some(Tail::default())),
-            Ok(())
+            Ok(Sent::Shown)
         );
         assert_eq!(*screen.sent.borrow(), [(6, 5, 0, ARABIC)]);
     }
@@ -791,7 +944,7 @@ mod tests {
                 retyped: "مر".to_owned(),
             })
         };
-        assert_eq!(carry_out(&screen, &fix(), &tail), Ok(()));
+        assert_eq!(carry_out(&screen, &fix(), &tail), Ok(Sent::Shown));
         assert_eq!(
             *screen.sent.borrow(),
             [(8, 5, 2, ARABIC)],
@@ -805,7 +958,7 @@ mod tests {
         *screen.before.borrow_mut() = vec!["x lvpfh".to_owned(), "x lvpfh ".to_owned()];
         assert_eq!(
             carry_out(&screen, &fix(), &|| Some(Tail::default())),
-            Ok(())
+            Ok(Sent::Shown)
         );
     }
 
@@ -814,7 +967,7 @@ mod tests {
 
     #[test]
     fn s49_nothing_is_sent_when_any_check_fails() {
-        let cases: [Case; 9] = [
+        let cases: [Case; 11] = [
             (
                 "app changed the word",
                 |f| {
@@ -828,14 +981,31 @@ mod tests {
                 |f| f.windows_after = (3, 4),
                 Stop::WindowChanged,
             ),
-            ("Ctrl held", |f| f.ctrl = true, Stop::ModifierDown),
+            (
+                "Ctrl held",
+                |f| f.ctrl_after = Some(u32::MAX),
+                Stop::ModifierDown,
+            ),
             (
                 "Ctrl held with Shift: Ctrl+Shift switches keyboards",
                 |f| {
-                    f.ctrl = true;
+                    f.ctrl_after = Some(u32::MAX);
                     f.shift = Cell::new(u32::MAX);
                 },
                 Stop::ModifierDown,
+            ),
+            (
+                "Ctrl pressed while Shift alone was being waited out",
+                |f| {
+                    f.shift = Cell::new(5);
+                    f.ctrl_after = Some(2);
+                },
+                Stop::ModifierDown,
+            ),
+            (
+                "menu mode: Alt was tapped",
+                |f| f.menu = true,
+                Stop::MenuOpen,
             ),
             (
                 "switched back by the user meanwhile",
@@ -875,7 +1045,7 @@ mod tests {
         };
         assert_eq!(
             carry_out(&screen, &fix(), &|| Some(Tail::default())),
-            Ok(())
+            Ok(Sent::Shown)
         );
         assert_eq!(screen.sent.borrow().len(), 1);
     }
@@ -891,7 +1061,10 @@ mod tests {
             caps_lock_pause: false,
             ..fix()
         };
-        assert_eq!(carry_out(&screen, &fix, &|| Some(Tail::default())), Ok(()));
+        assert_eq!(
+            carry_out(&screen, &fix, &|| Some(Tail::default())),
+            Ok(Sent::Shown)
+        );
         assert_eq!(*screen.sent.borrow(), [(6, 5, 0, ARABIC)]);
     }
 
@@ -935,7 +1108,11 @@ mod tests {
                 })
             }
         };
-        assert_eq!(carry_out(&screen, &fix(), &tail), Ok(()));
+        assert_eq!(
+            carry_out(&screen, &fix(), &tail),
+            Ok(Sent::TypedOn),
+            "unconfirmed: My words isn't changed"
+        );
         assert_eq!(screen.sent.borrow().len(), 1);
     }
 }

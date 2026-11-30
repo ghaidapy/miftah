@@ -46,8 +46,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT, VK_SPACE, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
-    PostMessageW, WM_INPUTLANGCHANGEREQUEST,
+    GUI_INMENUMODE, GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo,
+    GetWindowThreadProcessId, PostMessageW, WM_INPUTLANGCHANGEREQUEST,
 };
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
@@ -470,6 +470,12 @@ fn switch_keyboard(window: HWND, layout: isize) {
 
 /// The window with the keyboard focus in the app in front, if Windows reports one.
 pub(super) fn focus_window() -> Option<HWND> {
+    let info = front_thread_info()?;
+    (!info.hwndFocus.is_invalid()).then_some(info.hwndFocus)
+}
+
+/// What Windows reports about the input of the app in front's thread.
+fn front_thread_info() -> Option<GUITHREADINFO> {
     // SAFETY: plain queries; the info's size is set as Windows requires.
     unsafe {
         let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
@@ -478,7 +484,7 @@ pub(super) fn focus_window() -> Option<HWND> {
             ..GUITHREADINFO::default()
         };
         GetGUIThreadInfo(thread, &raw mut info).ok()?;
-        (!info.hwndFocus.is_invalid()).then_some(info.hwndFocus)
+        Some(info)
     }
 }
 
@@ -577,7 +583,7 @@ pub(super) fn held() -> Modifiers {
     }
 }
 
-pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
+fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state < 0
@@ -930,6 +936,10 @@ impl Screen for WinDesktop {
         };
         // SAFETY: plain queries about the window's thread.
         unsafe { GetKeyboardLayout(GetWindowThreadProcessId(window, None)).0 as isize }
+    }
+
+    fn menu_open(&self) -> bool {
+        front_thread_info().is_some_and(|info| info.flags.contains(GUI_INMENUMODE))
     }
 
     fn caps_lock(&self) -> Option<bool> {

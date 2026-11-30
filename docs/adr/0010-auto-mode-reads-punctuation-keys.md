@@ -43,10 +43,10 @@ with the `ط` key there.
   - A single letter with punctuation (`g;`), punctuation alone, and letters joined by
     punctuation (``i`h``, `g;k`, `k,v`) are no word as such. They're weighed as the packs split
     them, but never as more common than rank **5,000**: they're fixed only into a word more
-    common than their rarest part, or than rank 5,000 when every part is more common. The packs hold rare
-    short words (`أز`, rank 82,186; `نور`, 9,625) that would otherwise turn initials like `H.` or
-    code like `k,v` into Arabic. The words meant are among the most common: `هو` 19, `لك` 35,
-    `أو` 54, `هذا` 4.
+    common than their rarest part, or than rank 5,000 when every part is more common. The packs
+    hold rare short words (`أز`, rank 82,186; `نور`, 9,625) that would otherwise turn initials
+    like `H.` or code like `k,v` into Arabic. The words meant are among the most common: `هو` 19,
+    `لك` 35, `أو` 54, `هذا` 4.
   - Letters joined by punctuation that the pack doesn't all know (`ugd;l`, for `عليكم`) make no
     word.
   - This is for punctuation typed without Shift: those are the keys where Arabic 101 has letters

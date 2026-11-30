@@ -171,6 +171,26 @@ describe("updateUi", () => {
     expect(select.value).toBe("3");
   });
 
+  it("quick Auto mode changes build on each other", async () => {
+    await loadApp();
+    ipc.setAutoSettings.mockClear();
+    let release = () => {};
+    ipc.setAutoSettings.mockImplementationOnce(
+      (auto) =>
+        new Promise((resolve) => {
+          release = () => resolve(auto);
+        }),
+    );
+    const first = setAuto({ enabled: true });
+    const second = setAuto({ capsLockPause: false });
+    await vi.waitFor(() => expect(ipc.setAutoSettings).toHaveBeenCalledTimes(1));
+    release();
+    await Promise.all([first, second]);
+    const both = { enabled: true, shortest: 2, capsLockPause: false };
+    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith(both);
+    expect(app.auto).toEqual(both);
+  });
+
   it("a failed switch keeps the state and says so", async () => {
     ipc.setPaused.mockRejectedValueOnce(new Error("disk full"));
     await setOn(false);

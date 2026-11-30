@@ -252,7 +252,8 @@ fn replace(hotkeys: &impl Hotkeys, held: Option<Hotkey>, next: Hotkey) -> bool {
     true
 }
 
-/// Work for the worker thread, one at a time: a press of the shortcut, or an Auto mode fix.
+/// Work for the worker thread, one at a time: a press of the shortcut (which in Auto mode, with
+/// nothing selected, undoes or converts the last word), or an Auto mode fix.
 pub enum Job {
     Press,
     Fix(auto::Fix),
@@ -336,6 +337,12 @@ fn start_worker(app: AppHandle) -> Sender<Job> {
                     )
                 }))
                 .unwrap_or(Outcome::Failed);
+                let outcome = match outcome {
+                    Outcome::NothingSelected if undo_or_convert(&app, &desktop) => {
+                        Outcome::Unchanged
+                    }
+                    outcome => outcome,
+                };
                 let state = app.state::<AppState>();
                 // A conversion changed the text around the cursor: Auto mode starts over.
                 if matches!(outcome, Outcome::Converted { .. }) {
@@ -347,6 +354,16 @@ fn start_worker(app: AppHandle) -> Sender<Job> {
             }
         });
     sender
+}
+
+/// Nothing selected: in Auto mode the shortcut undoes or converts the last word instead (F9), and
+/// no hint is shown. `false` when there's no last word, or in Manual mode. A failure is caught,
+/// and the engine starts over (S83).
+fn undo_or_convert(app: &AppHandle, desktop: &SystemDesktop) -> bool {
+    panic::catch_unwind(AssertUnwindSafe(|| auto::shortcut(app, desktop))).unwrap_or_else(|_| {
+        app.state::<AppState>().auto.reset();
+        true
+    })
 }
 
 /// The keyboards to switch to after converting, unless the user turned that off (FR-5.2).
