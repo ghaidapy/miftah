@@ -52,7 +52,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
-use crate::auto::{Modifiers, Screen};
+use crate::auto::{Modifiers, Pasted, Screen};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 use miftah_core::auto::Key;
 use miftah_core::keymap::Layer;
@@ -104,7 +104,7 @@ fn terminal_windows() -> TerminalWindows {
 }
 
 /// Apps that drop keystrokes a program sends (ADR 0008), by the class of their edit control, from
-/// `data/paste-apps.json`. Auto mode doesn't fix words there until FR-8.5 pastes instead.
+/// `data/paste-apps.json`. Auto mode pastes its fixes there instead of replaying the keys.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PasteApps {
@@ -163,6 +163,8 @@ pub struct WinDesktop {
     changed: Cell<bool>,
     own_sequence: Cell<u32>,
     own_text: RefCell<Option<String>>,
+    /// The clipboard's contents, kept while Auto mode pastes a fix (S48).
+    kept: RefCell<Option<SavedClipboard>>,
 }
 
 impl WinDesktop {
@@ -191,6 +193,7 @@ impl WinDesktop {
             changed: Cell::new(false),
             own_sequence: Cell::new(0),
             own_text: RefCell::new(None),
+            kept: RefCell::new(None),
         }
     }
 
@@ -346,6 +349,25 @@ impl Desktop for WinDesktop {
     }
 
     fn paste_text(&self, text: &str, switch_to: Option<isize>) -> bool {
+        self.paste_with(text, switch_to, || self.send_shortcut(VK_V))
+    }
+
+    /// Must not panic: it also runs while unwinding from a panic, where a second panic would end
+    /// Miftah.
+    fn restore_clipboard(&self, saved: SavedClipboard) {
+        self.put_back(&saved);
+    }
+}
+
+impl WinDesktop {
+    /// Offers `text` on the clipboard, pastes it with `ctrl_v`, and switches the app to
+    /// `switch_to` once it has read it. Returns once the app has taken the paste.
+    fn paste_with(
+        &self,
+        text: &str,
+        switch_to: Option<isize>,
+        ctrl_v: impl FnOnce() -> bool,
+    ) -> bool {
         let bytes: Vec<u8> = text
             .encode_utf16()
             .chain([0])
@@ -373,7 +395,7 @@ impl Desktop for WinDesktop {
         // Emptied, so changed even if the write failed: the user's contents must go back. Marked
         // before Ctrl+V, so a copy the user makes while the app pastes is theirs.
         self.mark_changed(Some(text.to_owned()));
-        let pasted = written && self.send_shortcut(VK_V);
+        let pasted = written && ctrl_v();
         let sent = Instant::now();
         // The paste's app, found now: while a slow app pastes, the user may move to another.
         let keyboard_window = keyboard_window();
@@ -410,9 +432,8 @@ impl Desktop for WinDesktop {
         pasted
     }
 
-    /// Must not panic: it also runs while unwinding from a panic, where a second panic would end
-    /// Miftah.
-    fn restore_clipboard(&self, saved: SavedClipboard) {
+    /// Puts `saved` back, unless the clipboard changed since Miftah's own change. Must not panic.
+    fn put_back(&self, saved: &SavedClipboard) {
         if !self.changed.get() {
             return;
         }
@@ -504,16 +525,6 @@ fn should_restore(
 impl WinDesktop {
     /// Ctrl plus a letter key, pressed and released, once no key is down any more.
     fn send_shortcut(&self, letter: VIRTUAL_KEY) -> bool {
-        let key = |key: VIRTUAL_KEY, up: bool| {
-            // SAFETY: plain conversion.
-            let scan = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) };
-            let flags = if up {
-                KEYEVENTF_KEYUP
-            } else {
-                KEYBD_EVENT_FLAGS(0)
-            };
-            keyboard_input(key, u16::try_from(scan).unwrap_or(0), flags)
-        };
         // Checked again here: the user may press a key while the app copies, and Ctrl+Shift+V
         // means something else in many apps.
         if !self.wait_for_keys(MODIFIER_WAIT) {
@@ -522,13 +533,33 @@ impl WinDesktop {
         // Reads that came before the keys (apps that read every new clipboard) are answered
         // first, so they can't pass for the paste.
         delayed::pump();
-        send(&[
-            key(VK_CONTROL, false),
-            key(letter, false),
-            key(letter, true),
-            key(VK_CONTROL, true),
-        ])
+        send(&with_ctrl(0, letter))
     }
+}
+
+/// `erase` Backspaces, then Ctrl plus a letter key, pressed and released.
+fn with_ctrl(erase: usize, letter: VIRTUAL_KEY) -> Vec<INPUT> {
+    let key = |key: VIRTUAL_KEY, up: bool| {
+        // SAFETY: plain conversion.
+        let scan = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) };
+        let flags = if up {
+            KEYEVENTF_KEYUP
+        } else {
+            KEYBD_EVENT_FLAGS(0)
+        };
+        keyboard_input(key, u16::try_from(scan).unwrap_or(0), flags)
+    };
+    let mut inputs = Vec::with_capacity(erase * 2 + 4);
+    for _ in 0..erase {
+        inputs.extend(press(VK_BACK, 0x0E));
+    }
+    inputs.extend([
+        key(VK_CONTROL, false),
+        key(letter, false),
+        key(letter, true),
+        key(VK_CONTROL, true),
+    ]);
+    inputs
 }
 
 /// The lower-case file name of the program that owns a window, such as `alacritty.exe`.
@@ -846,10 +877,15 @@ fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
 
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
+    send_count(inputs) == inputs.len()
+}
+
+/// Sends input in one batch; how many Windows took (fewer when it blocks some).
+fn send_count(inputs: &[INPUT]) -> usize {
     let size = i32::try_from(size_of::<INPUT>()).unwrap_or(i32::MAX);
     // SAFETY: `inputs` is a valid slice of INPUT structures of the given size.
     let sent = unsafe { SendInput(inputs, size) };
-    usize::try_from(sent).is_ok_and(|sent| sent == inputs.len())
+    usize::try_from(sent).unwrap_or(0)
 }
 
 /// What Auto mode's fixes need (ADR 0008), on the worker thread.
@@ -974,6 +1010,54 @@ impl Screen for WinDesktop {
             type_key(&mut inputs, *key, layout);
         }
         send(&inputs)
+    }
+
+    fn take_clipboard(&self) -> bool {
+        let Some(saved) = self.save_clipboard() else {
+            return false;
+        };
+        self.kept.replace(Some(saved));
+        true
+    }
+
+    /// No wait for keys to be let go, unlike the shortcut's paste: Auto mode has checked the
+    /// modifiers, and a key typed meanwhile would land before the Backspaces. `ready` runs with
+    /// the clipboard set, right before the send.
+    fn paste(&self, erase: usize, text: &str, keyboard: isize, ready: &dyn Fn() -> bool) -> Pasted {
+        let inputs = with_ctrl(erase, VK_V);
+        let pasted = Cell::new(Pasted::NotSent);
+        self.paste_with(text, Some(keyboard), || {
+            // Reads that came before (apps that read every new clipboard) are answered first, so
+            // they can't pass for the paste.
+            delayed::pump();
+            // A clipboard tool may have replaced the paste meanwhile: Ctrl+V would paste its text.
+            let still_ours = if self.owner.is_some() {
+                delayed::offered()
+            } else {
+                sequence() == self.own_sequence.get()
+            };
+            if !still_ours || !ready() {
+                return false;
+            }
+            let taken = send_count(&inputs);
+            if taken == inputs.len() {
+                pasted.set(Pasted::Sent);
+                return true;
+            }
+            pasted.set(Pasted::Partly);
+            // Windows takes all or none in practice; never leave Ctrl down, the batch's last key.
+            if taken > 0 {
+                send(&inputs[inputs.len() - 1..]);
+            }
+            false
+        });
+        pasted.get()
+    }
+
+    fn put_back_clipboard(&self) {
+        if let Some(saved) = self.kept.take() {
+            self.put_back(&saved);
+        }
     }
 
     fn wait(&self, duration: Duration) {

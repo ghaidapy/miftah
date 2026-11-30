@@ -106,6 +106,19 @@ impl crate::auto::Screen for NoDesktop {
     ) -> bool {
         false
     }
+    fn take_clipboard(&self) -> bool {
+        false
+    }
+    fn paste(
+        &self,
+        _erase: usize,
+        _text: &str,
+        _keyboard: isize,
+        _ready: &dyn Fn() -> bool,
+    ) -> crate::auto::Pasted {
+        crate::auto::Pasted::NotSent
+    }
+    fn put_back_clipboard(&self) {}
     fn wait(&self, _duration: Duration) {}
 }
 

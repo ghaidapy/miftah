@@ -1286,7 +1286,14 @@ mod tests {
             .expect("lvpf typed on: lvpfh");
         assert_eq!(fix.expect, "lvpfh ");
 
-        // After a fix the word shows in Arabic, so it goes on in Arabic.
+        // After a fix the word shows in Arabic: Space after the Backspace finds مرحبا, a word,
+        // rather than fixing lvpfh again.
+        let mut engine = Engine::new();
+        setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.backspace(&setup.context());
+        assert_eq!(engine.space(&setup.context()), None, "مرحبا shows");
+
+        // So it goes on in Arabic.
         let mut engine = Engine::new();
         setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
         engine.backspace(&setup.context());

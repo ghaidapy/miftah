@@ -210,8 +210,7 @@ it was Miftah's own shortcut, F9 finds the word there. The same shortcut again (
 with the same modifiers), held down, keeps it aside; any other key, click or shortcut drops it.
 The hook doesn't need to know which key combination Miftah's shortcut is.
 
-Not built yet: the password check comes with FR-9. Until FR-8.5, apps on the paste list (Windows
-11 Notepad) get no fix.
+Not built yet: the password check comes with FR-9.
 
 ```mermaid
 flowchart TD
@@ -234,8 +233,8 @@ flowchart TD
   KB -->|"no, or not one of your two"| SKIP["Skip this word: its screen text is uncertain"] --> PASS
   CLS -->|Backspace| BS{"Buffer empty?"}
   BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
-  BS -->|"right after a word"| REOPEN["The word is typed on, as it shows"] --> PASS
-  BS -->|"while the last word's fix is on its way"| SKIPF["Skip this word: what shows is uncertain"] --> PASS
+  BS -->|"right after a word"| REOPEN["The word is typed on, as it shows. A fix of it not yet sent stops, and then the word is skipped"] --> PASS
+  BS -->|"after keys typed while the last word's fix is on its way"| SKIPF["Skip this word: what shows is uncertain"] --> PASS
   BS -->|"yes"| FRESH["Nothing to take back: it deleted text Miftah didn't see. The next word is decided as usual, and the screen check makes sure it starts at a word start"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
   CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST["Reset word buffer + last word"] --> PASS
@@ -267,18 +266,20 @@ flowchart TD
   CAPS -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, then the keys typed since (or the start of them)? Capitals past the first letter count unless Caps Lock is on; a typed ' may show curly (Word). Only the next word's keys came since?"}
   CHK -->|no| RSET(["Do nothing, drop that word (a word typed since is kept)"])
   CHK -->|yes| PA{"App on the paste list (Windows 11 Notepad)? (ADR 0008)"}
-  PA -->|yes| OFFER["Offer other + space on the clipboard (skipped while an earlier paste is being put back)"]
-  OFFER -->|"an earlier paste is still being put back"| RSET
-  OFFER --> REP{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, and last, only the next word's keys since, none of a length that depends on the keyboard?"}
+  PA -->|yes| OFFER["Keep your clipboard to put back"]
+  OFFER -->|"it can't be opened"| RSET
+  OFFER --> REP{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard?"}
   REP -->|no| BACK(["Put the clipboard back, do nothing, drop that word"])
-  REP -->|yes| FIXP["One SendInput: Backspaces and Ctrl+V. Switch keyboard once the app has read it"]
+  REP -->|yes| FIXP["One SendInput: Backspaces for typed + space + the keys typed since, and Ctrl+V, with other + space + those keys read on the new keyboard on the clipboard. Switch keyboard once the app has read it; your clipboard goes back once it has taken it. Keys typed before the switch come out on the old keyboard, and the screen check leaves that word as it shows"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
   SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard and not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
+  FIXP -->|"with the clipboard set: no Shift, Ctrl, Alt or Win down, the same windows, no menu, the same keys since, the paste still on the clipboard? If not"| BACK
+  FIXP -->|"Windows took only part of it"| UNSURE
   FIXP --> AFT
-  FIX --> AFT{"Within 250 ms (from the paste being read, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
+  FIX --> AFT{"Within 250 ms (from the paste being taken, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
   AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
   FIX -->|"Windows took only part of it"| UNSURE
   AFT -->|yes| REC1
@@ -292,15 +293,13 @@ flowchart TD
 flowchart TD
   HK(["Shortcut, nothing selected, Auto mode"]) --> LW{"Did the shortcut's own key set the last word aside (F7), with nothing since? Only that word: never one typed after it"}
   LW -->|no| NOP(["Nothing happens; the first time ever, the hint to select text first"])
-  LW -->|yes| PL{"App on the paste list (Windows 11 Notepad)?"}
-  PL -->|"yes (until FR-8.5)"| NOP
-  PL -->|no| MK9{"Text to delete or type has a mark past its first character? (ADR 0008)"}
-  MK9 -->|yes| SEL(["Nothing happens: select the word and press the shortcut"])
+  LW -->|yes| MK9{"Text to delete or type has a mark past its first character? (ADR 0008)"}
+  MK9 -->|yes| SEL(["Nothing happens: select the word and press the shortcut; the first time ever, the hint to select text first"])
   MK9 -->|no| WAS{"How was it last changed?"}
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), once the shortcut's keys are released, in the windows where it was pressed. Caps Lock doesn't pause it: it's your choice. My words changes only once the screen shows the result. Remember: changed by shortcut"]
+  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), pasted in apps on the paste list, once the shortcut's keys are released, in the windows where it was pressed. Caps Lock doesn't pause it: it's your choice. My words changes only once the screen shows the result. Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
