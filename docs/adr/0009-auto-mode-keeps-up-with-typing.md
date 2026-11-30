@@ -84,10 +84,13 @@ The maintainer used the FR-8.3 test build for a day of ordinary typing. Four thi
 - `AttachThreadInput` runs once per fix, on the worker thread, for a few microseconds. Attaching
   resets the app's view of its keys to the current state; a Shift+letter the app hadn't read at
   that instant could come out lowercase, which the manual checks watch for. It can't change how
-  many characters a carried key typed, as keys whose length depends on the layer or keyboard are
-  never carried.
+  many characters are deleted: that count is the word the screen check found, plus one for each
+  carried key, and a carried key types one character on both keyboards, whichever one the app
+  read it on. A third installed keyboard, reached with Alt+Shift in the moment between the check
+  that the app still has the new keyboard and the send, remains a risk; any switch before that
+  check lets the fix go.
 - Real but rare Arabic words flip to far more common English ones: `فخ` (trap) → `to`, `صاغ`
-  (formulated) → `why`. Adding them to My words keeps them; the shortcut's undo (FR-8.4) will do
+  (formulated) → `why`. Adding them to My words keeps them; the shortcut's undo (FR-8.4) does
   that in one step.
 - Arabic words in the packs are looked up normalized, so `ة` matches `ه`. With the new rule,
   `mg` (rank 23,075) becomes `ةل`, read as `هل`. Checking where `ة` may appear belongs to the

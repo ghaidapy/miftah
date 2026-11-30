@@ -70,7 +70,12 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       Google Docs, a WPF app (e.g. Visual Studio Installer), a store app hosted by
       ApplicationFrameHost (the search box in Windows Settings), and with text suggestions on
 - [ ] S40 `lvpfh` + Space → `مرحبا`, keyboard switches
-- [ ] S42 Shortcut after an auto-fix restores the word and adds it to My words
+- [ ] S42 In Word and Edge: `lvpfh` + Space → `مرحبا`; the shortcut → `lvpfh`, the keyboard back
+      to English and `lvpfh` in My words; the shortcut again → `مرحبا`, out of My words
+- [ ] S42 A word left as typed (`hello` on the English keyboard): the shortcut converts it to
+      `اثممخ`; My words doesn't change
+- [ ] S42 The shortcut after a click, after another shortcut (Ctrl+S) or after typing on: nothing
+      changes; with no word typed yet, the hint to select text first shows the first time only
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
@@ -83,8 +88,10 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
 - [ ] S40 Type `lvpfh` + Space and straight on at full speed (`lvpfh lvpfh lvpfh`): every word
       comes out `مرحبا`, with no half-English word in between
-- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `but`: `hello` and a
-      capital `I` (or `but`); nothing before the word is ever deleted
+- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `now`: `hello` and a
+      capital `I` (or `now`); nothing before the word is ever deleted
+- [ ] S49 Right after a fix: Alt+Shift, a lone Alt tap, or Ctrl+C. The fix is let go or goes out
+      whole; nothing before the word is deleted, and nothing is typed into a menu
 - [ ] S49 `x ` then `اثممخ` + Space and `b` straight after, a few times: the `x ` before the word is
       never touched (the fix is let go when `b` comes too early)
 - [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
@@ -93,6 +100,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
 - [ ] S40 On the English keyboard, Arabic words known by their pieces: `pghg;` → `حلالك`,
       `,;jhf;` → `وكتابك`, `fhg;jhf` → `بالكتاب`, `l]vsj;` → `مدرستك`
+- [ ] S40 Clear a line with Backspace, then type `lvpfh` + Space: it's fixed. Backspace into a word
+      (`hello`, Backspace, then `lvpfh`): left alone, as it's glued to `hell`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
 - [ ] S41 `ski;` stays, though its Arabic reading is `سنة` + `ك`
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
