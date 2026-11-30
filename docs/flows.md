@@ -235,6 +235,7 @@ flowchart TD
   CLS -->|Backspace| BS{"Buffer empty?"}
   BS -->|no| POP["Remove the last key; a key that typed several characters (لا) skips the word"] --> PASS
   BS -->|"right after a word"| REOPEN["The word is typed on, as it shows"] --> PASS
+  BS -->|"while the last word's fix is on its way"| SKIPF["Skip this word: what shows is uncertain"] --> PASS
   BS -->|"yes"| FRESH["Nothing to take back: it deleted text Miftah didn't see. The next word is decided as usual, and the screen check makes sure it starts at a word start"] --> PASS
   CLS -->|Space| EVAL[["F8 Decide on the word"]] --> PASS
   CLS -->|"Caps Lock, Enter, Tab, Esc, arrows, Home, End, Delete, other"| RST["Reset word buffer + last word"] --> PASS
