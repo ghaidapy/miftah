@@ -14,8 +14,9 @@ Arabic writes small words joined to the word they belong to: `و` and `ف` (and)
 The Arabic pack holds the 150,000 most common forms of its frequency list, each as written. A
 form past that cut is unknown even when the word inside it is common, and F8 fixes a word only
 when its other reading is a known word. In the FR-8.4 tryout, `pghg;` typed for `حلالك` stayed as
-typed. The forms past the cut are 3.2% of the Arabic words people write, and typed on US they
-were fixed for 31% of their uses.
+typed. The forms past the cut are 3.2% of the Arabic words people write. Most of their uses are
+spellings the pack's normalization already finds (`أ` written `ا`, `ة` written `ه`); the rest, 1.1%
+of Arabic words, were never fixed when typed on US.
 
 A bigger pack doesn't solve it: every word takes dozens of forms, the list's tail is mostly
 names, typos and chat spellings, and the pack would grow with each one.
@@ -45,7 +46,9 @@ names, typos and chat spellings, and the pack would grow with each one.
 The engine was driven with the shipped packs and the US and Arabic 101 key maps:
 
 - **Arabic long tail:** the forms ranked 150,001 to 550,000 in the source list (letters only, at
-  least 2), typed on US. Shares are weighted by how often each form is used.
+  least 2), typed on US. Shares are weighted by how often each form is used. 64% of these uses are
+  spellings of listed words, fixed before too; the rest, the forms the pack doesn't hold, go from
+  none fixed to 35.7%.
 - **English typos:** every string made by dropping a letter of, or swapping two letters in, the
   10,000 most common English words of 4 letters or more, that isn't an English word itself:
   105,308 strings, typed on US. "Of uses" weighs each by how common its word is.
@@ -92,13 +95,22 @@ That's once per word on Space, well inside NFR-2's 50 µs.
 
 ## Consequences
 
-- `حلالك`, `وحلالكم`, `لكتابكم`, `بمدرستكم` and `والحلال` typed on US are fixed. Of the Arabic
-  forms past the pack's cut, 44% of uses are fixed, up from 31%: about 0.4% of all Arabic words
-  typed on US.
-- English text the pack doesn't list flips a little more often: 0.64% of typos of common words,
-  up from 0.54%. Such a flip is undone with the shortcut, which also adds the word to My words.
-- Manual conversion uses the same lookups, so a لا reading that is pieces around a word now
-  counts as a word too.
+- `حلالك`, `وحلالكم`, `لكتابكم`, `بمدرستكم` and `والحلال` typed on US are fixed. Of the forms the
+  pack doesn't hold (1.1% of Arabic words), 36% are now fixed, where none were: about 0.4% of all
+  Arabic words typed on US.
+- English text the pack doesn't list flips a little more often: 0.64% of typos of common words, up
+  from 0.54%. The most frequent are typos of very common words: `shuld` → `ساعمي`, `tahnk` →
+  `فشاىن`, `thign` → `فاهلى`. Such a flip is undone with the shortcut, which also adds the word to
+  My words.
+- The typed text is looked up the same way, when F8 asks whether it reads as a word (ADR 0010). An
+  English word typed on the Arabic keyboard whose Arabic is pieces around a word now reads as a
+  word, so it's fixed only into an English word 1,000 times more common than the end of the list: a
+  rank under about 150. Of 49,747 English words, 42 lose their fix this way (0.013% of their uses):
+  `band`, `thigh` (`فاهلا`, `ف` + `أهلا`), `sushi`, `folds` (`بخميس`, on Thursday). Many of them are
+  real Arabic.
+- Manual conversion asks a pack only to choose between readings of keys that type two letters
+  (`لا`). With US and Arabic 101 that's the English pack, which has no pieces, so Manual conversion
+  doesn't change.
 - The pieces are a short list, not Arabic grammar: a form they don't cover stays unknown. A
   longer list, or other limits, can come later as data, measured the same way.
 - The pack file doesn't change, and nor does `cargo xtask build-packs`.

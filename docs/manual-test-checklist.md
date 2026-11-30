@@ -94,8 +94,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S40 On the English keyboard, Arabic words known by their pieces: `pghg;` → `حلالك`,
       `,pghg;l` → `وحلالكم`, `g;jhf;l` → `لكتابكم`, `fl]vsj;l` → `بمدرستكم`, `,hgpghg` → `والحلال`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
-- [ ] S41 `gunk;` stays, though its Arabic reading is `لعين` + `ك`; the typos `stod`, `sukn`,
-      `drwn` and `afrid` stay
+- [ ] S41 `thigh;` stays, though its Arabic reading is `ف` + `أهلا` + `ك`; the typos `stod`, `sukn`,
+      `drwn` and `afrid` stay. Known cost (ADR 0011): `shuld` becomes `ساعمي`
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
       initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
 - [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
