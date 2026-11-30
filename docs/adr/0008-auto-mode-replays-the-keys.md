@@ -87,21 +87,24 @@ lost Shift (`queen`) is counted as a failure above.
   3. One `SendInput` carries the Backspaces for `expect`, the same keys (with Shift sent for the
      keys of that layer) and a space.
 - **Pasting, for apps known to drop sent keystrokes:** a data list (`data/paste-apps.json`),
-  starting with Windows 11 Notepad, matched by its edit control (`RichEditD2DPT`) or package.
+  starting with Windows 11 Notepad, matched by the class of its edit control (`RichEditD2DPT`).
   Unlike replaying, there's no switch before sending:
   1. The user's clipboard is kept to put back. If the clipboard can't be opened, the fix is
      skipped.
   2. The check right before sending (above), without the keyboard switch. If it fails, the
      clipboard is put back.
-  3. The new word is offered on the clipboard as manual conversion offers it (ADR 0003). That
-     can take a while (another program may hold the clipboard), so the quick checks run once more
-     after it, with no waiting: no key down, not even Shift, the same windows, no menu, and the
-     same keys typed since. One `SendInput` with the Backspaces and Ctrl+V follows straight
-     after, so nothing comes between the last check and the send. Unlike the shortcut's paste, it
-     doesn't wait for keys to be let go: a key typed meanwhile would land before the Backspaces.
-     The keyboard switches once the app has read the paste (ADR 0007), and the clipboard goes back
-     once it has taken it, however the fix ends, a panic included. Keys typed before the switch
-     come out on the old keyboard; the screen check leaves that word as it shows (FR-8.5).
+  3. The new word is offered on the clipboard as manual conversion offers it (ADR 0003). With
+     Caps Lock on (and the pause off), its letters are offered as the keys type them then. Setting
+     the clipboard can take a while (another program may hold it), so the quick checks run once
+     more after it, with no waiting: no Shift, Ctrl, Alt or Win down, the same windows, no menu,
+     the same keys typed since, and the clipboard still holding the paste (a clipboard tool may
+     have replaced it). One `SendInput` with the Backspaces and Ctrl+V follows straight after, so
+     nothing comes between the last check and the send. Unlike the shortcut's paste, it doesn't
+     wait for keys to be let go: a key typed meanwhile would land before the Backspaces. The
+     keyboard switches once the app has read the paste (ADR 0007). The clipboard goes back once
+     the app has taken it and the result is checked, however the fix ends, a panic included. Keys
+     typed before the switch come out on the old keyboard; the screen check leaves that word as it
+     shows (FR-8.5).
 - **The result is checked:** Miftah re-reads the text before the cursor until it ends with the new
   word at a word start, for up to 250 ms, counted from when the paste was taken for listed apps
   (Latin compared as above). If it doesn't, it stops for that word: the engine drops it, and the
@@ -115,7 +118,9 @@ lost Shift (`queen`) is counted as a failure above.
 - In listed apps every fix takes the user's clipboard and puts it back, as the shortcut's paste
   does. Keeping it asks the app that copied to hand over every format, which can take a moment
   for a large image or spreadsheet range; formats Miftah can't keep (an app's private ones) are
-  lost. Clipboard tools that log every change may list the put-back again.
+  lost. Clipboard tools that log every change may list the put-back again. A Ctrl+V of the
+  user's own within about a third of a second of a fix pastes the fix, as right after the
+  shortcut's paste.
 - An app that refuses the keyboard switch gets no fix, and the keyboard may still switch late. When
   replaying, a fix cancelled by the check right before sending also leaves the keyboard switched
   and the word as typed. Either way, selecting the word and pressing the shortcut converts it.

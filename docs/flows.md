@@ -276,7 +276,7 @@ flowchart TD
   SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard and not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
-  FIXP -->|"with the clipboard set, no key down (not even Shift), the same windows and keys since? If not"| BACK
+  FIXP -->|"with the clipboard set: no Shift, Ctrl, Alt or Win down, the same windows, no menu, the same keys since, the paste still on the clipboard? If not"| BACK
   FIXP -->|"Windows took only part of it"| UNSURE
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being taken, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}

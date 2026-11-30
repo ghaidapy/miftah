@@ -66,7 +66,7 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       switches to Arabic after it, the clipboard is put back, and Win+V history doesn't show it
 - [ ] S48 Copy some text first, then let a fix happen in Notepad: Ctrl+V still pastes your text.
       The same with an image and with a range of Excel cells: they come back (Excel's may take
-      a moment)
+      a moment). Known: a Ctrl+V within a third of a second of the fix pastes the fix
 - [ ] S48 In Notepad, the shortcut right after a fix undoes it by a paste too: `lvpfh` comes back
       and My words lists it; pressed again, `مرحبا` again
 - [ ] S48 In Notepad, type `lvpfh` + Space and the next word at full speed: the fix is pasted
