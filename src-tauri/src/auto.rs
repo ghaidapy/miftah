@@ -7,6 +7,7 @@
 //!
 //! The rules here are pure and tested with fakes; the Windows calls are in `platform`.
 
+use std::cell::Cell;
 use std::convert::Infallible;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
@@ -175,9 +176,10 @@ pub trait Screen {
     /// Keeps the clipboard's contents to put back after a paste; `false` when the clipboard can't
     /// be opened, and then nothing is pasted.
     fn take_clipboard(&self) -> bool;
-    /// One `SendInput`: `erase` Backspaces and Ctrl+V, with `text` on the clipboard. Switches
-    /// the app to `keyboard` once it has read the paste, and returns once it has taken it.
-    fn paste(&self, erase: usize, text: &str, keyboard: isize) -> bool;
+    /// Puts `text` on the clipboard, then, if `ready` still holds, one `SendInput`: `erase`
+    /// Backspaces and Ctrl+V. Nothing comes between `ready` and the send. Switches the app to
+    /// `keyboard` once it has read the paste, and returns once it has taken it.
+    fn paste(&self, erase: usize, text: &str, keyboard: isize, ready: &dyn Fn() -> bool) -> Pasted;
     /// Puts back what [`Screen::take_clipboard`] kept, unless the clipboard changed since.
     fn put_back_clipboard(&self);
     /// Waits, answering the window's messages meanwhile.
@@ -206,6 +208,16 @@ pub enum Stop {
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
     ResultDiffers,
+}
+
+/// How a paste went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pasted {
+    /// Nothing was sent: the clipboard couldn't be set, or the last check failed.
+    NotSent,
+    /// Windows took only part of the Backspaces and Ctrl+V, or none of them.
+    Partly,
+    Sent,
 }
 
 /// How a fix that went out ended.
@@ -251,9 +263,9 @@ pub fn carry_out(
         if !screen.take_clipboard() {
             return Err(Stop::ClipboardBusy);
         }
-        let pasted = paste(screen, fix, tail, any_case);
-        screen.put_back_clipboard();
-        return pasted;
+        // Put back however the paste ends, a panic included (S83).
+        let _put_back = PutBack(screen);
+        return paste(screen, fix, tail, any_case);
     }
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
@@ -266,10 +278,22 @@ pub fn carry_out(
     shows_after(screen, replace, &sent, tail, any_case)
 }
 
-/// Pasting, for apps that drop keys Miftah sends (ADR 0008): no switch first. One `SendInput`
-/// carries the Backspaces and Ctrl+V, with the new word and the keys typed since, read on its
-/// keyboard, on the clipboard; the app switches keyboard once it has read the paste. Keys typed
-/// before then come out on the old keyboard, and the screen check leaves that word as it shows.
+/// Puts the clipboard back when dropped, also while unwinding from a panic.
+struct PutBack<'a, S: Screen>(&'a S);
+
+impl<S: Screen> Drop for PutBack<'_, S> {
+    fn drop(&mut self) {
+        self.0.put_back_clipboard();
+    }
+}
+
+/// Pasting, for apps that drop keys Miftah sends (ADR 0008): no switch first. The new word and
+/// the keys typed since, read on its keyboard, go on the clipboard; then the quick checks once
+/// more, and one `SendInput` with the Backspaces and Ctrl+V straight after them. Setting the
+/// clipboard can take a while (another program may hold it), so it comes before the last check,
+/// never between it and the send. The app switches keyboard once it has read the paste. Keys
+/// typed before then come out on the old keyboard, and the screen check leaves that word as it
+/// shows.
 fn paste(
     screen: &impl Screen,
     fix: &Fix,
@@ -280,18 +304,50 @@ fn paste(
     let sent = ready_to_send(screen, fix, tail)?;
     let erase = replace.erase() + sent.shown.chars().count();
     let text = format!("{}{}", replace.text, sent.retyped);
-    if !screen.paste(erase, &text, fix.keyboard) {
-        return Err(Stop::SendFailed);
+    let stopped = Cell::new(Stop::ClipboardBusy);
+    let ready = || {
+        still_ready(screen, fix, tail, &sent)
+            .map_err(|stop| stopped.set(stop))
+            .is_ok()
+    };
+    match screen.paste(erase, &text, fix.keyboard, &ready) {
+        Pasted::Sent => shows_after(screen, replace, &sent, tail, any_case),
+        Pasted::NotSent => Err(stopped.get()),
+        Pasted::Partly => Err(Stop::SendFailed),
     }
-    shows_after(screen, replace, &sent, tail, any_case)
+}
+
+/// The last check of a paste, with the clipboard set: nothing changed since [`ready_to_send`].
+/// No waiting here: a modifier down now (even Shift) lets the fix go.
+fn still_ready(
+    screen: &impl Screen,
+    fix: &Fix,
+    tail: &dyn Fn() -> Option<Tail>,
+    sent: &Tail,
+) -> Result<(), Stop> {
+    let held = screen.modifiers();
+    if held.shift || held.ctrl || held.alt || held.win {
+        return Err(Stop::ModifierDown);
+    }
+    if screen.windows() != fix.windows {
+        return Err(Stop::WindowChanged);
+    }
+    if screen.menu_open() {
+        return Err(Stop::MenuOpen);
+    }
+    if tail().is_none_or(|now| now.keys != sent.keys) {
+        return Err(Stop::KeyPressed);
+    }
+    Ok(())
 }
 
 /// Checked right before sending. Shift alone, held for the next word's capital, is waited out:
 /// the keys typed meanwhile go out with the fix. Ctrl, Alt or Win is the user doing something
 /// else (a shortcut, Alt+Shift, the Start menu), which lets the fix go. A replayed fix needs the
 /// app still on the new keyboard. Neither may go to an app in menu mode: a quick Alt tap leaves
-/// no modifier to see. What was typed since is taken last, which leaves only the send itself for
-/// a key to slip in before.
+/// no modifier to see. What was typed since is taken last: for a replayed fix, that leaves only
+/// the send itself for a key to slip in before; a paste checks again once the clipboard is set
+/// ([`still_ready`]).
 fn ready_to_send(
     screen: &impl Screen,
     fix: &Fix,
@@ -886,6 +942,21 @@ mod tests {
         put_back: Cell<bool>,
         /// Backspaces, the text pasted, keyboard.
         pasted: RefCell<Vec<(usize, String, isize)>>,
+        /// Whether the clipboard is set for a paste now, and how the paste goes.
+        offering: Cell<bool>,
+        paste_goes: PasteGoes,
+    }
+
+    /// How the fake's paste goes.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum PasteGoes {
+        Whole,
+        /// Windows takes only part of it.
+        Partly,
+        /// Shift is down once the clipboard is set.
+        ShiftDown,
+        /// A bug panics in it.
+        Panics,
     }
 
     impl Fake {
@@ -905,6 +976,8 @@ mod tests {
                 taken: Cell::new(false),
                 put_back: Cell::new(false),
                 pasted: RefCell::new(Vec::new()),
+                offering: Cell::new(false),
+                paste_goes: PasteGoes::Whole,
             }
         }
 
@@ -938,7 +1011,7 @@ mod tests {
             let left = self.shift.get();
             self.shift.set(left.saturating_sub(1));
             Modifiers {
-                shift: left > 0,
+                shift: left > 0 || (self.paste_goes == PasteGoes::ShiftDown && self.offering.get()),
                 ctrl: self.ctrl_after.is_some_and(|after| left <= after),
                 ..Modifiers::default()
             }
@@ -962,11 +1035,26 @@ mod tests {
             self.taken.set(self.clipboard);
             self.clipboard
         }
-        fn paste(&self, erase: usize, text: &str, keyboard: isize) -> bool {
+        fn paste(
+            &self,
+            erase: usize,
+            text: &str,
+            keyboard: isize,
+            ready: &dyn Fn() -> bool,
+        ) -> Pasted {
+            assert!(self.paste_goes != PasteGoes::Panics, "a bug while pasting");
+            self.offering.set(true);
+            if !ready() {
+                return Pasted::NotSent;
+            }
             self.pasted
                 .borrow_mut()
                 .push((erase, text.to_owned(), keyboard));
-            true
+            if self.paste_goes == PasteGoes::Partly {
+                Pasted::Partly
+            } else {
+                Pasted::Sent
+            }
         }
         fn put_back_clipboard(&self) {
             self.put_back.set(true);
@@ -1071,6 +1159,64 @@ mod tests {
         );
         assert!(screen.nothing_sent());
         assert!(!screen.put_back.get(), "nothing taken, nothing to put back");
+    }
+
+    #[test]
+    fn s49_a_key_typed_while_the_clipboard_is_set_stops_the_paste() {
+        let screen = Fake::new();
+        let tail = || {
+            Some(Tail {
+                keys: if screen.offering.get() {
+                    vec![L]
+                } else {
+                    Vec::new()
+                },
+                ..Tail::default()
+            })
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &tail),
+            Err(Stop::KeyPressed)
+        );
+        assert!(screen.nothing_sent());
+        assert!(screen.put_back.get());
+
+        let screen = Fake {
+            paste_goes: PasteGoes::ShiftDown,
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Err(Stop::ModifierDown),
+            "no waiting once the clipboard is set: even Shift lets it go"
+        );
+        assert!(screen.nothing_sent());
+    }
+
+    #[test]
+    fn s49_a_paste_windows_took_in_part_stops_there() {
+        let screen = Fake {
+            paste_goes: PasteGoes::Partly,
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Err(Stop::SendFailed)
+        );
+        assert!(screen.put_back.get());
+    }
+
+    #[test]
+    fn s83_the_clipboard_goes_back_even_when_a_paste_panics() {
+        let screen = Fake {
+            paste_goes: PasteGoes::Panics,
+            ..Fake::new()
+        };
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default()))
+        }));
+        assert!(result.is_err());
+        assert!(screen.put_back.get());
     }
 
     #[test]

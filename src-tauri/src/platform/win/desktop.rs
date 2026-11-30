@@ -52,7 +52,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
-use crate::auto::{Modifiers, Screen};
+use crate::auto::{Modifiers, Pasted, Screen};
 use crate::manual::{Desktop, MODIFIER_WAIT, Selection};
 use miftah_core::auto::Key;
 use miftah_core::keymap::Layer;
@@ -530,12 +530,15 @@ impl WinDesktop {
         if !self.wait_for_keys(MODIFIER_WAIT) {
             return false;
         }
-        send_with_ctrl(0, letter)
+        // Reads that came before the keys (apps that read every new clipboard) are answered
+        // first, so they can't pass for the paste.
+        delayed::pump();
+        send(&with_ctrl(0, letter))
     }
 }
 
-/// `erase` Backspaces, then Ctrl plus a letter key, pressed and released, in one batch.
-fn send_with_ctrl(erase: usize, letter: VIRTUAL_KEY) -> bool {
+/// `erase` Backspaces, then Ctrl plus a letter key, pressed and released.
+fn with_ctrl(erase: usize, letter: VIRTUAL_KEY) -> Vec<INPUT> {
     let key = |key: VIRTUAL_KEY, up: bool| {
         // SAFETY: plain conversion.
         let scan = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) };
@@ -546,9 +549,6 @@ fn send_with_ctrl(erase: usize, letter: VIRTUAL_KEY) -> bool {
         };
         keyboard_input(key, u16::try_from(scan).unwrap_or(0), flags)
     };
-    // Reads that came before the keys (apps that read every new clipboard) are answered first,
-    // so they can't pass for the paste.
-    delayed::pump();
     let mut inputs = Vec::with_capacity(erase * 2 + 4);
     for _ in 0..erase {
         inputs.extend(press(VK_BACK, 0x0E));
@@ -559,7 +559,7 @@ fn send_with_ctrl(erase: usize, letter: VIRTUAL_KEY) -> bool {
         key(letter, true),
         key(VK_CONTROL, true),
     ]);
-    send(&inputs)
+    inputs
 }
 
 /// The lower-case file name of the program that owns a window, such as `alacritty.exe`.
@@ -877,10 +877,15 @@ fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
 
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
+    send_count(inputs) == inputs.len()
+}
+
+/// Sends input in one batch; how many Windows took (fewer when it blocks some).
+fn send_count(inputs: &[INPUT]) -> usize {
     let size = i32::try_from(size_of::<INPUT>()).unwrap_or(i32::MAX);
     // SAFETY: `inputs` is a valid slice of INPUT structures of the given size.
     let sent = unsafe { SendInput(inputs, size) };
-    usize::try_from(sent).is_ok_and(|sent| sent == inputs.len())
+    usize::try_from(sent).unwrap_or(0)
 }
 
 /// What Auto mode's fixes need (ADR 0008), on the worker thread.
@@ -1016,9 +1021,28 @@ impl Screen for WinDesktop {
     }
 
     /// No wait for keys to be let go, unlike the shortcut's paste: Auto mode has checked the
-    /// modifiers, and a key typed meanwhile would land before the Backspaces.
-    fn paste(&self, erase: usize, text: &str, keyboard: isize) -> bool {
-        self.paste_with(text, Some(keyboard), || send_with_ctrl(erase, VK_V))
+    /// modifiers, and a key typed meanwhile would land before the Backspaces. `ready` runs with
+    /// the clipboard set, right before the send.
+    fn paste(&self, erase: usize, text: &str, keyboard: isize, ready: &dyn Fn() -> bool) -> Pasted {
+        let inputs = with_ctrl(erase, VK_V);
+        let pasted = Cell::new(Pasted::NotSent);
+        self.paste_with(text, Some(keyboard), || {
+            // Reads that came before (apps that read every new clipboard) are answered first, so
+            // they can't pass for the paste.
+            delayed::pump();
+            if !ready() {
+                return false;
+            }
+            let taken = send_count(&inputs);
+            pasted.set(if taken == inputs.len() {
+                Pasted::Sent
+            } else {
+                Pasted::Partly
+            });
+            // Anything sent may make the app read the paste: wait for it as for a whole one.
+            taken > 0
+        });
+        pasted.get()
     }
 
     fn put_back_clipboard(&self) {

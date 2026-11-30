@@ -93,11 +93,14 @@ lost Shift (`queen`) is counted as a failure above.
      skipped.
   2. The check right before sending (above), without the keyboard switch. If it fails, the
      clipboard is put back.
-  3. The new word is offered on the clipboard as manual conversion offers it (ADR 0003), and one
-     `SendInput` carries the Backspaces and Ctrl+V. Unlike the shortcut's paste, it doesn't wait
-     for keys to be let go first: the check has seen to the modifiers, and a key typed meanwhile
-     would land before the Backspaces. The keyboard switches once the app has read the paste
-     (ADR 0007), and the clipboard goes back once it has taken it. Keys typed before the switch
+  3. The new word is offered on the clipboard as manual conversion offers it (ADR 0003). That
+     can take a while (another program may hold the clipboard), so the quick checks run once more
+     after it, with no waiting: no key down, not even Shift, the same windows, no menu, and the
+     same keys typed since. One `SendInput` with the Backspaces and Ctrl+V follows straight
+     after, so nothing comes between the last check and the send. Unlike the shortcut's paste, it
+     doesn't wait for keys to be let go: a key typed meanwhile would land before the Backspaces.
+     The keyboard switches once the app has read the paste (ADR 0007), and the clipboard goes back
+     once it has taken it, however the fix ends, a panic included. Keys typed before the switch
      come out on the old keyboard; the screen check leaves that word as it shows (FR-8.5).
 - **The result is checked:** Miftah re-reads the text before the cursor until it ends with the new
   word at a word start, for up to 250 ms, counted from when the paste was taken for listed apps
@@ -109,6 +112,10 @@ lost Shift (`queen`) is counted as a failure above.
 
 - A fix takes the switch (2 to 28 ms measured) and one `SendInput`; the checks before and after
   can add up to a quarter of a second in a slow app. The clipboard is used only in listed apps.
+- In listed apps every fix takes the user's clipboard and puts it back, as the shortcut's paste
+  does. Keeping it asks the app that copied to hand over every format, which can take a moment
+  for a large image or spreadsheet range; formats Miftah can't keep (an app's private ones) are
+  lost. Clipboard tools that log every change may list the put-back again.
 - An app that refuses the keyboard switch gets no fix, and the keyboard may still switch late. When
   replaying, a fix cancelled by the check right before sending also leaves the keyboard switched
   and the word as typed. Either way, selecting the word and pressing the shortcut converts it.
