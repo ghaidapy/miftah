@@ -6,7 +6,7 @@
 //! the keys come (each call takes microseconds); the engine returns a [`Replace`] for the app to
 //! carry out once the hook has returned. It works with the keys that were pressed, not
 //! with text, so a fix types exactly what those keys type on the other keyboard. Whenever it can't
-//! be sure what's on screen (the keyboard changed mid-word, a Backspace reached earlier text), it
+//! be sure what's on screen (the keyboard changed mid-word, a Backspace split لا), it
 //! skips the word rather than guess: it never deletes text it didn't see typed.
 
 use crate::convert::{Layout, Lexicon};
@@ -1207,10 +1207,11 @@ mod tests {
 
     #[test]
     fn backspace_into_a_key_that_typed_two_characters_skips_the_word() {
-        // One Backspace leaves ل of لا on screen.
+        // One Backspace leaves ل of لا on screen: اثممل, then خ. Taking back the whole key would
+        // read اثممخ, hello.
         let setup = Setup::new();
         let mut engine = Engine::new();
-        setup.press(&mut engine, "اثممخلا", 1);
+        setup.press(&mut engine, "اثمملا", 1);
         engine.backspace(&setup.context());
         assert_eq!(setup.type_word(&mut engine, "خ", 1), None);
         assert!(
@@ -1236,11 +1237,16 @@ mod tests {
     fn backspace_over_the_space_goes_back_into_the_word_as_it_shows() {
         let setup = Setup::new();
         let mut engine = Engine::new();
-        setup.type_word(&mut engine, "hello", 0);
+        assert_eq!(
+            setup.type_word(&mut engine, "lvpf", 0),
+            None,
+            "مرحب isn't a word"
+        );
         engine.backspace(&setup.context());
-        engine.backspace(&setup.context());
-        let fix = setup.type_word(&mut engine, "w", 0);
-        assert_eq!(fix, None, "hellw is typed on, as one word");
+        let fix = setup
+            .type_word(&mut engine, "h", 0)
+            .expect("lvpf typed on: lvpfh");
+        assert_eq!(fix.expect, "lvpfh ");
 
         // After a fix the word shows in Arabic, so it goes on in Arabic.
         let mut engine = Engine::new();
@@ -1383,6 +1389,11 @@ mod tests {
         engine.shortcut_key(SHORTCUT);
         engine.reset();
         assert_eq!(engine.shortcut(&context), None, "a click");
+
+        after_a_word(&mut engine);
+        engine.shortcut_key(SHORTCUT);
+        engine.backspace(&context);
+        assert_eq!(engine.shortcut(&context), None, "a Backspace");
 
         after_a_word(&mut engine);
         engine.shortcut_key(SHORTCUT);
