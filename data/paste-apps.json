@@ -1,4 +1,4 @@
 {
-  "description": "Apps that drop keystrokes a program sends, so Auto mode can't replay a word there (ADR 0008, S48), by the class of their edit control. Windows 11 Notepad loses keys sent right after a keyboard switch. Until FR-8.5 pastes the word in these apps, Auto mode leaves words there alone; the shortcut still converts them.",
+  "description": "Apps that drop keystrokes a program sends, so Auto mode can't replay a word there (ADR 0008, S48), by the class of their edit control. Windows 11 Notepad loses keys sent right after a keyboard switch. Auto mode pastes its fixes in these apps instead (FR-8.5).",
   "windowClasses": ["RichEditD2DPT"]
 }
