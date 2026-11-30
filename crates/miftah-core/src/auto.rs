@@ -1059,20 +1059,39 @@ mod tests {
 
     #[test]
     fn s41_a_word_known_by_its_pieces_ranks_past_the_pack() {
-        // `gunk;` reads as لعىنك, لعين + ك. لعين is far more common than gunk, but لعىنك ranks past
-        // every listed word, so gunk followed by a semicolon stays.
+        // `thigh;` reads as فاهلاك, ف + اهلا + ك. اهلا is far more common than thigh, but فاهلاك
+        // ranks past every listed word, so thigh followed by a semicolon stays.
         let setup = Setup::new();
-        let english = ranked(&[], "qxzjvwpbcf", 20, &["gunk"]);
+        let english = ranked(&[], "qxzjvwpbcf", 20, &["thigh"]);
         let english = pack(
             ENGLISH_PACK,
             &english.iter().map(String::as_str).collect::<Vec<_>>(),
         );
-        let arabic = ranked(&["لعين"], "ضصثقفغعخحج", 5000, &[]);
+        let arabic = ranked(&["اهلا"], "ضصثقفغعخحج", 5000, &[]);
         let arabic = pack(
             ARABIC_PACK,
             &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
         );
-        assert_eq!(decide(&setup, [&english, &arabic], "gunk;", 0), None);
+        assert_eq!(decide(&setup, [&english, &arabic], "thigh;", 0), None);
+    }
+
+    #[test]
+    fn s41_a_typed_word_known_by_its_pieces_reads_as_a_word() {
+        // folds typed on Arabic shows بخميس (on Thursday), ب + خميس: a word, though only by its
+        // pieces. folds isn't 1,000 times more common than the end of the Arabic list, so it stays
+        // (ADR 0011).
+        let setup = Setup::new();
+        let english = ranked(&[], "qxzjvwpbcf", 20, &["folds"]);
+        let english = pack(
+            ENGLISH_PACK,
+            &english.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        let arabic = ranked(&["خميس"], "ضصثقفغعخحج", 5000, &[]);
+        let arabic = pack(
+            ARABIC_PACK,
+            &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        assert_eq!(decide(&setup, [&english, &arabic], "بخميس", 1), None);
     }
 
     #[test]
