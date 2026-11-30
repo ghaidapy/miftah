@@ -1030,17 +1030,26 @@ impl Screen for WinDesktop {
             // Reads that came before (apps that read every new clipboard) are answered first, so
             // they can't pass for the paste.
             delayed::pump();
-            if !ready() {
+            // A clipboard tool may have replaced the paste meanwhile: Ctrl+V would paste its text.
+            let still_ours = if self.owner.is_some() {
+                delayed::offered()
+            } else {
+                sequence() == self.own_sequence.get()
+            };
+            if !still_ours || !ready() {
                 return false;
             }
             let taken = send_count(&inputs);
-            pasted.set(if taken == inputs.len() {
-                Pasted::Sent
-            } else {
-                Pasted::Partly
-            });
-            // Anything sent may make the app read the paste: wait for it as for a whole one.
-            taken > 0
+            if taken == inputs.len() {
+                pasted.set(Pasted::Sent);
+                return true;
+            }
+            pasted.set(Pasted::Partly);
+            // Windows takes all or none in practice; never leave Ctrl down, the batch's last key.
+            if taken > 0 {
+                send(&inputs[inputs.len() - 1..]);
+            }
+            false
         });
         pasted.get()
     }
