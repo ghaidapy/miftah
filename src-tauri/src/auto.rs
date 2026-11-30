@@ -138,14 +138,16 @@ fn shortcut_id(event: &KeyEvent) -> u32 {
 }
 
 /// A fix to carry out: the engine's [`Replace`], the keyboard to type it on (Windows' handle),
-/// the window and focus window in front when Space was pressed, and whether to leave it while
-/// Caps Lock is on (the setting, S39).
+/// the window and focus window in front when Space was pressed, whether to leave it while Caps
+/// Lock is on (the setting, S39), and whether the app drops keys Miftah sends, so the fix is
+/// pasted (ADR 0008, S48).
 #[derive(Debug, Clone)]
 pub struct Fix {
     pub replace: Replace,
     pub keyboard: isize,
     pub windows: (isize, isize),
     pub caps_lock_pause: bool,
+    pub paste: bool,
 }
 
 /// What carrying out a fix needs from Windows (ADR 0008). Implemented in `platform`; a fake here.
@@ -170,6 +172,14 @@ pub trait Screen {
     /// One `SendInput`: `erase` Backspaces, then on `keyboard` (Shift for the Shift layer) `keys`,
     /// a space, and `tail`, the keys typed since (ADR 0009).
     fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool;
+    /// Keeps the clipboard's contents to put back after a paste; `false` when the clipboard can't
+    /// be opened, and then nothing is pasted.
+    fn take_clipboard(&self) -> bool;
+    /// One `SendInput`: `erase` Backspaces and Ctrl+V, with `text` on the clipboard. Switches
+    /// the app to `keyboard` once it has read the paste, and returns once it has taken it.
+    fn paste(&self, erase: usize, text: &str, keyboard: isize) -> bool;
+    /// Puts back what [`Screen::take_clipboard`] kept, unless the clipboard changed since.
+    fn put_back_clipboard(&self);
     /// Waits, answering the window's messages meanwhile.
     fn wait(&self, duration: Duration);
 }
@@ -191,6 +201,8 @@ pub enum Stop {
     MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
+    /// The clipboard couldn't be opened for a paste.
+    ClipboardBusy,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
     ResultDiffers,
@@ -235,15 +247,56 @@ pub fn carry_out(
     });
     shown.unwrap_or(Err(Stop::ScreenDiffers))?;
 
+    if fix.paste {
+        if !screen.take_clipboard() {
+            return Err(Stop::ClipboardBusy);
+        }
+        let pasted = paste(screen, fix, tail, any_case);
+        screen.put_back_clipboard();
+        return pasted;
+    }
     if !screen.switch_keyboard(fix.keyboard, SWITCH_WAIT) {
         return Err(Stop::NotSwitched);
     }
-    // Checked right before sending. Shift alone, held for the next word's capital, is waited out:
-    // the keys typed meanwhile go out with the fix. Ctrl, Alt or Win is the user doing something
-    // else (a shortcut, Alt+Shift, the Start menu), which lets the fix go. The app must still
-    // have the new keyboard, and not be in menu mode: a quick Alt tap leaves no modifier to see.
-    // What was typed since is taken last, which leaves only the send itself for a key to slip in
-    // before.
+    let sent = ready_to_send(screen, fix, tail)?;
+    let erase = replace.erase() + sent.shown.chars().count();
+    if !screen.send(erase, &replace.keys, &sent.keys, fix.keyboard) {
+        return Err(Stop::SendFailed);
+    }
+    shows_after(screen, replace, &sent, tail, any_case)
+}
+
+/// Pasting, for apps that drop keys Miftah sends (ADR 0008): no switch first. One `SendInput`
+/// carries the Backspaces and Ctrl+V, with the new word and the keys typed since, read on its
+/// keyboard, on the clipboard; the app switches keyboard once it has read the paste. Keys typed
+/// before then come out on the old keyboard, and the screen check leaves that word as it shows.
+fn paste(
+    screen: &impl Screen,
+    fix: &Fix,
+    tail: &dyn Fn() -> Option<Tail>,
+    any_case: bool,
+) -> Result<Sent, Stop> {
+    let replace = &fix.replace;
+    let sent = ready_to_send(screen, fix, tail)?;
+    let erase = replace.erase() + sent.shown.chars().count();
+    let text = format!("{}{}", replace.text, sent.retyped);
+    if !screen.paste(erase, &text, fix.keyboard) {
+        return Err(Stop::SendFailed);
+    }
+    shows_after(screen, replace, &sent, tail, any_case)
+}
+
+/// Checked right before sending. Shift alone, held for the next word's capital, is waited out:
+/// the keys typed meanwhile go out with the fix. Ctrl, Alt or Win is the user doing something
+/// else (a shortcut, Alt+Shift, the Start menu), which lets the fix go. A replayed fix needs the
+/// app still on the new keyboard. Neither may go to an app in menu mode: a quick Alt tap leaves
+/// no modifier to see. What was typed since is taken last, which leaves only the send itself for
+/// a key to slip in before.
+fn ready_to_send(
+    screen: &impl Screen,
+    fix: &Fix,
+    tail: &dyn Fn() -> Option<Tail>,
+) -> Result<Tail, Stop> {
     let released = wait_for(screen, || {
         let held = screen.modifiers();
         if held.ctrl || held.alt || held.win {
@@ -255,22 +308,25 @@ pub fn carry_out(
     if screen.windows() != fix.windows {
         return Err(Stop::WindowChanged);
     }
-    if screen.keyboard() != fix.keyboard {
+    if !fix.paste && screen.keyboard() != fix.keyboard {
         return Err(Stop::NotSwitched);
     }
     if screen.menu_open() {
         return Err(Stop::MenuOpen);
     }
-    let Some(sent) = tail() else {
-        return Err(Stop::KeyPressed);
-    };
-    let erase = replace.erase() + sent.shown.chars().count();
-    if !screen.send(erase, &replace.keys, &sent.keys, fix.keyboard) {
-        return Err(Stop::SendFailed);
-    }
-    // Checked after: the new word, and the keys typed again, show at a word start. Once more is
-    // typed, the screen can't show just that any more; it all went out in one batch before the
-    // new keys, so the fix stands.
+    tail().ok_or(Stop::KeyPressed)
+}
+
+/// Checked after: the new word, and the keys typed again, show at a word start. Once more is
+/// typed, the screen can't show just that any more; it all went out in one batch before the new
+/// keys, so the fix stands.
+fn shows_after(
+    screen: &impl Screen,
+    replace: &Replace,
+    sent: &Tail,
+    tail: &dyn Fn() -> Option<Tail>,
+    any_case: bool,
+) -> Result<Sent, Stop> {
     let after = format!("{}{}", replace.text, sent.retyped);
     let after_len = after.chars().count() + 1;
     wait_for(screen, || {
@@ -493,15 +549,11 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
             else {
                 return;
             };
-            // Apps that drop keys Miftah sends get no fix yet (FR-8.5 pastes there).
-            if platform::paste_app_in_front() {
-                engine.reset();
-                return;
-            }
             let fix = Fix {
                 keyboard: cache.pair[replace.layout],
                 windows: key.windows,
                 caps_lock_pause: cache.caps_lock_pause,
+                paste: platform::paste_app_in_front(),
                 replace,
             };
             drop(engine);
@@ -565,10 +617,6 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
     let Some(layouts) = &cache.layouts else {
         return false;
     };
-    // Apps that drop keys Miftah sends get no fix yet (FR-8.5 pastes there).
-    if platform::paste_app_in_front() {
-        return false;
-    }
     let replace = decide(&state, &cache, layouts, |context| {
         lock(&state.auto.engine).shortcut(context)
     });
@@ -579,6 +627,7 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
         keyboard: cache.pair[replace.layout],
         windows: *lock(&state.auto.shortcut_windows),
         caps_lock_pause: false,
+        paste: platform::paste_app_in_front(),
         replace,
     };
     run_fix(app, screen, &fix);
@@ -831,6 +880,12 @@ mod tests {
         caps: Option<bool>,
         /// Backspaces, keys, keys typed again after the space, keyboard.
         sent: RefCell<Vec<(usize, usize, usize, isize)>>,
+        /// Whether the clipboard can be taken, was taken, and was put back.
+        clipboard: bool,
+        taken: Cell<bool>,
+        put_back: Cell<bool>,
+        /// Backspaces, the text pasted, keyboard.
+        pasted: RefCell<Vec<(usize, String, isize)>>,
     }
 
     impl Fake {
@@ -846,11 +901,15 @@ mod tests {
                 menu: false,
                 caps: Some(false),
                 sent: RefCell::new(Vec::new()),
+                clipboard: true,
+                taken: Cell::new(false),
+                put_back: Cell::new(false),
+                pasted: RefCell::new(Vec::new()),
             }
         }
 
         fn nothing_sent(&self) -> bool {
-            self.sent.borrow().is_empty()
+            self.sent.borrow().is_empty() && self.pasted.borrow().is_empty()
         }
     }
 
@@ -899,6 +958,19 @@ mod tests {
                 .push((erase, keys.len(), tail.len(), keyboard));
             true
         }
+        fn take_clipboard(&self) -> bool {
+            self.taken.set(self.clipboard);
+            self.clipboard
+        }
+        fn paste(&self, erase: usize, text: &str, keyboard: isize) -> bool {
+            self.pasted
+                .borrow_mut()
+                .push((erase, text.to_owned(), keyboard));
+            true
+        }
+        fn put_back_clipboard(&self) {
+            self.put_back.set(true);
+        }
         fn wait(&self, _duration: Duration) {}
     }
 
@@ -916,7 +988,89 @@ mod tests {
             keyboard: ARABIC,
             windows: (1, 2),
             caps_lock_pause: true,
+            paste: false,
         }
+    }
+
+    fn paste_fix() -> Fix {
+        Fix {
+            paste: true,
+            ..fix()
+        }
+    }
+
+    #[test]
+    fn s48_a_fix_in_a_paste_app_is_pasted_then_the_clipboard_put_back() {
+        // No switch before a paste: the app switches once it has read it.
+        let screen = Fake {
+            switches: false,
+            keyboard_after: US,
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Ok(Sent::Shown)
+        );
+        assert_eq!(*screen.pasted.borrow(), [(6, "مرحبا ".to_owned(), ARABIC)]);
+        assert!(screen.sent.borrow().is_empty(), "no keys replayed");
+        assert!(screen.put_back.get());
+    }
+
+    #[test]
+    fn s48_keys_typed_on_go_into_the_paste() {
+        let screen = Fake {
+            before: RefCell::new(vec!["x lvpfh l".to_owned()]),
+            after: "x مرحبا مر".to_owned(),
+            ..Fake::new()
+        };
+        let tail = || {
+            Some(Tail {
+                keys: vec![L; 2],
+                shown: "lv".to_owned(),
+                retyped: "مر".to_owned(),
+            })
+        };
+        assert_eq!(carry_out(&screen, &paste_fix(), &tail), Ok(Sent::Shown));
+        assert_eq!(
+            *screen.pasted.borrow(),
+            [(8, "مرحبا مر".to_owned(), ARABIC)]
+        );
+    }
+
+    #[test]
+    fn s48_a_paste_stopped_by_a_check_puts_the_clipboard_back() {
+        let screen = Fake {
+            windows_after: (3, 4),
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Err(Stop::WindowChanged)
+        );
+        assert!(screen.nothing_sent());
+        assert!(screen.put_back.get());
+    }
+
+    #[test]
+    fn s48_the_clipboard_is_taken_only_once_the_word_shows() {
+        let screen = Fake::new();
+        *screen.before.borrow_mut() = vec!["x Lvpfh. ".to_owned()];
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Err(Stop::ScreenDiffers)
+        );
+        assert!(!screen.taken.get());
+
+        let screen = Fake {
+            clipboard: false,
+            ..Fake::new()
+        };
+        assert_eq!(
+            carry_out(&screen, &paste_fix(), &|| Some(Tail::default())),
+            Err(Stop::ClipboardBusy)
+        );
+        assert!(screen.nothing_sent());
+        assert!(!screen.put_back.get(), "nothing taken, nothing to put back");
     }
 
     #[test]
