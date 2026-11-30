@@ -404,6 +404,7 @@ mod tests {
         assert_eq!(list.rank("بيتك"), None, "the word needs four letters");
         assert_eq!(list.rank("حلالكتاب"), None, "two words aren't pieces");
         assert_eq!(list.rank("مدرست"), None, "ت changes only before a piece");
+        assert_eq!(list.rank("بمدرست"), None, "before a piece after the word");
     }
 
     #[test]
@@ -416,10 +417,28 @@ mod tests {
     fn s41_pieces_go_only_around_a_common_word() {
         let mut normalization = arabic().normalization;
         normalization.pieces.within = 2;
-        let list = words(&normalization, &["كتاب", "مدرسة", "حلال"]);
-        assert_eq!(list.rank("كتابك"), Some(3));
-        assert_eq!(list.rank("مدرستك"), Some(3), "the changed letter too");
+        let list = words(&normalization, &["كتاب", "مدرسة", "حلال", "جامعة"]);
+        assert_eq!(list.rank("كتابك"), Some(4));
+        assert_eq!(list.rank("مدرستك"), Some(4), "with a changed letter");
         assert_eq!(list.rank("حلالك"), None, "حلال ranks past the first 2");
+        assert_eq!(list.rank("جامعتك"), None, "with a changed letter too");
+        normalization.pieces.within = 0;
+        let anywhere = words(&normalization, &["كتاب", "مدرسة", "حلال", "جامعة"]);
+        assert_eq!(anywhere.rank("حلالك"), Some(4), "0 is anywhere");
+    }
+
+    #[test]
+    fn s40_the_shipped_arabic_pack_knows_words_by_their_pieces() {
+        let arabic = shipped_arabic();
+        let past_the_list = Some(150_000);
+        assert_eq!(arabic.rank("حلالك"), past_the_list, "حلال + ك");
+        assert_eq!(arabic.rank("بجامعتكم"), past_the_list, "ب + جامعة + كم");
+        assert_eq!(
+            arabic.rank("مردودك"),
+            None,
+            "مردود ranks past the first 50,000"
+        );
+        assert_eq!(arabic.rank("سفخي"), None, "stod typed on US is no word");
     }
 
     #[test]

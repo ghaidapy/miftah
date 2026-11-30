@@ -103,8 +103,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S40 Clear a line with Backspace, then type `lvpfh` + Space: it's fixed. Backspace into a word
       (`hello`, Backspace, then `lvpfh`): left alone, as it's glued to `hell`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
-- [ ] S41 `gunk;` stays, though its Arabic reading is `لعين` + `ك`; the typos `stod`, `sukn`,
-      `drwn` and `afrid` stay
+- [ ] S41 `thigh;` stays, though its Arabic reading is `ف` + `أهلا` + `ك`; the typos `stod`, `sukn`,
+      `drwn` and `afrid` stay. Known cost (ADR 0011): `shuld` becomes `ساعمي`
 - [ ] S41 English with punctuation around it stays: `of.`, `hi,`, `yes;`, `don't`, `` `if ``; and
       initials: `J. K. Rowling`, `George W. Bush`, `H. G. Wells`; on the Arabic keyboard, `م/ أحمد`
 - [ ] S40 In VS Code, which closes brackets and quotes as you type: on the English keyboard,
