@@ -89,13 +89,18 @@ lost Shift (`queen`) is counted as a failure above.
 - **Pasting, for apps known to drop sent keystrokes:** a data list (`data/paste-apps.json`),
   starting with Windows 11 Notepad, matched by its edit control (`RichEditD2DPT`) or package.
   Unlike replaying, there's no switch before sending:
-  1. The new word is offered on the clipboard as manual conversion offers it (ADR 0003). While an
-     earlier paste is still being put back, the fix is skipped.
-  2. The check right before sending (above). If it fails, the clipboard is put back.
-  3. One `SendInput` carries the Backspaces and Ctrl+V; the keyboard switches once the app has
-     read the paste (ADR 0007).
+  1. The user's clipboard is kept to put back. If the clipboard can't be opened, the fix is
+     skipped.
+  2. The check right before sending (above), without the keyboard switch. If it fails, the
+     clipboard is put back.
+  3. The new word is offered on the clipboard as manual conversion offers it (ADR 0003), and one
+     `SendInput` carries the Backspaces and Ctrl+V. Unlike the shortcut's paste, it doesn't wait
+     for keys to be let go first: the check has seen to the modifiers, and a key typed meanwhile
+     would land before the Backspaces. The keyboard switches once the app has read the paste
+     (ADR 0007), and the clipboard goes back once it has taken it. Keys typed before the switch
+     come out on the old keyboard; the screen check leaves that word as it shows (FR-8.5).
 - **The result is checked:** Miftah re-reads the text before the cursor until it ends with the new
-  word at a word start, for up to 250 ms, counted from when the paste was read for listed apps
+  word at a word start, for up to 250 ms, counted from when the paste was taken for listed apps
   (Latin compared as above). If it doesn't, it stops for that word: the engine drops it, and the
   word can be selected and converted with the shortcut. Once the user types on, the check ends:
   the fix went out in one batch ahead of their keys.
