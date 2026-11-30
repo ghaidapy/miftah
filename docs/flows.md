@@ -253,7 +253,7 @@ flowchart TD
   FAR -->|yes| SC
   C1 -->|no| SC{"other is only letters of its own script, not starting with a haraka nor holding a tatweel? (A. would read as ز, ADR 0010)"}
   SC -->|no| KEEP
-  SC -->|yes| C2{"other is a known word? A form the pack doesn't hold counts when it's pieces around a listed word (pghg; typed for حلالك, حلال + ك), ranked just past the list (ADR 0011)"}
+  SC -->|yes| C2{"other is a known word? A form the pack doesn't hold counts when it's pieces around a listed word of 4 letters or more among the 50,000 most common (pghg; typed for حلالك, حلال + ك), ranked just past the list (ADR 0011)"}
   C2 -->|no| KEEP
   C2 -->|yes| MK{"A mark past the first character, in typed or other?"}
   MK -->|yes| KEEP
