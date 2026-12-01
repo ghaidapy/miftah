@@ -1123,6 +1123,12 @@ mod tests {
             &arabic.iter().map(String::as_str).collect::<Vec<_>>(),
         );
         assert_eq!(decide(&setup, [&english, &arabic], "thigh;", 0), None);
+        // فاهلاك is still a word: with thigh unknown, thigh; is fixed to it.
+        let unknown = pack(ENGLISH_PACK, &["the"]);
+        assert_eq!(
+            decide(&setup, [&unknown, &arabic], "thigh;", 0).as_deref(),
+            Some("فاهلاك ")
+        );
     }
 
     #[test]
