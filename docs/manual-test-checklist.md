@@ -64,6 +64,13 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 - [ ] S48 Auto mode in Windows 11 Notepad: `lvpfh` + Space is pasted as `مرحبا`, the keyboard
       switches to Arabic after it, the clipboard is put back, and Win+V history doesn't show it
+- [ ] S48 Copy some text first, then let a fix happen in Notepad: Ctrl+V still pastes your text.
+      The same with an image and with a range of Excel cells: they come back (Excel's may take
+      a moment). Known: a Ctrl+V within a third of a second of the fix pastes the fix
+- [ ] S48 In Notepad, the shortcut right after a fix undoes it by a paste too: `lvpfh` comes back
+      and My words lists it; pressed again, `مرحبا` again
+- [ ] S48 In Notepad, type `lvpfh` + Space and the next word at full speed: the fix is pasted
+      with what you typed meanwhile, or that word is left as it shows; nothing else is deleted
 - [ ] S49 Auto mode in Word: a wrong word at the start of a sentence (capitalized by AutoCorrect)
       is still fixed; a word the app changed otherwise is left alone
 - [ ] Auto mode in apps the FR-8.2 test didn't cover: Chrome, Teams, VS Code, Firefox, Gmail or
@@ -80,8 +87,7 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected
-- [ ] Auto mode in Windows 11 Notepad: words are left as typed until FR-8.5; the shortcut still
-      converts a selection
+- [ ] Auto mode in Windows 11 Notepad: the shortcut still converts a selection
 - [ ] Auto mode: Caps Lock on, a click mid-word, or Alt+Shift mid-word: the word is left as typed
 - [ ] S40 where a word starts: the first word in an Edge and a Chrome text field, the first word of
       a Word document and of a Word table cell, and a word mid-line in Word and Outlook are fixed
