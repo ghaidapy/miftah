@@ -203,7 +203,8 @@ pub enum Stop {
     MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
-    /// The clipboard couldn't be opened for a paste.
+    /// The clipboard couldn't be opened for a paste, or no longer held it at the last check (a
+    /// clipboard tool replaced it).
     ClipboardBusy,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
@@ -975,10 +976,9 @@ mod tests {
         Partly,
         /// The clipboard can't be set, or no longer holds the paste.
         NotSet,
-        /// Once the clipboard is set, Shift or Ctrl is down, another window is in front, or a
-        /// menu is open.
-        ShiftDown,
-        CtrlDown,
+        /// Once the clipboard is set, these keys are down, another window is in front, or a menu
+        /// is open.
+        Held(Modifiers),
         WindowMoves,
         MenuOpens,
         /// A bug panics in it.
@@ -1047,11 +1047,14 @@ mod tests {
         fn modifiers(&self) -> Modifiers {
             let left = self.shift.get();
             self.shift.set(left.saturating_sub(1));
+            let now = match self.paste_goes {
+                PasteGoes::Held(held) if self.offering.get() => held,
+                _ => Modifiers::default(),
+            };
             Modifiers {
-                shift: left > 0 || self.once_set(PasteGoes::ShiftDown),
-                ctrl: self.ctrl_after.is_some_and(|after| left <= after)
-                    || self.once_set(PasteGoes::CtrlDown),
-                ..Modifiers::default()
+                shift: left > 0 || now.shift,
+                ctrl: self.ctrl_after.is_some_and(|after| left <= after) || now.ctrl,
+                ..now
             }
         }
         fn keyboard(&self) -> isize {
@@ -1225,10 +1228,28 @@ mod tests {
 
     #[test]
     fn s49_anything_else_once_the_clipboard_is_set_stops_the_paste() {
+        let held = Modifiers::default();
         for (goes, stop) in [
             // No waiting once the clipboard is set: even Shift lets it go.
-            (PasteGoes::ShiftDown, Stop::ModifierDown),
-            (PasteGoes::CtrlDown, Stop::ModifierDown),
+            (
+                PasteGoes::Held(Modifiers {
+                    shift: true,
+                    ..held
+                }),
+                Stop::ModifierDown,
+            ),
+            (
+                PasteGoes::Held(Modifiers { ctrl: true, ..held }),
+                Stop::ModifierDown,
+            ),
+            (
+                PasteGoes::Held(Modifiers { alt: true, ..held }),
+                Stop::ModifierDown,
+            ),
+            (
+                PasteGoes::Held(Modifiers { win: true, ..held }),
+                Stop::ModifierDown,
+            ),
             (PasteGoes::WindowMoves, Stop::WindowChanged),
             (PasteGoes::MenuOpens, Stop::MenuOpen),
             (PasteGoes::NotSet, Stop::ClipboardBusy),
@@ -1249,30 +1270,39 @@ mod tests {
 
     #[test]
     fn s39_with_caps_lock_on_a_paste_comes_out_as_the_keys_type() {
-        // With the pause off: hello typed on Arabic with Caps Lock on would replay as HELLO.
-        let screen = Fake {
-            before: RefCell::new(vec!["x اثممخ ".to_owned()]),
-            after: "x HELLO ".to_owned(),
-            caps: Some(true),
-            ..Fake::new()
-        };
-        let fix = Fix {
-            replace: Replace {
-                expect: "اثممخ ".to_owned(),
-                layout: 0,
-                text: "hello ".to_owned(),
-                ..fix().replace
-            },
-            keyboard: US,
-            caps_lock_pause: false,
-            paste: true,
-            ..fix()
-        };
-        assert_eq!(
-            carry_out(&screen, &fix, &|| Some(Tail::default())),
-            Ok(Sent::Shown)
-        );
-        assert_eq!(*screen.pasted.borrow(), [(6, "HELLO ".to_owned(), US)]);
+        // With the pause off: hello typed on Arabic with Caps Lock on would replay as HELLO, and
+        // Hello (Shift for its capital, أ) as hELLO. Off, or unknown, it goes as it is.
+        for (caps, typed, text, pasted) in [
+            (Some(true), "اثممخ ", "hello ", "HELLO "),
+            (Some(true), "أثممخ ", "Hello ", "hELLO "),
+            (Some(false), "اثممخ ", "hello ", "hello "),
+            (None, "اثممخ ", "hello ", "hello "),
+        ] {
+            let screen = Fake {
+                before: RefCell::new(vec![format!("x {typed}")]),
+                after: format!("x {pasted}"),
+                caps,
+                ..Fake::new()
+            };
+            let fix = Fix {
+                replace: Replace {
+                    expect: typed.to_owned(),
+                    layout: 0,
+                    text: text.to_owned(),
+                    ..fix().replace
+                },
+                keyboard: US,
+                caps_lock_pause: false,
+                paste: true,
+                ..fix()
+            };
+            assert_eq!(
+                carry_out(&screen, &fix, &|| Some(Tail::default())),
+                Ok(Sent::Shown),
+                "{text} with Caps Lock {caps:?}"
+            );
+            assert_eq!(*screen.pasted.borrow(), [(6, pasted.to_owned(), US)]);
+        }
     }
 
     #[test]

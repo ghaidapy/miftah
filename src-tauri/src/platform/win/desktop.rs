@@ -875,6 +875,46 @@ fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
     }
 }
 
+/// Whether the clipboard still holds Miftah's paste. With Miftah's window (`offered` is `Some`),
+/// while its offer stands: only something emptying the clipboard ends it, and an app reading it
+/// doesn't. Without, while nothing changed the clipboard since Miftah set it.
+fn paste_still_ours(offered: Option<bool>, unchanged: impl FnOnce() -> bool) -> bool {
+    offered.unwrap_or_else(unchanged)
+}
+
+/// A keyboard input's key, and whether it lets go of it.
+fn read_key(input: &INPUT) -> (VIRTUAL_KEY, bool) {
+    // SAFETY: Miftah sends only keyboard input.
+    let typed = unsafe { input.Anonymous.ki };
+    (typed.wVk, typed.dwFlags.0 & KEYEVENTF_KEYUP.0 != 0)
+}
+
+/// Whether `sent` pressed `key`.
+fn went_down(sent: &[INPUT], key: VIRTUAL_KEY) -> bool {
+    sent.iter().any(|input| read_key(input) == (key, false))
+}
+
+/// The key-ups in `rest` for keys that `sent` left down, in order: what lets go of a batch
+/// Windows took only part of.
+fn releases(sent: &[INPUT], rest: &[INPUT]) -> Vec<INPUT> {
+    let mut down = Vec::new();
+    for input in sent {
+        match read_key(input) {
+            (key, false) => down.push(key),
+            (key, true) => down.retain(|held| *held != key),
+        }
+    }
+    let mut release = Vec::new();
+    for input in rest {
+        let (key, up) = read_key(input);
+        if let Some(at) = down.iter().position(|held| up && *held == key) {
+            down.remove(at);
+            release.push(*input);
+        }
+    }
+    release
+}
+
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
     send_count(inputs) == inputs.len()
@@ -1031,12 +1071,8 @@ impl Screen for WinDesktop {
             // they can't pass for the paste.
             delayed::pump();
             // A clipboard tool may have replaced the paste meanwhile: Ctrl+V would paste its text.
-            let still_ours = if self.owner.is_some() {
-                delayed::offered()
-            } else {
-                sequence() == self.own_sequence.get()
-            };
-            if !still_ours || !ready() {
+            let offered = self.owner.as_ref().map(|_| delayed::offered());
+            if !paste_still_ours(offered, || sequence() == self.own_sequence.get()) || !ready() {
                 return false;
             }
             let taken = send_count(&inputs);
@@ -1044,12 +1080,15 @@ impl Screen for WinDesktop {
                 pasted.set(Pasted::Sent);
                 return true;
             }
+            // Windows takes all or none in practice. Keys it left down are let go. Once V went
+            // down the app pastes: wait for its read as for a whole paste, so the keyboard switches
+            // and the clipboard goes back only after it.
             pasted.set(Pasted::Partly);
-            // Windows takes all or none in practice; never leave Ctrl down, the batch's last key.
-            if taken > 0 {
-                send(&inputs[inputs.len() - 1..]);
+            let release = releases(&inputs[..taken], &inputs[taken..]);
+            if !release.is_empty() {
+                send(&release);
             }
-            false
+            went_down(&inputs[..taken], VK_V)
         });
         pasted.get()
     }
@@ -1108,5 +1147,37 @@ mod tests {
         assert!(!should_restore(false, false, own, current("ORIGINAL")));
         assert!(!should_restore(false, false, own, || None));
         assert!(!should_restore(false, false, None, current("مرحبا")));
+    }
+
+    #[test]
+    fn s48_a_paste_goes_only_while_the_clipboard_holds_it() {
+        // With Miftah's window, its offer alone tells.
+        assert!(paste_still_ours(Some(true), || unreachable!()));
+        assert!(!paste_still_ours(Some(false), || unreachable!()));
+        // Without, whether anything changed the clipboard since.
+        assert!(paste_still_ours(None, || true));
+        assert!(!paste_still_ours(None, || false));
+    }
+
+    #[test]
+    fn s49_a_paste_windows_took_in_part_lets_go_of_every_key_left_down() {
+        // Backspace down, up, down, up; Ctrl down; V down, up; Ctrl up.
+        let batch = with_ctrl(2, VK_V);
+        let keys = |inputs: &[INPUT]| inputs.iter().map(read_key).collect::<Vec<_>>();
+        let up = |key: VIRTUAL_KEY| (key, true);
+        // Cut after a Backspace went down: it alone, as Ctrl never went down.
+        assert_eq!(keys(&releases(&batch[..3], &batch[3..])), [up(VK_BACK)]);
+        assert!(!went_down(&batch[..3], VK_V));
+        // Cut after V went down: V, then Ctrl, and the app pastes.
+        assert_eq!(
+            keys(&releases(&batch[..6], &batch[6..])),
+            [up(VK_V), up(VK_CONTROL)]
+        );
+        assert!(went_down(&batch[..6], VK_V));
+        // Cut after V went up: Ctrl alone.
+        assert_eq!(keys(&releases(&batch[..7], &batch[7..])), [up(VK_CONTROL)]);
+        // Nothing taken, or all of it: nothing left down.
+        assert!(releases(&[], &batch).is_empty());
+        assert!(releases(&batch, &[]).is_empty());
     }
 }
