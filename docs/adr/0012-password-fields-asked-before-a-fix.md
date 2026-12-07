@@ -45,15 +45,16 @@ stopped fix.
 ## Consequences
 
 - Password fields are found wherever UI Automation marks them: standard Windows edit controls,
-  WinUI and WPF apps, and, as expected, Edge, Chrome and Firefox (Chromium marks its protected
-  fields, and Firefox's come through Windows' accessibility proxy); the checklist tries all three.
+  WinUI and WPF apps. Edge, Chrome and Firefox are expected to as well (Chromium marks its
+  protected fields, and Firefox's come through Windows' accessibility proxy); the checklist tries
+  all three. A site's show-password button makes the field a plain one, which is then fixed as any.
   A field an app draws itself, or a password prompt in a terminal, may go unmarked. There the
   screen check still applies, and it fails wherever the field shows dots, or nothing, instead of
   what was typed, as password prompts do.
 - Keys typed in a password field still reach the engine, as for any field, and stay in its memory
-  until the word ends. They're never written anywhere, and no fix of them goes out.
+  until the next word or a reset. They're never written anywhere, and no fix of them goes out.
 - With the pause turned off, a fix in a password field goes out only where the app shows the
   field's text to UI Automation, which most don't, so it rarely happens.
-- A fix costs one more UI Automation question: a few milliseconds, or up to UI Automation's 1 s
-  timeout in an app that hangs, where the screen check would wait too. It's asked once, not
-  retried: a momentary failure skips that one fix.
+- A fix costs one more UI Automation question: a few milliseconds, or a second or two in an app
+  that hangs, until UI Automation's timeouts end it, where the screen check would wait too. It's
+  asked once, not retried: a momentary failure skips that one fix.
