@@ -45,9 +45,10 @@ stopped fix.
 ## Consequences
 
 - Password fields are found wherever UI Automation marks them: standard Windows edit controls,
-  WinUI and WPF apps. Edge, Chrome and Firefox are expected to as well (Chromium marks its
-  protected fields, and Firefox's come through Windows' accessibility proxy); the checklist tries
-  all three. A site's show-password button makes the field a plain one, which is then fixed as any.
+  WinUI and WPF apps. Edge's, Chrome's and Firefox's are expected to be marked too (Chromium marks
+  its protected fields, and Firefox's come through Windows' accessibility proxy); the checklist
+  tries all three. A site's show-password button makes the field a plain one, which is then fixed
+  as any.
   A field an app draws itself, or a password prompt in a terminal, may go unmarked. There the
   screen check still applies, and it fails wherever the field shows dots, or nothing, instead of
   what was typed, as password prompts do.
