@@ -10,8 +10,9 @@
 - **Auto mode (opt-in):** while Auto mode is on and Miftah is on, Miftah runs a keyboard and a
   mouse hook to follow the word being typed, and removes them when either is turned off. It keeps
   only the current and last word in memory, and never follows keys another program types (a
-  password manager's auto-type, for example). Pausing in password fields is planned before the
-  first release.
+  password manager's auto-type, for example). By default it changes nothing typed in a field its
+  app marks as a password field: before each fix it asks Windows about the focused field
+  (Convert → Pause in password fields; FR-9, ADR 0012).
 - Typed or selected text is **never written to disk, logged or sent anywhere**. The only file it
   writes about words is "My words", the list you add to yourself.
 - The only network request is the update check against GitHub Releases, which you can turn off.

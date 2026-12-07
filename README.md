@@ -15,7 +15,8 @@ and Miftah turns it into what you meant and switches your keyboard.
 
 - **Manual mode (default):** select text and press the shortcut. Miftah never watches your typing.
 - **Auto mode (opt-in):** fixes each mistyped word when you press Space, and pauses in password
-  fields.
+  fields wherever Windows marks them (standard fields, modern apps and the browsers; not fields an
+  app draws itself, nor terminal prompts).
 - **Your keyboard, verified:** Miftah reads your two layouts from Windows and shows them on a key
   template you can check and edit.
 - **Smart about لا:** ambiguous keys are resolved with English and Arabic word packs.

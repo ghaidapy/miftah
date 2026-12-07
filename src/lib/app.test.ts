@@ -14,7 +14,7 @@ const ipc = vi.hoisted(() => {
       defaultKeys: ["Ctrl", "Alt", "Space"],
     },
     paused: false,
-    auto: { enabled: false, shortest: 2, capsLockPause: true },
+    auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true },
   });
   return {
     loaded,
@@ -26,7 +26,12 @@ const ipc = vi.hoisted(() => {
     listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
     setAutoSettings: vi.fn(
-      async (auto: { enabled: boolean; shortest: number; capsLockPause: boolean }) => auto,
+      async (auto: {
+        enabled: boolean;
+        shortest: number;
+        capsLockPause: boolean;
+        passwordPause: boolean;
+      }) => auto,
     ),
   };
 });
@@ -140,6 +145,7 @@ describe("updateUi", () => {
       enabled: true,
       shortest: 2,
       capsLockPause: true,
+      passwordPause: true,
     });
     expect(app.auto.enabled).toBe(true);
     await setAuto({ enabled: false });
@@ -154,8 +160,22 @@ describe("updateUi", () => {
       enabled: false,
       shortest: 2,
       capsLockPause: false,
+      passwordPause: true,
     });
     expect(app.auto.capsLockPause).toBe(false);
+  });
+
+  it("s45_the_password_pause_is_on_by_default_and_turns_off", async () => {
+    await loadApp();
+    expect(app.auto.passwordPause).toBe(true);
+    await setAuto({ passwordPause: false });
+    expect(ipc.setAutoSettings).toHaveBeenLastCalledWith({
+      enabled: false,
+      shortest: 2,
+      capsLockPause: true,
+      passwordPause: false,
+    });
+    expect(app.auto.passwordPause).toBe(false);
   });
 
   it("a refused Auto mode choice shows the stored one again and says so", async () => {
@@ -186,7 +206,7 @@ describe("updateUi", () => {
     await vi.waitFor(() => expect(ipc.setAutoSettings).toHaveBeenCalledTimes(1));
     release();
     await Promise.all([first, second]);
-    const both = { enabled: true, shortest: 2, capsLockPause: false };
+    const both = { enabled: true, shortest: 2, capsLockPause: false, passwordPause: true };
     expect(ipc.setAutoSettings).toHaveBeenLastCalledWith(both);
     expect(app.auto).toEqual(both);
   });

@@ -142,6 +142,9 @@ pub struct AutoSettings {
     /// Leave words alone while Caps Lock is on (S39). Turned off, they're fixed as the keys
     /// typed them, small letters and all.
     pub caps_lock_pause: bool,
+    /// Never change what's typed in a password field (S45). Asked of UI Automation right before
+    /// a fix, before anything there is read (ADR 0012).
+    pub password_pause: bool,
 }
 
 impl Default for AutoSettings {
@@ -150,6 +153,7 @@ impl Default for AutoSettings {
             enabled: false,
             shortest: 2,
             caps_lock_pause: true,
+            password_pause: true,
         }
     }
 }
@@ -364,6 +368,29 @@ mod tests {
         assert!(
             settings.auto.caps_lock_pause,
             "Auto mode pauses with Caps Lock on"
+        );
+        assert!(
+            settings.auto.password_pause,
+            "a file without Auto mode settings pauses in password fields"
+        );
+    }
+
+    #[test]
+    fn s45_auto_settings_from_before_fr9_pause_in_password_fields() {
+        let dir = temp_dir();
+        fs::write(
+            dir.path().join(FILE_NAME),
+            r#"{ "version": 1, "auto": { "enabled": true, "shortest": 3, "capsLockPause": false } }"#,
+        )
+        .expect("write");
+        let (settings, outcome) = load(dir.path());
+        assert_eq!(outcome, LoadOutcome::Loaded);
+        assert!(settings.auto.enabled);
+        assert_eq!(settings.auto.shortest, 3);
+        assert!(!settings.auto.caps_lock_pause);
+        assert!(
+            settings.auto.password_pause,
+            "on, though Auto mode was set up"
         );
     }
 }

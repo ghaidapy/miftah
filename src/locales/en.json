@@ -171,6 +171,10 @@
     "capsLockPause": {
       "label": "Pause while Caps Lock is on",
       "description": "In Auto mode, words typed with Caps Lock on are left as typed. Turn this off to fix them anyway."
+    },
+    "passwordPause": {
+      "label": "Pause in password fields",
+      "description": "In Auto mode, nothing you type in a password field is changed."
     }
   },
   "general": {

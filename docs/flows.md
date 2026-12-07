@@ -211,16 +211,15 @@ it was Miftah's own shortcut, F9 finds the word there. The same shortcut again (
 with the same modifiers), held down, keeps it aside; any other key, click or shortcut drops it.
 The hook doesn't need to know which key combination Miftah's shortcut is.
 
-Not built yet: the password check comes with FR-9.
+Password fields aren't looked for here: a fix asks UI Automation about the focused field right
+before it goes out, before reading anything there (F8, S45, ADR 0012).
 
 ```mermaid
 flowchart TD
   K(["Key event from the hook"]) --> INJ{"Sent by a program?"}
   INJ -->|"by Miftah"| PASS(["Let it through"])
   INJ -->|"by another program (auto-type, an on-screen keyboard)"| RST
-  INJ -->|"no, typed"| PW{"Password field focused? (checked on focus change)"}
-  PW -->|yes| PASS
-  PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
+  INJ -->|"no, typed"| MOD{"Shift, Ctrl, Alt or Win?"}
   MOD -->|yes| TRK{"Alt let go, pressed with no Shift, Ctrl or Win held and no other key or click since? (a lone tap: menu mode, or Office's key tips, which menu mode doesn't show)"}
   TRK -->|yes| RST
   TRK -->|no| PASS
@@ -264,7 +263,9 @@ flowchart TD
   C2 -->|no| KEEP
   C2 -->|yes| MK{"A mark past the first character, in typed or other?"}
   MK -->|yes| KEEP
-  MK -->|no| CAPS{"Caps Lock on in the app, or can't be read, and Pause while Caps Lock is on? (S39)"}
+  MK -->|no| PWD{"On Miftah's worker, before anything there is read: Pause in password fields on, and UI Automation says the field with the focus is a password field, or can't tell? (S45, ADR 0012)"}
+  PWD -->|yes| RSET
+  PWD -->|no| CAPS{"Caps Lock on in the app, or can't be read, and Pause while Caps Lock is on? (S39)"}
   CAPS -->|yes| RSET
   CAPS -->|no| CHK{"On Miftah's worker, within 250 ms: the text before the cursor ends with typed + space at a word start, then the keys typed since (or the start of them)? Capitals past the first letter count unless Caps Lock is on; a typed ' may show curly (Word). Only the next word's keys came since?"}
   CHK -->|no| RSET(["Do nothing, drop that word (a word typed since is kept)"])
@@ -302,7 +303,7 @@ flowchart TD
   WAS -->|"auto-fixed"| UNDO["Restore what you typed, add it to My words, switch keyboard back"]
   WAS -->|"unchanged"| CONV["Convert it now, switch keyboard"]
   WAS -->|"by this shortcut"| FLIP["Flip back. An undone fix: My words holds the typed word whenever it shows"]
-  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), pasted in apps on the paste list, once the shortcut's keys are released, in the windows where it was pressed. Caps Lock doesn't pause it: it's your choice. My words changes only once the screen shows the result. Remember: changed by shortcut"]
+  UNDO --> T["Carried out on the worker with F8's checks and steps (ADR 0008), pasted in apps on the paste list, once the shortcut's keys are released, in the windows where it was pressed. Caps Lock doesn't pause it: it's your choice. A password field does, with the pause on (S45). My words changes only once the screen shows the result. Remember: changed by shortcut"]
   CONV --> T
   FLIP --> T
 ```
