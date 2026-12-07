@@ -280,11 +280,11 @@ flowchart TD
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP -->|"with the clipboard set: no Shift, Ctrl, Alt or Win down, the same windows, no menu, the same keys since, the paste still on the clipboard? If not"| BACK
-  FIXP -->|"Windows took only part of it: keys left down are let go, and once V went down the app's read is waited for"| UNSURE
+  FIXP -->|"Windows took only part of it: keys left down are let go; once V went down, the app's read is waited for and the keyboard switches"| UNSURE
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being taken, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
   AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
-  FIX -->|"Windows took only part of it"| UNSURE
+  FIX -->|"Windows took only part of it: keys left down are let go"| UNSURE
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]

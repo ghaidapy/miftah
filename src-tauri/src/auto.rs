@@ -206,8 +206,8 @@ pub enum Stop {
     MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
-    /// The clipboard couldn't be opened for a paste, or no longer held it at the last check (a
-    /// clipboard tool replaced it).
+    /// The clipboard couldn't be opened or set for a paste, or no longer held it at the last
+    /// check (a clipboard tool replaced it).
     ClipboardBusy,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.

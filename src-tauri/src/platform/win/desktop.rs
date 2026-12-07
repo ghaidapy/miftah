@@ -532,7 +532,8 @@ fn should_restore(
 }
 
 impl WinDesktop {
-    /// Ctrl plus a letter key, pressed and released, once no key is down any more.
+    /// Ctrl plus a letter key, pressed and released, once no key is down any more. `true` once the
+    /// letter went down: the app acts on the shortcut even if Windows took only part of it.
     fn send_shortcut(&self, letter: VIRTUAL_KEY) -> bool {
         // Checked again here: the user may press a key while the app copies, and Ctrl+Shift+V
         // means something else in many apps.
@@ -542,7 +543,9 @@ impl WinDesktop {
         // Reads that came before the keys (apps that read every new clipboard) are answered
         // first, so they can't pass for the paste.
         delayed::pump();
-        send(&with_ctrl(0, letter))
+        let inputs = with_ctrl(0, letter);
+        let taken = send_taking(&inputs);
+        went_down(&inputs[..taken], letter)
     }
 }
 
@@ -915,16 +918,24 @@ fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
     }
 }
 
-/// Whether the clipboard still holds Miftah's paste. With Miftah's window (`offered` is `Some`),
-/// while its offer stands: only something emptying the clipboard ends it, and an app reading it
-/// doesn't. Without, while nothing changed the clipboard since Miftah set it.
-fn paste_still_ours(offered: Option<bool>, unchanged: impl FnOnce() -> bool) -> bool {
-    offered.unwrap_or_else(unchanged)
+/// Whether the clipboard still holds Miftah's paste. With Miftah's window (`owned`), while its
+/// offer stands: only something emptying the clipboard ends it, and an app reading it doesn't.
+/// Without, while nothing changed the clipboard since Miftah set it: there's no offer to ask.
+fn paste_still_ours(
+    owned: bool,
+    offered: impl FnOnce() -> bool,
+    unchanged: impl FnOnce() -> bool,
+) -> bool {
+    if owned { offered() } else { unchanged() }
 }
 
 /// A keyboard input's key, and whether it lets go of it.
 fn read_key(input: &INPUT) -> (VIRTUAL_KEY, bool) {
-    // SAFETY: Miftah sends only keyboard input.
+    debug_assert_eq!(
+        input.r#type, INPUT_KEYBOARD,
+        "Miftah sends only keyboard input"
+    );
+    // SAFETY: Miftah sends only keyboard input, which `keyboard_input` fills in whole.
     let typed = unsafe { input.Anonymous.ki };
     (typed.wVk, typed.dwFlags.0 & KEYEVENTF_KEYUP.0 != 0)
 }
@@ -957,7 +968,21 @@ fn releases(sent: &[INPUT], rest: &[INPUT]) -> Vec<INPUT> {
 
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
-    send_count(inputs) == inputs.len()
+    send_taking(inputs) == inputs.len()
+}
+
+/// Sends input in one batch and returns how many inputs Windows took. Windows takes all or none
+/// in practice; if it ever takes only part, every key that part left down is let go, so no key
+/// stays held for the next fix or shortcut to wait out.
+fn send_taking(inputs: &[INPUT]) -> usize {
+    let taken = send_count(inputs);
+    if taken < inputs.len() {
+        let release = releases(&inputs[..taken], &inputs[taken..]);
+        if !release.is_empty() {
+            send_count(&release);
+        }
+    }
+    taken
 }
 
 /// Sends input in one batch; how many Windows took (fewer when it blocks some).
@@ -1111,23 +1136,20 @@ impl Screen for WinDesktop {
             // they can't pass for the paste.
             delayed::pump();
             // A clipboard tool may have replaced the paste meanwhile: Ctrl+V would paste its text.
-            let offered = self.owner.as_ref().map(|_| delayed::offered());
-            if !paste_still_ours(offered, || sequence() == self.own_sequence.get()) || !ready() {
+            let ours = paste_still_ours(self.owner.is_some(), delayed::offered, || {
+                sequence() == self.own_sequence.get()
+            });
+            if !ours || !ready() {
                 return false;
             }
-            let taken = send_count(&inputs);
+            let taken = send_taking(&inputs);
             if taken == inputs.len() {
                 pasted.set(Pasted::Sent);
                 return true;
             }
-            // Windows takes all or none in practice. Keys it left down are let go. Once V went
-            // down the app pastes: wait for its read as for a whole paste, so the keyboard switches
-            // and the clipboard goes back only after it.
+            // Keys left down were let go. Once V went down the app pastes: wait for its read as
+            // for a whole paste, so the keyboard switches and the clipboard goes back only after.
             pasted.set(Pasted::Partly);
-            let release = releases(&inputs[..taken], &inputs[taken..]);
-            if !release.is_empty() {
-                send(&release);
-            }
             went_down(&inputs[..taken], VK_V)
         });
         pasted.get()
@@ -1227,12 +1249,14 @@ mod tests {
 
     #[test]
     fn s48_a_paste_goes_only_while_the_clipboard_holds_it() {
-        // With Miftah's window, its offer alone tells.
-        assert!(paste_still_ours(Some(true), || unreachable!()));
-        assert!(!paste_still_ours(Some(false), || unreachable!()));
-        // Without, whether anything changed the clipboard since.
-        assert!(paste_still_ours(None, || true));
-        assert!(!paste_still_ours(None, || false));
+        // With Miftah's window, its offer alone tells: the clipboard changes as apps read it.
+        let changed = || unreachable!("the sequence isn't asked with Miftah's window");
+        assert!(paste_still_ours(true, || true, changed));
+        assert!(!paste_still_ours(true, || false, changed));
+        // Without, there's no offer to ask: whether anything changed the clipboard since.
+        let offer = || unreachable!("there's no offer without Miftah's window");
+        assert!(paste_still_ours(false, offer, || true));
+        assert!(!paste_still_ours(false, offer, || false));
     }
 
     #[test]
