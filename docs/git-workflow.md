@@ -90,7 +90,8 @@ unfinished work, so that work never leaks into `main`.
 7. **Release** _(automated in FR-12)_. release-please opens a version + changelog pull request on
    `main`. Merging it tags the release and triggers the installer build.
 
-Dependabot pull requests are the one exception: they target `main` directly and must pass CI.
+Dependabot pull requests are the one exception: they target `main` directly and must pass CI. One
+that needs code changes to pass is redone on a feature branch through the steps above, and closed.
 
 ## Guardrails
 
