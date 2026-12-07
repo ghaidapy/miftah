@@ -626,7 +626,7 @@ pub(super) fn held() -> Modifiers {
     }
 }
 
-fn is_down(key: VIRTUAL_KEY) -> bool {
+pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state < 0
@@ -755,7 +755,6 @@ fn read_global(memory: HGLOBAL) -> Option<Vec<u8>> {
     }
 }
 
-/// The clipboard's text, up to its terminating NUL.
 /// Whether an editor copied the whole line because nothing was selected. Visual Studio marks such
 /// a copy with formats of its own; VS Code with `isFromEmptySelection` in its editor data, which
 /// Chromium keeps in its web custom format. The clipboard must be open.

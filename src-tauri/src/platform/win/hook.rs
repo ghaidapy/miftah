@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_USER, WM_XBUTTONDOWN,
 };
 
-use super::desktop::{SENT_BY_MIFTAH, focus_window, held};
+use super::desktop::{SENT_BY_MIFTAH, focus_window, held, is_down};
 use crate::auto::{HookEvent, KeyEvent, KeyKind};
 
 /// What runs for every event, on the hook's thread.
@@ -43,18 +43,26 @@ struct AltTap {
 }
 
 impl AltTap {
-    /// A key going down or up; `true` when it ends a lone Alt tap. `others_held` is asked only
-    /// when Alt goes down, and only then matters.
-    fn key(&mut self, alt: bool, pressed: bool, others_held: impl FnOnce() -> bool) -> bool {
+    /// A key going down or up; `true` when it ends a lone Alt tap. Asked only on an Alt press:
+    /// `repeat`, whether Alt was down already (Windows' key state, which a low-level hook sees as
+    /// it was before this event), and `others_held`, whether Shift, Ctrl or Win is.
+    fn key(
+        &mut self,
+        alt: bool,
+        pressed: bool,
+        repeat: impl FnOnce() -> bool,
+        others_held: impl FnOnce() -> bool,
+    ) -> bool {
         match (alt, pressed) {
             (false, true) => {
                 self.alone = false;
                 false
             }
             (false, false) => false,
-            // Held down, Alt repeats: only its first press counts.
+            // Held down, Alt repeats: only its first press counts. Windows' key state tells a
+            // repeat, so a release the hook never saw (Ctrl+Alt+Del's) doesn't stick.
             (true, true) => {
-                if !self.down {
+                if !(self.down && repeat()) {
                     self.down = true;
                     self.alone = !others_held();
                 }
@@ -175,7 +183,8 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                 let held = held();
                 held.shift || held.ctrl || held.win
             };
-            if ALT_TAP.with_borrow_mut(|tap| tap.key(alt, pressed, others_held)) {
+            let repeat = || is_down(VK_MENU);
+            if ALT_TAP.with_borrow_mut(|tap| tap.key(alt, pressed, repeat, others_held)) {
                 dispatch(HookEvent::AltTapped);
             }
         }
@@ -234,11 +243,16 @@ fn key_event(info: &KBDLLHOOKSTRUCT) -> KeyEvent {
 mod tests {
     use super::AltTap;
 
-    /// Feeds keys as (Alt?, pressed?, other modifiers held when Alt goes down); `true` if the last
-    /// ended a lone tap.
+    /// Feeds keys as (Alt?, pressed?, other modifiers held when Alt goes down), with Windows' key
+    /// state for Alt following them; `true` if the last ended a lone tap.
     fn feed(tap: &mut AltTap, keys: &[(bool, bool, bool)]) -> bool {
+        let mut alt_down = false;
         keys.iter().fold(false, |_, &(alt, pressed, others)| {
-            tap.key(alt, pressed, || others)
+            let was_down = alt_down;
+            if alt {
+                alt_down = pressed;
+            }
+            tap.key(alt, pressed, || was_down, || others)
         })
     }
 
@@ -253,11 +267,27 @@ mod tests {
         assert!(feed(&mut tap, &[ALT_DOWN, ALT_UP]));
         // Held long enough to repeat: still a tap. Whether other keys are held is asked once.
         let mut tap = AltTap::default();
-        assert!(!tap.key(true, true, || false));
-        assert!(!tap.key(true, true, || unreachable!("asked again on a repeat")));
-        assert!(tap.key(true, false, || unreachable!()));
+        assert!(!tap.key(true, true, || unreachable!("a first press"), || false));
+        assert!(!tap.key(
+            true,
+            true,
+            || true,
+            || unreachable!("asked again on a repeat")
+        ));
+        assert!(tap.key(true, false, || unreachable!(), || unreachable!()));
         // A key typed after the tap, then another tap.
         assert!(feed(&mut tap, &[KEY_DOWN, KEY_UP, ALT_DOWN, ALT_UP]));
+    }
+
+    #[test]
+    fn s43_a_release_the_hook_never_saw_doesnt_stick() {
+        // Ctrl+Alt+Del: Alt goes down with Ctrl, and its release goes to the secure screen.
+        let mut tap = AltTap::default();
+        assert!(!tap.key(true, true, || unreachable!(), || true));
+        assert!(!tap.key(false, true, || unreachable!(), || unreachable!()));
+        // Alt pressed again: Windows says it was up, so it's a new press, and this one's alone.
+        assert!(!tap.key(true, true, || false, || false));
+        assert!(tap.key(true, false, || unreachable!(), || unreachable!()));
     }
 
     #[test]
@@ -273,10 +303,10 @@ mod tests {
             assert!(!feed(&mut AltTap::default(), keys), "{keys:?}");
         }
         let mut tap = AltTap::default();
-        tap.key(true, true, || false);
+        tap.key(true, true, || false, || false);
         tap.click();
-        assert!(!tap.key(true, false, || false), "Alt+click");
+        assert!(!tap.key(true, false, || true, || false), "Alt+click");
         // Let go without a press seen (the hook started meanwhile): no tap.
-        assert!(!AltTap::default().key(true, false, || false));
+        assert!(!AltTap::default().key(true, false, || true, || false));
     }
 }
