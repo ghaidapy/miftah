@@ -1,6 +1,7 @@
 // The Keyboard tab's data (FR-2): the two layouts Miftah converts between and what every key
 // types in them. Outside Tauri (UI work in a browser) a US + Arabic 101 sample stands in.
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isolate } from "./bidi";
 
 export type Layer = "normal" | "shift";
 
@@ -100,7 +101,12 @@ export function visibleRows(view: KeyboardView): number[][] {
   return view.rows.map((row) => row.filter((key) => !(key === ISO_KEY && isoIsDuplicate)));
 }
 
-/** "Arabic (Egypt) – Arabic (101)", with the language named in the interface's language. */
+/**
+ * "Arabic (Egypt) – Arabic (101)", with the language named in the interface's language. Windows'
+ * name keeps its own direction (S50): in Arabic, an English name keeps its closing bracket. The
+ * language part is already in the interface's language, so the label starts with a letter, which
+ * a select's type-ahead goes by.
+ */
 export function layoutLabel(layout: InstalledLayout, uiLang: string): string {
   let language = layout.locale;
   try {
@@ -108,5 +114,5 @@ export function layoutLabel(layout: InstalledLayout, uiLang: string): string {
   } catch {
     // Unknown tag: keep it as written.
   }
-  return `${language} – ${layout.name}`;
+  return `${language} – ${isolate(layout.name)}`;
 }

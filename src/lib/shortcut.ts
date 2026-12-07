@@ -1,5 +1,6 @@
 // How the conversion shortcut is written in the interface (FR-5.1), and how Home records a new
 // one from key presses (FR-6, F6).
+import { isolateLtr } from "./bidi";
 import { t } from "./i18n.svelte";
 
 /** A key's name in the current language (Space is مسافة in Arabic; Ctrl stays Ctrl). */
@@ -8,14 +9,8 @@ export const keyName = (key: string): string => {
   return name === `shortcut.keys.${key}` ? key : name;
 };
 
-// Unicode left-to-right isolate and its end: keeps "Ctrl+Alt+مسافة" in key order inside an
-// Arabic sentence, like <bdi> does in markup.
-const ISOLATE_LTR = String.fromCodePoint(0x2066);
-const END_ISOLATE = String.fromCodePoint(0x2069);
-
-/** The whole shortcut as text, for sentences: Ctrl+Alt+Space. */
-export const shortcutText = (keys: string[]): string =>
-  ISOLATE_LTR + keys.map(keyName).join("+") + END_ISOLATE;
+/** The whole shortcut as text, for sentences: Ctrl+Alt+Space, in key order in Arabic too. */
+export const shortcutText = (keys: string[]): string => isolateLtr(keys.map(keyName).join("+"));
 
 /** What a key press means while recording: Esc alone cancels, modifiers alone are only shown so
  * far, and any other key completes the shortcut. */
