@@ -291,7 +291,7 @@ impl Desktop for WinDesktop {
             let mut text = String::new();
             for index in 0..ranges.Length().unwrap_or(0) {
                 if let Ok(part) = ranges.GetElement(index).and_then(|range| range.GetText(-1)) {
-                    text.push_str(&part.to_string());
+                    text.push_str(&String::from_utf16_lossy(&part));
                 }
             }
             if text.is_empty() {
@@ -974,7 +974,7 @@ impl Screen for WinDesktop {
                     return None;
                 }
             }
-            Some(range.GetText(-1).ok()?.to_string())
+            Some(String::from_utf16_lossy(&range.GetText(-1).ok()?))
         }
     }
 
