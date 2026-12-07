@@ -31,9 +31,16 @@ export interface AutoSettings {
   shortest: number;
   /** Leave words typed with Caps Lock on as they are (S39). */
   capsLockPause: boolean;
+  /** Never change what's typed in a password field (S45). */
+  passwordPause: boolean;
 }
 
-let browserAuto: AutoSettings = { enabled: false, shortest: 2, capsLockPause: true };
+let browserAuto: AutoSettings = {
+  enabled: false,
+  shortest: 2,
+  capsLockPause: true,
+  passwordPause: true,
+};
 
 /** The conversion shortcut (FR-5.1, FR-6): its keys, whether Windows gave it to Miftah, and the
  * keys Reset brings back. */

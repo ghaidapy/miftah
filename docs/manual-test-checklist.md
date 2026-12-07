@@ -1,9 +1,9 @@
 # Manual test checklist
 
 Run before every release, on a clean Windows user profile with **US** and **Arabic (101)** keyboards.
-Test apps: Notepad, Word, Edge or Chrome, VS Code, Teams or WhatsApp Desktop. Do the interface items
-in English and Arabic, and in Light, Dark and a Windows contrast theme. Details for each ID are in
-[scenarios.md](scenarios.md).
+Test apps: Notepad, Word, Edge or Chrome, Firefox, VS Code, Teams or WhatsApp Desktop. Do the
+interface items in English and Arabic, and in Light, Dark and a Windows contrast theme. Details for
+each ID are in [scenarios.md](scenarios.md).
 
 ## A · Install and first run
 
@@ -89,7 +89,14 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
 - [ ] S43 In Word, type `hello` + Space, tap Alt alone so the key tips show, then press the
       shortcut: nothing is converted and no ribbon command runs
-- [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
+- [ ] S45 Password fields in Edge, Chrome, Firefox and Windows dialogs: Auto mode pauses. On a
+      sign-in page, on the English keyboard, type `lvpfh`, Space, `hello`, Space in the password
+      field, then press Ctrl+Alt+Space: the keyboard doesn't switch. Only then reveal it (Edge's
+      eye button; Firefox's right-click → Reveal Password; a site's own button makes it a plain
+      field): `lvpfh hello` as typed. Then `lvpfh` + Space in the user name is fixed, and the
+      keyboard switches to Arabic. Back on English (Win+Space), `hello`, Space and the shortcut in
+      Notepad give `اثممخ`. Back on English again, the same steps in a Windows password box, such
+      as a Wi-Fi network's
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected
 - [ ] Auto mode in Windows 11 Notepad: the shortcut still converts a selection

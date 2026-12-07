@@ -97,6 +97,9 @@ impl crate::auto::Screen for NoDesktop {
     fn caps_lock(&self) -> Option<bool> {
         None
     }
+    fn password_field(&self) -> Option<bool> {
+        None
+    }
     fn send(
         &self,
         _erase: usize,

@@ -37,7 +37,7 @@ export const app = $state({
   /** Miftah is turned off (FR-6.2), from Home or the tray. */
   paused: false,
   /** Auto mode (FR-8.3). */
-  auto: { enabled: false, shortest: 2, capsLockPause: true } as AutoSettings,
+  auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true } as AutoSettings,
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });

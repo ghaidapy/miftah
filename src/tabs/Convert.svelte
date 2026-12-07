@@ -118,6 +118,22 @@
   {/snippet}
 </SettingRow>
 
+<!-- Auto mode (S45): nothing typed in a password field is changed unless this is turned off. -->
+<SettingRow
+  label={t("convert.passwordPause.label")}
+  description={t("convert.passwordPause.description")}
+  labelId="password-pause"
+>
+  {#snippet control()}
+    <Switch
+      checked={app.auto.passwordPause}
+      labelledby="password-pause"
+      describedby="password-pause-description"
+      onchange={(on) => void setAuto({ passwordPause: on })}
+    />
+  {/snippet}
+</SettingRow>
+
 <style>
   select {
     min-inline-size: 80px;
