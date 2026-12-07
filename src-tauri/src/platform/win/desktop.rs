@@ -50,7 +50,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GUI_INMENUMODE, GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo,
     GetWindowThreadProcessId, PostMessageW, WM_INPUTLANGCHANGEREQUEST,
 };
-use windows::core::{Interface, PCWSTR, PWSTR, w};
+use windows::core::{BOOL, Interface, PCWSTR, PWSTR, w};
 
 use super::delayed::{self, Owner};
 use crate::auto::{Modifiers, Pasted, Screen};
@@ -1097,6 +1097,17 @@ impl Screen for WinDesktop {
             let on = GetKeyState(i32::from(VK_CAPITAL.0)) & 1 != 0;
             let _ = AttachThreadInput(own, app, false);
             Some(on)
+        }
+    }
+
+    /// UI Automation's own mark, which standard edit controls, modern Windows apps and the browsers
+    /// set. A field an app draws itself may go unmarked (ADR 0012).
+    fn password_field(&self) -> Option<bool> {
+        let automation = self.automation.as_ref()?;
+        // SAFETY: COM calls on this thread's apartment; every result is checked.
+        unsafe {
+            let element = automation.GetFocusedElement().ok()?;
+            element.CurrentIsPassword().ok().map(BOOL::as_bool)
         }
     }
 

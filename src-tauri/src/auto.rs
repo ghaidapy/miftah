@@ -143,14 +143,15 @@ fn shortcut_id(event: &KeyEvent) -> u32 {
 
 /// A fix to carry out: the engine's [`Replace`], the keyboard to type it on (Windows' handle),
 /// the window and focus window in front when Space was pressed, whether to leave it while Caps
-/// Lock is on (the setting, S39), and whether the app drops keys Miftah sends, so the fix is
-/// pasted (ADR 0008, S48).
+/// Lock is on (the setting, S39) or in a password field (the setting, S45), and whether the app
+/// drops keys Miftah sends, so the fix is pasted (ADR 0008, S48).
 #[derive(Debug, Clone)]
 pub struct Fix {
     pub replace: Replace,
     pub keyboard: isize,
     pub windows: (isize, isize),
     pub caps_lock_pause: bool,
+    pub password_pause: bool,
     pub paste: bool,
 }
 
@@ -173,6 +174,9 @@ pub trait Screen {
     fn menu_open(&self) -> bool;
     /// Whether Caps Lock is on for the app being typed in; `None` when that can't be read.
     fn caps_lock(&self) -> Option<bool>;
+    /// Whether the field with the keyboard focus is a password field, as UI Automation tells;
+    /// `None` when that can't be read.
+    fn password_field(&self) -> Option<bool>;
     /// One `SendInput`: `erase` Backspaces, then on `keyboard` (Shift for the Shift layer) `keys`,
     /// a space, and `tail`, the keys typed since (ADR 0009).
     fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool;
@@ -206,6 +210,9 @@ pub enum Stop {
     MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
+    /// The focus is in a password field (or that can't be told) and Auto mode pauses there
+    /// (S45).
+    PasswordField,
     /// The clipboard couldn't be opened or set for a paste, or no longer held it at the last
     /// check (a clipboard tool replaced it).
     ClipboardBusy,
@@ -242,6 +249,11 @@ pub fn carry_out(
     tail: &dyn Fn() -> Option<Tail>,
 ) -> Result<Sent, Stop> {
     let replace = &fix.replace;
+    // First, before anything on screen is read: nothing typed in a password field is touched
+    // (S45, ADR 0012).
+    if fix.password_pause && screen.password_field() != Some(false) {
+        return Err(Stop::PasswordField);
+    }
     // With Caps Lock on, capitals show where the keys typed small letters (S39).
     let caps_lock = screen.caps_lock();
     if fix.caps_lock_pause && caps_lock != Some(false) {
@@ -565,6 +577,7 @@ struct Cache {
     lexicons: [Option<usize>; 2],
     shortest: usize,
     caps_lock_pause: bool,
+    password_pause: bool,
 }
 
 impl Cache {
@@ -584,6 +597,7 @@ impl Cache {
             lexicons,
             shortest: usize::from(settings.auto.shortest),
             caps_lock_pause: settings.auto.caps_lock_pause,
+            password_pause: settings.auto.password_pause,
         }
     }
 }
@@ -633,6 +647,7 @@ fn on_event(app: &AppHandle, windows: &mut (isize, isize), event: HookEvent) {
                 keyboard: cache.pair[replace.layout],
                 windows: key.windows,
                 caps_lock_pause: cache.caps_lock_pause,
+                password_pause: cache.password_pause,
                 paste: platform::paste_app_in_front(),
                 replace,
             };
@@ -704,18 +719,32 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
         return false;
     };
     let windows = *lock(&state.auto.shortcut_windows);
-    let fix = shortcut_fix(replace, cache.pair, windows, platform::paste_app_in_front());
+    let fix = shortcut_fix(
+        replace,
+        cache.pair,
+        windows,
+        cache.password_pause,
+        platform::paste_app_in_front(),
+    );
     run_fix(app, screen, &fix);
     true
 }
 
 /// The shortcut's fix (F9): on the keyboard of the word's new language, checked against the
-/// windows where the shortcut was pressed, and never paused for Caps Lock.
-fn shortcut_fix(replace: Replace, pair: [isize; 2], windows: (isize, isize), paste: bool) -> Fix {
+/// windows where the shortcut was pressed, and never paused for Caps Lock. A password field is
+/// left alone even so, with the pause on (S45).
+fn shortcut_fix(
+    replace: Replace,
+    pair: [isize; 2],
+    windows: (isize, isize),
+    password_pause: bool,
+    paste: bool,
+) -> Fix {
     Fix {
         keyboard: pair[replace.layout],
         windows,
         caps_lock_pause: false,
+        password_pause,
         paste,
         replace,
     }
@@ -894,7 +923,7 @@ mod tests {
             ..fix().replace
         };
         for paste in [false, true] {
-            let fix = shortcut_fix(replace.clone(), [US, ARABIC], (7, 8), paste);
+            let fix = shortcut_fix(replace.clone(), [US, ARABIC], (7, 8), true, paste);
             assert_eq!(fix.keyboard, US, "the keyboard of the word's new language");
             assert_eq!(fix.windows, (7, 8), "where the shortcut was pressed");
             assert!(
@@ -909,11 +938,63 @@ mod tests {
             caps: Some(true),
             ..Fake::new()
         };
-        let fix = shortcut_fix(fix().replace, [US, ARABIC], (1, 2), false);
+        let fix = shortcut_fix(fix().replace, [US, ARABIC], (1, 2), true, false);
         assert_eq!(
             carry_out(&screen, &fix, &|| Some(Tail::default())),
             Ok(Sent::Shown)
         );
+    }
+
+    #[test]
+    fn s45_nothing_typed_in_a_password_field_is_touched() {
+        // A password field, or a focus UI Automation can't tell about: replayed or pasted.
+        for password in [Some(true), None] {
+            for fix in [fix(), paste_fix()] {
+                let screen = Fake {
+                    password,
+                    ..Fake::new()
+                };
+                assert_eq!(
+                    carry_out(&screen, &fix, &|| Some(Tail::default())),
+                    Err(Stop::PasswordField),
+                    "{password:?}, paste {}",
+                    fix.paste
+                );
+                assert!(!screen.read.get(), "nothing there is read");
+                assert!(!screen.taken.get(), "the clipboard isn't touched");
+                assert!(screen.nothing_sent());
+            }
+        }
+        // The shortcut's fix too, though Caps Lock doesn't pause it.
+        let screen = Fake {
+            password: Some(true),
+            ..Fake::new()
+        };
+        let fix = shortcut_fix(fix().replace, [US, ARABIC], (1, 2), true, false);
+        assert_eq!(
+            carry_out(&screen, &fix, &|| Some(Tail::default())),
+            Err(Stop::PasswordField)
+        );
+        assert!(screen.nothing_sent());
+    }
+
+    #[test]
+    fn s45_with_the_pause_off_a_password_field_is_fixed_as_any() {
+        for password in [Some(true), None] {
+            let screen = Fake {
+                password,
+                ..Fake::new()
+            };
+            let fix = Fix {
+                password_pause: false,
+                ..fix()
+            };
+            assert_eq!(
+                carry_out(&screen, &fix, &|| Some(Tail::default())),
+                Ok(Sent::Shown),
+                "{password:?}"
+            );
+        }
     }
 
     #[test]
@@ -1006,6 +1087,10 @@ mod tests {
         keyboard_after: isize,
         menu: bool,
         caps: Option<bool>,
+        /// Whether the focused field is a password field, as UI Automation tells.
+        password: Option<bool>,
+        /// Whether the text before the caret was read.
+        read: Cell<bool>,
         /// Backspaces, keys, keys typed again after the space, keyboard.
         sent: RefCell<Vec<(usize, usize, usize, isize)>>,
         /// Whether the clipboard can be taken, was taken, and was put back.
@@ -1055,6 +1140,8 @@ mod tests {
                 keyboard_after: ARABIC,
                 menu: false,
                 caps: Some(false),
+                password: Some(false),
+                read: Cell::new(false),
                 sent: RefCell::new(Vec::new()),
                 clipboard: true,
                 taken: Cell::new(false),
@@ -1072,6 +1159,7 @@ mod tests {
 
     impl Screen for Fake {
         fn before_caret(&self, chars: usize) -> Option<String> {
+            self.read.set(true);
             let text = if self.nothing_sent() {
                 let mut before = self.before.borrow_mut();
                 if before.len() > 1 {
@@ -1116,6 +1204,9 @@ mod tests {
         }
         fn caps_lock(&self) -> Option<bool> {
             self.caps
+        }
+        fn password_field(&self) -> Option<bool> {
+            self.password
         }
         fn send(&self, erase: usize, keys: &[Key], tail: &[Key], keyboard: isize) -> bool {
             self.sent
@@ -1171,6 +1262,7 @@ mod tests {
             keyboard: ARABIC,
             windows: (1, 2),
             caps_lock_pause: true,
+            password_pause: true,
             paste: false,
         }
     }
