@@ -111,7 +111,7 @@ flowchart TD
   UIA -->|"failed (hung app)"| FAIL["Message: couldn't replace the text"] --> NOP
   UIA -->|"empty selection"| EMPTY
   UIA -->|"not supported by this app"| CB["Save clipboard, send Ctrl+C, wait for the copy (max 300 ms)"]
-  CB --> CBT{"Got text?"}
+  CB --> CBT{"Got text, and not a whole line that VS Code or Visual Studio copied with nothing selected (they mark it)?"}
   CBT -->|yes| CORE
   CBT -->|no| EMPTY{"Auto mode with a last word?"}
   EMPTY -->|yes| F9[["Put your clipboard back if it was used, then F9 Undo or convert the last word"]]

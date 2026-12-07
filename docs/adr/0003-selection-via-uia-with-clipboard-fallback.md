@@ -76,9 +76,12 @@ Windows clipboard history.
   original doesn't appear twice. When the markers are set doesn't matter: nothing else can open
   the clipboard while Miftah holds it, and watchers hear of the change when it's closed.
 - Apps that copy the whole current line when nothing is selected (some code editors) and also
-  lack UI Automation text support would have that line pasted back converted. Most apps,
-  including those editors, report their selection through UI Automation, so this only affects
-  the fallback.
+  lack UI Automation text support would have that line pasted back converted. VS Code and Visual
+  Studio mark such a copy, so it counts as nothing selected (S20, FR-8.6): VS Code with
+  `isFromEmptySelection` in its editor data, which Chromium keeps in its web custom format,
+  and Visual Studio with `MSDEVLineSelect`. An editor that copies the line without a mark
+  still has it converted. Most apps report their selection through UI Automation, so this only
+  affects the fallback.
 
 ## Consequences
 

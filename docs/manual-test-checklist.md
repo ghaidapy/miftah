@@ -32,6 +32,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S19 Converting twice returns the original text (with Convert numbers on, numbers return in
       the keyboard's digits)
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
+- [ ] S20 In VS Code, with the cursor in a line and nothing selected, press the shortcut: the line
+      isn't converted or pasted. In Auto mode, the last word is undone or converted instead. The
+      same in Visual Studio
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
 - [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one
       Ctrl+Z undoes it, the clipboard still holds what you copied before, nothing new in Win+V
