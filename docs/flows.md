@@ -270,14 +270,14 @@ flowchart TD
   OFFER -->|"it can't be opened"| RSET
   OFFER --> REP{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard?"}
   REP -->|no| BACK(["Put the clipboard back, do nothing, drop that word"])
-  REP -->|yes| FIXP["One SendInput: Backspaces for typed + space + the keys typed since, and Ctrl+V, with other + space + those keys read on the new keyboard on the clipboard. Switch keyboard once the app has read it; your clipboard goes back once it has taken it. Keys typed before the switch come out on the old keyboard, and the screen check leaves that word as it shows"]
+  REP -->|yes| FIXP["other + space + those keys read on the new keyboard go on the clipboard (with Caps Lock on, as the keys type them then). After the last check, one SendInput: Backspaces for typed + space + the keys typed since, and Ctrl+V. Switch keyboard once the app has read it. Your clipboard goes back once the app has taken it and the result is checked, or as soon as the fix stops. Keys typed before the switch come out on the old keyboard, and the screen check leaves that word as it shows"]
   PA -->|no| SWK{"App switched to the other keyboard within 200 ms?"}
   SWK -->|no| RSET
   SWK -->|yes| RE{"Right before sending: Shift alone waited out (Ctrl, Alt or Win stops it), same window and focus, the app still on the new keyboard and not in menu mode (Alt tapped), and last, only the next word's keys since, none of a length that depends on the keyboard (b: لا)?"}
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP -->|"with the clipboard set: no Shift, Ctrl, Alt or Win down, the same windows, no menu, the same keys since, the paste still on the clipboard? If not"| BACK
-  FIXP -->|"Windows took only part of it"| UNSURE
+  FIXP -->|"Windows took only part of it: keys left down are let go, and once V went down the app's read is waited for"| UNSURE
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being taken, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
   AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
