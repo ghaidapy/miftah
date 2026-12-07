@@ -15,6 +15,12 @@ most, whatever language Windows lists the keyboard under.
     - `letters`: the letters words are made of. Anything else that isn't a letter (punctuation,
       digits) splits a word into parts, and every part must be known. A letter outside this set
       makes the text unknown.
+    - `pieces` (optional): what the language writes joined to a word, so a form the list doesn't
+      hold is still known when it's pieces around a listed word (ADR 0011). `before` and `after`
+      list the pieces as typed; `shortest` is the fewest letters the word between them may have;
+      `within` is how far down the list that word may rank (0 for anywhere); `changes` maps a
+      last letter that changes before a piece after it to the letter it is alone (`ت` to `ة`,
+      as in `مدرستك`). Such a form ranks just past every listed word.
 
     Characters are single characters or ranges such as `"a-z"`. Invisible marks are written as
     JSON escapes (a backslash, `u` and the code point, as in the Arabic manifest) so they stay
