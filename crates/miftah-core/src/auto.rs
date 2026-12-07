@@ -1517,6 +1517,24 @@ mod tests {
     }
 
     #[test]
+    fn s42_a_second_press_while_the_undo_is_on_its_way_does_nothing() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        let undo = press_shortcut(&mut engine, &setup.context()).expect("undo");
+        assert_eq!(undo.remember.as_deref(), Some("lvpfh"));
+        // Pressed again before the undo showed: its key drops the word, so My words can't be
+        // changed twice over.
+        assert_eq!(press_shortcut(&mut engine, &setup.context()), None);
+        assert_eq!(
+            engine.tail(undo.word, &setup.layouts),
+            None,
+            "the undo is let go"
+        );
+    }
+
+    #[test]
     fn s42_undoing_a_lam_alef_word_counts_what_is_shown() {
         let setup = Setup::new();
         let mut engine = Engine::new();

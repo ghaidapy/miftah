@@ -323,7 +323,7 @@ stateDiagram-v2
   Typing --> AfterWord: Space, kept
   Typing --> AfterFix: Space, auto-fixed
   AfterWord --> Empty: a shortcut's key (the word is set aside for Miftah's shortcut)
-  AfterFix --> Empty: a shortcut's key (set aside once the fix went out; before, the fix is let go)
+  AfterFix --> Empty: a shortcut's key (set aside once the fix showed; while it's on its way, the word is dropped, and the fix is let go if not yet sent, or stays, unconfirmed, if sent)
   Toggled --> Empty: a shortcut's key (set aside)
   Empty --> Toggled: Miftah's shortcut right after its key set the word aside: convert, undo + My words, or flip back
   AfterWord --> Typing: key
@@ -350,10 +350,14 @@ stateDiagram-v2
 A fix carries the exact text it expects before the cursor (the word and its space); the app
 checks it on screen before deleting anything, and does nothing if it differs. Undoing a fix puts
 the word you typed in My words; flipping back takes it out, and it goes back in whenever the typed
-word shows again. A word the shortcut changed keeps that choice when you edit it after a Backspace:
-Space doesn't fix it back. The engine works with the keys pressed, so a fix or an undo types exactly what
-those keys type on the other keyboard (FR-8.1). Following is a word typed while the last word's fix
-is on its way: the fix deletes its keys and types them again on its own keyboard (ADR 0009).
+word shows again. My words changes only once the screen shows the result: if you type on before it
+does, the change goes out with your keys, unconfirmed, and My words stays as it was. So, rarely, a
+word you undid is fixed again next time, or a word you flipped back stays in My words. Pressing the
+shortcut again while its change is on its way does nothing: its key drops the word. A word the
+shortcut changed keeps that choice when you edit it after a Backspace: Space doesn't fix it back.
+The engine works with the keys pressed, so a fix or an undo types exactly what those keys type on
+the other keyboard (FR-8.1). Following is a word typed while the last word's fix is on its way:
+the fix deletes its keys and types them again on its own keyboard (ADR 0009).
 
 ## F10 Language and theme
 
