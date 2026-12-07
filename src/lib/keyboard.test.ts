@@ -29,13 +29,14 @@ describe("displayText", () => {
 });
 
 describe("layoutLabel", () => {
-  it("s50_names_the_language_then_the_layout_each_in_its_own_direction", () => {
+  it("s50_names_the_language_then_the_layout_in_its_own_direction", () => {
     const layout = { id: "00000401:0c01", name: "Arabic (101)", locale: "ar-EG" };
-    expect(layoutLabel(layout, "en")).toBe(
-      `${isolate("Arabic (Egypt)")} – ${isolate("Arabic (101)")}`,
-    );
-    // In Arabic, Windows' English name keeps its closing bracket.
-    expect(layoutLabel(layout, "ar")).toMatch(/– \u2068Arabic \(101\)\u2069$/);
+    expect(layoutLabel(layout, "en")).toBe(`Arabic (Egypt) – ${isolate("Arabic (101)")}`);
+    // In Arabic, Windows' English name keeps its closing bracket, and the label still starts with
+    // a letter, which a select's type-ahead goes by (S55).
+    const arabic = layoutLabel(layout, "ar");
+    expect(arabic.endsWith(` – ${isolate("Arabic (101)")}`)).toBe(true);
+    expect(arabic.startsWith("العربية")).toBe(true);
   });
 });
 

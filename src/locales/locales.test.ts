@@ -40,12 +40,19 @@ describe("locales (S57)", () => {
         .replace(/<script[\s\S]*?<\/script>/g, "")
         .replace(/<style[\s\S]*?<\/style>/g, "")
         .replace(/<!--[\s\S]*?-->/g, "");
-      const shown = markup.match(/(?:aria-label|title|placeholder|alt)="[^"{]*[A-Za-z][^"]*"/g);
+      // An attribute shown or read aloud, written out in either quotes (not `subtitle=` and the
+      // like, nor `aria-labelledby`, which names an element).
+      const shown = markup.match(
+        /(?<![\w-])(?:aria-label|aria-description|title|placeholder|alt|label)=(?:"[^"{]*\p{L}[^"]*"|'[^'{]*\p{L}[^']*')/gu,
+      );
       expect(shown, file).toBeNull();
       // Expressions nest (`{t(`notice.${kind}`)}`): take the innermost out until none are left.
       let outside = markup;
       while (/\{[^{}]*\}/.test(outside)) outside = outside.replace(/\{[^{}]*\}/g, "");
-      const text = outside.replace(/<[^>]*>/g, "").match(/[A-Za-z؀-ۿ]+/g);
+      const text = outside
+        .replace(/<[^>]*>/g, "")
+        .replace(/&#?\w+;/g, "") // entities, such as &nbsp;
+        .match(/\p{L}+/gu);
       expect(text, file).toBeNull();
     }
   });
