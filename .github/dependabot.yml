@@ -32,6 +32,9 @@ updates:
       # With the npm Tauri packages, by hand (see above).
       - dependency-name: "tauri*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Kept on the version Tauri uses, so one copy ships; move it when Tauri does.
+      - dependency-name: windows
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     commit-message:
       prefix: build
 
