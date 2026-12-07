@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isolate } from "./bidi";
 import { formatNumber, resolveLanguage, t } from "./i18n.svelte";
 
 describe("resolveLanguage", () => {
@@ -22,8 +23,17 @@ describe("t", () => {
   });
 
   it("fills placeholders and leaves unknown ones visible", () => {
-    expect(t("general.about.version", { version: "0.1.0" })).toBe("Version 0.1.0");
+    expect(t("general.about.version", { version: "0.1.0" })).toBe(`Version ${isolate("0.1.0")}`);
     expect(t("general.about.version")).toBe("Version {version}");
+  });
+
+  it("s50_a_filled_value_keeps_its_own_direction", () => {
+    // An English error in an Arabic sentence, or an Arabic word in an English one, keeps its
+    // brackets and full stop where they belong: each value is isolated.
+    const reason = "Access is denied. (os error 5)";
+    expect(t("notice.saveFailed", { reason }).endsWith(isolate(reason))).toBe(true);
+    expect(t("myWords.added", { word: "مفتاح." })).toContain(isolate("مفتاح."));
+    expect(isolate("Arabic (101)")).toBe("⁨Arabic (101)⁩");
   });
 
   it("falls back to the key for missing strings", () => {

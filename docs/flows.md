@@ -369,7 +369,7 @@ flowchart TD
   LQ -->|System| SYS["Windows display language: Arabic if ar, else English"]
   LQ -->|"English or العربية"| PICK["Use that language"]
   SYS --> APPLY
-  PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings and digits, update tray menu"]
+  PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings and digits, update tray menu. A name or message filled into a sentence keeps its own direction (Arabic (101) its brackets)"]
   APPLY --> TQ{"Windows contrast theme on?"}
   TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color"]
   TQ -->|no| TH{"Theme setting"}
