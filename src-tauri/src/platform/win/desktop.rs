@@ -21,7 +21,8 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
-    GetClipboardSequenceNumber, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
@@ -343,8 +344,16 @@ impl Desktop for WinDesktop {
             }
             seen = now;
         }
-        let text = read_text();
+        let (text, line) = match ClipboardOpen::within(OPEN_WAIT, None) {
+            Some(_open) => (open_clipboard_text(), copied_a_line()),
+            None => (None, false),
+        };
         self.mark_changed(text.clone());
+        // With nothing selected, VS Code and Visual Studio copy the whole line: nothing was
+        // selected to convert (S20).
+        if line {
+            return None;
+        }
         text
     }
 
@@ -523,7 +532,8 @@ fn should_restore(
 }
 
 impl WinDesktop {
-    /// Ctrl plus a letter key, pressed and released, once no key is down any more.
+    /// Ctrl plus a letter key, pressed and released, once no key is down any more. `true` once the
+    /// letter went down: the app acts on the shortcut even if Windows took only part of it.
     fn send_shortcut(&self, letter: VIRTUAL_KEY) -> bool {
         // Checked again here: the user may press a key while the app copies, and Ctrl+Shift+V
         // means something else in many apps.
@@ -533,7 +543,9 @@ impl WinDesktop {
         // Reads that came before the keys (apps that read every new clipboard) are answered
         // first, so they can't pass for the paste.
         delayed::pump();
-        send(&with_ctrl(0, letter))
+        let inputs = with_ctrl(0, letter);
+        let taken = send_taking(&inputs);
+        went_down(&inputs[..taken], letter)
     }
 }
 
@@ -614,7 +626,7 @@ pub(super) fn held() -> Modifiers {
     }
 }
 
-fn is_down(key: VIRTUAL_KEY) -> bool {
+pub(super) fn is_down(key: VIRTUAL_KEY) -> bool {
     // SAFETY: plain query. The high bit (a negative value) means the key is down now.
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state < 0
@@ -743,10 +755,40 @@ fn read_global(memory: HGLOBAL) -> Option<Vec<u8>> {
     }
 }
 
-/// The clipboard's text, up to its terminating NUL.
-fn read_text() -> Option<String> {
-    let _open = ClipboardOpen::within(OPEN_WAIT, None)?;
-    open_clipboard_text()
+/// Whether an editor copied the whole line because nothing was selected. Visual Studio marks such
+/// a copy with formats of its own; VS Code with `isFromEmptySelection` in its editor data, which
+/// Chromium keeps in its web custom format. The clipboard must be open.
+fn copied_a_line() -> bool {
+    // SAFETY: constant, null-terminated names.
+    let format = |name: PCWSTR| unsafe { RegisterClipboardFormatW(name) };
+    let marked = [
+        w!("MSDEVLineSelect"),
+        w!("VisualStudioEditorOperationsLineCutCopyClipboardTag"),
+    ]
+    .into_iter()
+    .map(format)
+    // SAFETY: plain query on the open clipboard.
+    .any(|format| format != 0 && unsafe { IsClipboardFormatAvailable(format) }.is_ok());
+    if marked {
+        return true;
+    }
+    let web = format(w!("Chromium Web Custom MIME Data Format"));
+    if web == 0 {
+        return false;
+    }
+    // SAFETY: the clipboard is open.
+    let Ok(handle) = (unsafe { GetClipboardData(web) }) else {
+        return false;
+    };
+    read_global(HGLOBAL(handle.0)).is_some_and(|bytes| says_empty_selection(&bytes))
+}
+
+/// Whether Chromium's web custom data holds VS Code's editor data for a copy made with nothing
+/// selected. Its strings are UTF-16, each starting at an offset a multiple of four.
+fn says_empty_selection(bytes: &[u8]) -> bool {
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let units: Vec<u16> = pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
+    String::from_utf16_lossy(&units).contains("\"isFromEmptySelection\":true")
 }
 
 /// The text on the clipboard, which the caller has open.
@@ -875,16 +917,24 @@ fn type_key(inputs: &mut Vec<INPUT>, key: Key, layout: HKL) {
     }
 }
 
-/// Whether the clipboard still holds Miftah's paste. With Miftah's window (`offered` is `Some`),
-/// while its offer stands: only something emptying the clipboard ends it, and an app reading it
-/// doesn't. Without, while nothing changed the clipboard since Miftah set it.
-fn paste_still_ours(offered: Option<bool>, unchanged: impl FnOnce() -> bool) -> bool {
-    offered.unwrap_or_else(unchanged)
+/// Whether the clipboard still holds Miftah's paste. With Miftah's window (`owned`), while its
+/// offer stands: only something emptying the clipboard ends it, and an app reading it doesn't.
+/// Without, while nothing changed the clipboard since Miftah set it: there's no offer to ask.
+fn paste_still_ours(
+    owned: bool,
+    offered: impl FnOnce() -> bool,
+    unchanged: impl FnOnce() -> bool,
+) -> bool {
+    if owned { offered() } else { unchanged() }
 }
 
 /// A keyboard input's key, and whether it lets go of it.
 fn read_key(input: &INPUT) -> (VIRTUAL_KEY, bool) {
-    // SAFETY: Miftah sends only keyboard input.
+    debug_assert_eq!(
+        input.r#type, INPUT_KEYBOARD,
+        "Miftah sends only keyboard input"
+    );
+    // SAFETY: Miftah sends only keyboard input, which `keyboard_input` fills in whole.
     let typed = unsafe { input.Anonymous.ki };
     (typed.wVk, typed.dwFlags.0 & KEYEVENTF_KEYUP.0 != 0)
 }
@@ -917,7 +967,21 @@ fn releases(sent: &[INPUT], rest: &[INPUT]) -> Vec<INPUT> {
 
 /// Sends input in one batch, so nothing the user types can land in between.
 fn send(inputs: &[INPUT]) -> bool {
-    send_count(inputs) == inputs.len()
+    send_taking(inputs) == inputs.len()
+}
+
+/// Sends input in one batch and returns how many inputs Windows took. Windows takes all or none
+/// in practice; if it ever takes only part, every key that part left down is let go, so no key
+/// stays held for the next fix or shortcut to wait out.
+fn send_taking(inputs: &[INPUT]) -> usize {
+    let taken = send_count(inputs);
+    if taken < inputs.len() {
+        let release = releases(&inputs[..taken], &inputs[taken..]);
+        if !release.is_empty() {
+            send_count(&release);
+        }
+    }
+    taken
 }
 
 /// Sends input in one batch; how many Windows took (fewer when it blocks some).
@@ -1071,23 +1135,20 @@ impl Screen for WinDesktop {
             // they can't pass for the paste.
             delayed::pump();
             // A clipboard tool may have replaced the paste meanwhile: Ctrl+V would paste its text.
-            let offered = self.owner.as_ref().map(|_| delayed::offered());
-            if !paste_still_ours(offered, || sequence() == self.own_sequence.get()) || !ready() {
+            let ours = paste_still_ours(self.owner.is_some(), delayed::offered, || {
+                sequence() == self.own_sequence.get()
+            });
+            if !ours || !ready() {
                 return false;
             }
-            let taken = send_count(&inputs);
+            let taken = send_taking(&inputs);
             if taken == inputs.len() {
                 pasted.set(Pasted::Sent);
                 return true;
             }
-            // Windows takes all or none in practice. Keys it left down are let go. Once V went
-            // down the app pastes: wait for its read as for a whole paste, so the keyboard switches
-            // and the clipboard goes back only after it.
+            // Keys left down were let go. Once V went down the app pastes: wait for its read as
+            // for a whole paste, so the keyboard switches and the clipboard goes back only after.
             pasted.set(Pasted::Partly);
-            let release = releases(&inputs[..taken], &inputs[taken..]);
-            if !release.is_empty() {
-                send(&release);
-            }
             went_down(&inputs[..taken], VK_V)
         });
         pasted.get()
@@ -1150,13 +1211,51 @@ mod tests {
     }
 
     #[test]
+    fn s20_a_line_vs_code_copied_with_nothing_selected_is_told_apart() {
+        // Chromium's web custom data: its size, the number of entries, then each type and its
+        // data as a UTF-16 string with its length, padded to four bytes.
+        let custom = |entries: &[(&str, &str)]| {
+            let mut body = u32::try_from(entries.len())
+                .expect("few")
+                .to_le_bytes()
+                .to_vec();
+            for text in entries.iter().flat_map(|&(kind, data)| [kind, data]) {
+                let units: Vec<u16> = text.encode_utf16().collect();
+                body.extend(u32::try_from(units.len()).expect("short").to_le_bytes());
+                body.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
+                body.resize(body.len().next_multiple_of(4), 0);
+            }
+            let mut bytes = u32::try_from(body.len())
+                .expect("small")
+                .to_le_bytes()
+                .to_vec();
+            bytes.extend(body);
+            bytes
+        };
+        let editor_data = |empty: bool| {
+            format!(
+                r#"{{"version":1,"isFromEmptySelection":{empty},"multicursorText":null,"mode":"plaintext"}}"#
+            )
+        };
+        let line = custom(&[("vscode-editor-data", &editor_data(true))]);
+        assert!(says_empty_selection(&line));
+        let selected = custom(&[("vscode-editor-data", &editor_data(false))]);
+        assert!(!says_empty_selection(&selected));
+        let other = custom(&[("text/x-other", "isFromEmptySelection")]);
+        assert!(!says_empty_selection(&other));
+        assert!(!says_empty_selection(&[]));
+    }
+
+    #[test]
     fn s48_a_paste_goes_only_while_the_clipboard_holds_it() {
-        // With Miftah's window, its offer alone tells.
-        assert!(paste_still_ours(Some(true), || unreachable!()));
-        assert!(!paste_still_ours(Some(false), || unreachable!()));
-        // Without, whether anything changed the clipboard since.
-        assert!(paste_still_ours(None, || true));
-        assert!(!paste_still_ours(None, || false));
+        // With Miftah's window, its offer alone tells: the clipboard changes as apps read it.
+        let changed = || unreachable!("the sequence isn't asked with Miftah's window");
+        assert!(paste_still_ours(true, || true, changed));
+        assert!(!paste_still_ours(true, || false, changed));
+        // Without, there's no offer to ask: whether anything changed the clipboard since.
+        let offer = || unreachable!("there's no offer without Miftah's window");
+        assert!(paste_still_ours(false, offer, || true));
+        assert!(!paste_still_ours(false, offer, || false));
     }
 
     #[test]

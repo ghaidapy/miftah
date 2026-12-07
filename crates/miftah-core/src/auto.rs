@@ -237,8 +237,8 @@ impl Engine {
         self.state = State::Skip;
     }
 
-    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc or an
-    /// arrow key (S43, S44). Nothing is fixed, and nothing is undone later.
+    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc, an
+    /// arrow key or a lone Alt tap (S43, S44). Nothing is fixed, and nothing is undone later.
     pub fn reset(&mut self) {
         self.state = State::Empty;
         self.aside = None;
@@ -1514,6 +1514,24 @@ mod tests {
         engine.shortcut_key(SHORTCUT);
         assert_eq!(engine.tail(fix.word, &setup.layouts), None);
         assert_eq!(engine.shortcut(&setup.context()), None, "nothing set aside");
+    }
+
+    #[test]
+    fn s42_a_second_press_while_the_undo_is_on_its_way_does_nothing() {
+        let setup = Setup::new();
+        let mut engine = Engine::new();
+        let fix = setup.type_word(&mut engine, "lvpfh", 0).expect("fixed");
+        engine.done(fix.word);
+        let undo = press_shortcut(&mut engine, &setup.context()).expect("undo");
+        assert_eq!(undo.remember.as_deref(), Some("lvpfh"));
+        // Pressed again before the undo showed: its key drops the word, so My words can't be
+        // changed twice over.
+        assert_eq!(press_shortcut(&mut engine, &setup.context()), None);
+        assert_eq!(
+            engine.tail(undo.word, &setup.layouts),
+            None,
+            "the undo is let go"
+        );
     }
 
     #[test]
