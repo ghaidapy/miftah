@@ -27,8 +27,8 @@ and Miftah turns it into what you meant and switches your keyboard.
 ## Development
 
 Requirements: Windows 11 or Windows 10 version 1607 or later, [Node.js](https://nodejs.org)
-22.22.2+ or 24.15+ (not 25), [Rust](https://rustup.rs) (stable, MSVC), Visual Studio Build Tools
-with the C++ workload, and WebView2 (built into Windows 11).
+22.22.2+ or 24.15+ (not 23 or 25), [Rust](https://rustup.rs) (stable, MSVC), Visual Studio Build
+Tools with the C++ workload, and WebView2 (built into Windows 11).
 
 ```sh
 npm install          # also installs the git hooks

@@ -221,7 +221,7 @@ flowchart TD
   INJ -->|"no, typed"| PW{"Password field focused? (checked on focus change)"}
   PW -->|yes| PASS
   PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
-  MOD -->|yes| TRK{"Alt let go with no other key, modifier or click since it went down? (a lone tap: menu mode, or Office's key tips, which menu mode doesn't show)"}
+  MOD -->|yes| TRK{"Alt let go, pressed with no Shift, Ctrl or Win held and no other key or click since? (a lone tap: menu mode, or Office's key tips, which menu mode doesn't show)"}
   TRK -->|yes| RST
   TRK -->|no| PASS
   MOD -->|no| UP{"Key released?"}
@@ -310,8 +310,9 @@ flowchart TD
 ## Auto engine states
 
 The exact spec `miftah-core::auto` implements. A reset is a mouse click, a window change, a
-navigation key, Enter, Tab, Esc, a lone Alt tap, or another shortcut. Leaving Auto mode removes the hook entirely.
-Skip means the engine can't be sure what's on screen, so it fixes nothing until the next word.
+navigation key, Enter, Tab, Esc, a lone Alt tap, or another shortcut. Leaving Auto mode removes
+the hook entirely. Skip means the engine can't be sure what's on screen, so it fixes nothing until
+the next word.
 
 ```mermaid
 stateDiagram-v2
