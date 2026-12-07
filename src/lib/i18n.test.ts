@@ -33,7 +33,8 @@ describe("t", () => {
     const reason = "Access is denied. (os error 5)";
     expect(t("notice.saveFailed", { reason }).endsWith(isolate(reason))).toBe(true);
     expect(t("myWords.added", { word: "مفتاح." })).toContain(isolate("مفتاح."));
-    expect(isolate("Arabic (101)")).toBe("⁨Arabic (101)⁩");
+    const [fsi, pdi] = [0x2068, 0x2069].map((point) => String.fromCodePoint(point));
+    expect(isolate("Arabic (101)")).toBe(`${fsi}Arabic (101)${pdi}`);
   });
 
   it("falls back to the key for missing strings", () => {

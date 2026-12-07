@@ -102,8 +102,10 @@ export function visibleRows(view: KeyboardView): number[][] {
 }
 
 /**
- * "Arabic (Egypt) – Arabic (101)", with the language named in the interface's language. Each part
- * keeps its own direction (S50): in Arabic, Windows' English name keeps its closing bracket.
+ * "Arabic (Egypt) – Arabic (101)", with the language named in the interface's language. Windows'
+ * name keeps its own direction (S50): in Arabic, an English name keeps its closing bracket. The
+ * language part is already in the interface's language, so the label starts with a letter, which
+ * a select's type-ahead goes by.
  */
 export function layoutLabel(layout: InstalledLayout, uiLang: string): string {
   let language = layout.locale;
@@ -112,5 +114,5 @@ export function layoutLabel(layout: InstalledLayout, uiLang: string): string {
   } catch {
     // Unknown tag: keep it as written.
   }
-  return `${isolate(language)} – ${isolate(layout.name)}`;
+  return `${language} – ${isolate(layout.name)}`;
 }

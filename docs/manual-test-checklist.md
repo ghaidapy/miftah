@@ -136,9 +136,9 @@ each ID are in [scenarios.md](scenarios.md).
 
 - [ ] S50 Arabic mirrors the whole window instantly, Arabic text in Calibri, Words tab counts in
       Arabic-Indic digits (١٥٠٬٠٠٠)
-- [ ] S51 Keyboard tab keeps physical key order in Arabic
 - [ ] S50 In Arabic, every tab and the tray menu: nothing overlaps or is cut off, switches turn on
       to the left, and the Keyboard tab names `العربية (مصر) – Arabic (101)` with its brackets
+- [ ] S51 Keyboard tab keeps physical key order in Arabic
 - [ ] S52 Language = System follows the Windows display language
 - [ ] S53 Light, Dark and System themes switch instantly
 - [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus
