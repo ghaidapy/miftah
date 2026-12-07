@@ -36,7 +36,7 @@ flowchart LR
     LL["Low-level hook (Auto mode only)"]
   end
   subgraph APP["miftah.exe (Tauri 2)"]
-    PL["platform/windows (Rust): hotkey, selection, input, layouts, hook, focus"]
+    PL["platform/win (Rust): hotkey, selection, input, layouts, hook, focus"]
     CORE["miftah-core (pure Rust): keymap, convert, score, auto engine, digits"]
     SET["settings + commands + tray + updater"]
     UI["UI (Svelte), loaded only while the window is open"]
@@ -111,7 +111,7 @@ flowchart TD
   UIA -->|"failed (hung app)"| FAIL["Message: couldn't replace the text"] --> NOP
   UIA -->|"empty selection"| EMPTY
   UIA -->|"not supported by this app"| CB["Save clipboard, send Ctrl+C, wait for the copy (max 300 ms)"]
-  CB --> CBT{"Got text?"}
+  CB --> CBT{"Got text, and not a whole line that VS Code or Visual Studio copied with nothing selected (they mark it)?"}
   CBT -->|yes| CORE
   CBT -->|no| EMPTY{"Auto mode with a last word?"}
   EMPTY -->|yes| F9[["Put your clipboard back if it was used, then F9 Undo or convert the last word"]]
@@ -199,11 +199,12 @@ shortcut is only checked for being free, then let go again until Miftah is turne
 ## F7 Auto mode: every key
 
 Runs only while Auto mode is on and Miftah is on: the hooks start and stop with them, and nothing
-else watches typing. A mouse click, pressing Caps Lock, or a keyboard outside your two also stop
-the word; whether Caps Lock is on is asked of the app when a fix is carried out (F8, S39). The
-hook only tells the engine about each key and returns at once: what it decides with is prepared
-whenever the settings change, never in the hook. Any fix is carried out on Miftah's worker thread
-(ADR 0008). Keys typed while a fix is on its way go out with it (ADR 0009).
+else watches typing. A mouse click, pressing Caps Lock, a keyboard outside your two, or Alt tapped
+alone (menu mode, Office's key tips) also stop the word; whether Caps Lock is on is asked of the
+app when a fix is carried out (F8, S39). The hook only tells the engine about each key and
+returns at once: what it decides with is prepared whenever the settings change, never in the
+hook. Any fix is carried out on Miftah's worker thread (ADR 0008). Keys typed while a fix is on
+its way go out with it (ADR 0009).
 
 A shortcut (a key pressed with Ctrl, Alt or Win) ends the word, but sets the last word aside: if
 it was Miftah's own shortcut, F9 finds the word there. The same shortcut again (the same key
@@ -220,7 +221,9 @@ flowchart TD
   INJ -->|"no, typed"| PW{"Password field focused? (checked on focus change)"}
   PW -->|yes| PASS
   PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
-  MOD -->|yes| TRK["Track modifier state"] --> PASS
+  MOD -->|yes| TRK{"Alt let go, pressed with no Shift, Ctrl or Win held and no other key or click since? (a lone tap: menu mode, or Office's key tips, which menu mode doesn't show)"}
+  TRK -->|yes| RST
+  TRK -->|no| PASS
   MOD -->|no| UP{"Key released?"}
   UP -->|yes| PASS
   UP -->|no| FG{"Different window or focus than the last key?"}
@@ -277,11 +280,11 @@ flowchart TD
   RE -->|no| RSET
   RE -->|yes| FIX["One SendInput on the new keyboard: Backspaces for typed + space + the keys typed since, the same keys, a space, the keys typed since"]
   FIXP -->|"with the clipboard set: no Shift, Ctrl, Alt or Win down, the same windows, no menu, the same keys since, the paste still on the clipboard? If not"| BACK
-  FIXP -->|"Windows took only part of it: keys left down are let go, and once V went down the app's read is waited for"| UNSURE
+  FIXP -->|"Windows took only part of it: keys left down are let go; once V went down, the app's read is waited for and the keyboard switches"| UNSURE
   FIXP --> AFT
   FIX --> AFT{"Within 250 ms (from the paste being taken, for listed apps) the text before the cursor ends with other + space + the keys typed again at a word start, or you typed on?"}
   AFT -->|no| UNSURE(["Stop: drop that word, and skip a word typed since (what shows is unknown)"])
-  FIX -->|"Windows took only part of it"| UNSURE
+  FIX -->|"Windows took only part of it: keys left down are let go"| UNSURE
   AFT -->|yes| REC1
   REC1["Remember last word: auto-fixed"]
   KEEP["Remember last word: unchanged"]
@@ -307,8 +310,9 @@ flowchart TD
 ## Auto engine states
 
 The exact spec `miftah-core::auto` implements. A reset is a mouse click, a window change, a
-navigation key, Enter, Tab, Esc, or another shortcut. Leaving Auto mode removes the hook entirely.
-Skip means the engine can't be sure what's on screen, so it fixes nothing until the next word.
+navigation key, Enter, Tab, Esc, a lone Alt tap, or another shortcut. Leaving Auto mode removes
+the hook entirely. Skip means the engine can't be sure what's on screen, so it fixes nothing until
+the next word.
 
 ```mermaid
 stateDiagram-v2
@@ -320,7 +324,7 @@ stateDiagram-v2
   Typing --> AfterWord: Space, kept
   Typing --> AfterFix: Space, auto-fixed
   AfterWord --> Empty: a shortcut's key (the word is set aside for Miftah's shortcut)
-  AfterFix --> Empty: a shortcut's key (set aside once the fix went out; before, the fix is let go)
+  AfterFix --> Empty: a shortcut's key (set aside once the fix showed; while it's on its way, the word is dropped, and the fix is let go if not yet sent, or stays, unconfirmed, if sent)
   Toggled --> Empty: a shortcut's key (set aside)
   Empty --> Toggled: Miftah's shortcut right after its key set the word aside: convert, undo + My words, or flip back
   AfterWord --> Typing: key
@@ -347,10 +351,14 @@ stateDiagram-v2
 A fix carries the exact text it expects before the cursor (the word and its space); the app
 checks it on screen before deleting anything, and does nothing if it differs. Undoing a fix puts
 the word you typed in My words; flipping back takes it out, and it goes back in whenever the typed
-word shows again. A word the shortcut changed keeps that choice when you edit it after a Backspace:
-Space doesn't fix it back. The engine works with the keys pressed, so a fix or an undo types exactly what
-those keys type on the other keyboard (FR-8.1). Following is a word typed while the last word's fix
-is on its way: the fix deletes its keys and types them again on its own keyboard (ADR 0009).
+word shows again. My words changes only once the screen shows the result: if you type on before it
+does, the change goes out with your keys, unconfirmed, and My words stays as it was. So, rarely, a
+word you undid is fixed again next time, or a word you flipped back stays in My words. Pressing the
+shortcut again while its change is on its way does nothing: its key drops the word. A word the
+shortcut changed keeps that choice when you edit it after a Backspace: Space doesn't fix it back.
+The engine works with the keys pressed, so a fix or an undo types exactly what those keys type on
+the other keyboard (FR-8.1). Following is a word typed while the last word's fix is on its way:
+the fix deletes its keys and types them again on its own keyboard (ADR 0009).
 
 ## F10 Language and theme
 

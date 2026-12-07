@@ -77,6 +77,9 @@ pub enum HookEvent {
     /// A key another program sent (an on-screen keyboard, a password manager's auto-type): what
     /// it types can't be followed.
     Sent,
+    /// Alt pressed and let go alone: the app may be in menu mode (Office's key tips), where keys
+    /// typed or sent next go to its menu.
+    AltTapped,
 }
 
 /// What a key press means for the word being typed (F7).
@@ -203,8 +206,8 @@ pub enum Stop {
     MenuOpen,
     /// Caps Lock is on (or can't be read) and Auto mode pauses for it (S39).
     CapsLock,
-    /// The clipboard couldn't be opened for a paste, or no longer held it at the last check (a
-    /// clipboard tool replaced it).
+    /// The clipboard couldn't be opened or set for a paste, or no longer held it at the last
+    /// check (a clipboard tool replaced it).
     ClipboardBusy,
     SendFailed,
     /// After sending, the new word didn't show: stop for that word.
@@ -700,15 +703,22 @@ pub fn shortcut(app: &AppHandle, screen: &impl Screen) -> bool {
     let Some(replace) = replace else {
         return false;
     };
-    let fix = Fix {
-        keyboard: cache.pair[replace.layout],
-        windows: *lock(&state.auto.shortcut_windows),
-        caps_lock_pause: false,
-        paste: platform::paste_app_in_front(),
-        replace,
-    };
+    let windows = *lock(&state.auto.shortcut_windows);
+    let fix = shortcut_fix(replace, cache.pair, windows, platform::paste_app_in_front());
     run_fix(app, screen, &fix);
     true
+}
+
+/// The shortcut's fix (F9): on the keyboard of the word's new language, checked against the
+/// windows where the shortcut was pressed, and never paused for Caps Lock.
+fn shortcut_fix(replace: Replace, pair: [isize; 2], windows: (isize, isize), paste: bool) -> Fix {
+    Fix {
+        keyboard: pair[replace.layout],
+        windows,
+        caps_lock_pause: false,
+        paste,
+        replace,
+    }
 }
 
 /// Runs an engine decision with the word lists and My words as they are now.
@@ -862,6 +872,47 @@ mod tests {
             classify(&ctrl_z, pair),
             classify(&ctrl_alt_z, pair),
             "the app's undo isn't Miftah's Ctrl+Alt+Z"
+        );
+        let ctrl_shift_z = KeyEvent {
+            modifiers: Modifiers {
+                shift: true,
+                ..ctrl
+            },
+            ..z
+        };
+        assert_ne!(
+            classify(&ctrl_z, pair),
+            classify(&ctrl_shift_z, pair),
+            "the app's undo isn't a Ctrl+Shift+Z shortcut"
+        );
+    }
+
+    #[test]
+    fn s42_the_shortcuts_fix_goes_to_its_windows_whatever_caps_lock_is() {
+        let replace = Replace {
+            layout: 0,
+            ..fix().replace
+        };
+        for paste in [false, true] {
+            let fix = shortcut_fix(replace.clone(), [US, ARABIC], (7, 8), paste);
+            assert_eq!(fix.keyboard, US, "the keyboard of the word's new language");
+            assert_eq!(fix.windows, (7, 8), "where the shortcut was pressed");
+            assert!(
+                !fix.caps_lock_pause,
+                "the user's own choice, Caps Lock or not"
+            );
+            assert_eq!(fix.paste, paste);
+            assert_eq!(fix.replace, replace);
+        }
+        // Carried out with Caps Lock on: not stopped for it, as a fix on Space would be.
+        let screen = Fake {
+            caps: Some(true),
+            ..Fake::new()
+        };
+        let fix = shortcut_fix(fix().replace, [US, ARABIC], (1, 2), false);
+        assert_eq!(
+            carry_out(&screen, &fix, &|| Some(Tail::default())),
+            Ok(Sent::Shown)
         );
     }
 

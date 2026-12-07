@@ -70,7 +70,8 @@ pub trait Desktop {
     fn read_selection(&self) -> Selection;
     /// `None` when the clipboard can't be opened: then Miftah doesn't touch it.
     fn save_clipboard(&self) -> Option<Self::Saved>;
-    /// Copies the selection with Ctrl+C and returns it, if the app copied text in time.
+    /// Copies the selection with Ctrl+C and returns it, if the app copied text in time. `None`
+    /// too when an editor copied the whole line because nothing was selected (S20).
     fn copy_selection(&self) -> Option<String>;
     /// Pastes over the selection, kept out of clipboard history; `false` if a key is down again
     /// or the clipboard or input was refused. Once the app reads the paste (or after a while, if
