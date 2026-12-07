@@ -14,9 +14,11 @@ Arabic writes small words joined to the word they belong to: `و` and `ف` (and)
 The Arabic pack holds the 150,000 most common forms of its frequency list, each as written. A
 form past that cut is unknown even when the word inside it is common, and F8 fixes a word only
 when its other reading is a known word. In the FR-8.4 tryout, `pghg;` typed for `حلالك` stayed as
-typed. The forms past the cut are 3.2% of the Arabic words people write. Most of their uses are
-spellings the pack's normalization already finds (`أ` written `ا`, `ة` written `ه`); the rest, 1.1%
-of Arabic words, were never fixed when typed on US.
+typed. The forms ranked 150,001 to 550,000 are 3.2% of the Arabic words people write (all the
+forms past the cut, about 5%). Most of their uses are forms the pack already finds once
+normalized: spellings like `أ` written `ا` or `ة` written `ه`, and forms it lists itself, as its
+150,000 normalized forms reach further down the source list. The rest, 1.1% of Arabic words (about
+2.2% for all the forms past the cut), were never fixed when typed on US.
 
 A bigger pack doesn't solve it: every word takes dozens of forms, the list's tail is mostly
 names, typos and chat spellings, and the pack would grow with each one.
@@ -47,8 +49,8 @@ The engine was driven with the shipped packs and the US and Arabic 101 key maps:
 
 - **Arabic long tail:** the forms ranked 150,001 to 550,000 in the source list (letters only, at
   least 2), typed on US. Shares are weighted by how often each form is used. 64% of these uses are
-  spellings of listed words, fixed before too; the rest, the forms the pack doesn't hold, go from
-  none fixed to 35.7%.
+  forms the pack finds once normalized, which this rule doesn't change (48.6% of them are fixed,
+  before and now); the rest, the forms the pack doesn't hold, go from none fixed to 35.7%.
 - **English typos:** every string made by dropping a letter of, or swapping two letters in, the
   10,000 most common English words of 4 letters or more, that isn't an English word itself:
   105,308 strings, typed on US. "Of uses" weighs each by how common its word is.
@@ -96,8 +98,9 @@ That's once per word on Space, well inside NFR-2's 50 µs.
 ## Consequences
 
 - `حلالك`, `وحلالكم`, `لكتابكم`, `بمدرستكم` and `والحلال` typed on US are fixed. Of the forms the
-  pack doesn't hold (1.1% of Arabic words), 36% are now fixed, where none were: about 0.4% of all
-  Arabic words typed on US.
+  pack doesn't hold, ranked 150,001 to 550,000 (1.1% of Arabic words), 36% are now fixed, where
+  none were: about 0.4% of all Arabic words typed on US, more counting the forms ranked further
+  down.
 - English text the pack doesn't list flips a little more often: 0.64% of typos of common words, up
   from 0.54%. The most frequent are typos of very common words: `shuld` → `ساعمي`, `tahnk` →
   `فشاىن`, `thign` → `فاهلى`. Such a flip is undone with the shortcut, which also adds the word to
