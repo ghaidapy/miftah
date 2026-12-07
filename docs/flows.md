@@ -36,7 +36,7 @@ flowchart LR
     LL["Low-level hook (Auto mode only)"]
   end
   subgraph APP["miftah.exe (Tauri 2)"]
-    PL["platform/windows (Rust): hotkey, selection, input, layouts, hook, focus"]
+    PL["platform/win (Rust): hotkey, selection, input, layouts, hook, focus"]
     CORE["miftah-core (pure Rust): keymap, convert, score, auto engine, digits"]
     SET["settings + commands + tray + updater"]
     UI["UI (Svelte), loaded only while the window is open"]

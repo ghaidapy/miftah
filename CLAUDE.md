@@ -49,7 +49,7 @@ Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev 
 - Data, not code: layouts, word packs, normalization rules, digit maps, UI strings and theme tokens
   are data or config.
 - `miftah-core` stays pure: no Windows APIs, no I/O. Everything OS-specific goes in
-  `src-tauri/src/platform/windows/`.
+  `src-tauri/src/platform/win/`.
 - CSS uses logical properties only (stylelint enforces it) so Arabic mirrors correctly. The keyboard
   template is the one deliberate exception: it keeps physical LTR key order.
 - Every UI string goes in both `src/locales/en.json` and `src/locales/ar.json`.
