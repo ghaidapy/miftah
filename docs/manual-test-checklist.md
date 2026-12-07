@@ -64,27 +64,40 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 
 - [ ] S48 Auto mode in Windows 11 Notepad: `lvpfh` + Space is pasted as `مرحبا`, the keyboard
       switches to Arabic after it, the clipboard is put back, and Win+V history doesn't show it
+- [ ] S48 Copy some text first, then let a fix happen in Notepad: Ctrl+V still pastes your text.
+      The same with an image and with a range of Excel cells: they come back (Excel's may take
+      a moment). Known: a Ctrl+V within a third of a second of the fix pastes the fix
+- [ ] S48 In Notepad, the shortcut right after a fix undoes it by a paste too: `lvpfh` comes back
+      and My words lists it; pressed again, `مرحبا` again
+- [ ] S48 In Notepad, type `lvpfh` + Space and the next word at full speed: the fix is pasted
+      with what you typed meanwhile, or that word is left as it shows; nothing else is deleted
 - [ ] S49 Auto mode in Word: a wrong word at the start of a sentence (capitalized by AutoCorrect)
       is still fixed; a word the app changed otherwise is left alone
 - [ ] Auto mode in apps the FR-8.2 test didn't cover: Chrome, Teams, VS Code, Firefox, Gmail or
       Google Docs, a WPF app (e.g. Visual Studio Installer), a store app hosted by
       ApplicationFrameHost (the search box in Windows Settings), and with text suggestions on
 - [ ] S40 `lvpfh` + Space → `مرحبا`, keyboard switches
-- [ ] S42 Shortcut after an auto-fix restores the word and adds it to My words
+- [ ] S42 In Word and Edge: `lvpfh` + Space → `مرحبا`; the shortcut → `lvpfh`, the keyboard back
+      to English and `lvpfh` in My words; the shortcut again → `مرحبا`, out of My words
+- [ ] S42 A word left as typed (`hello` on the English keyboard): the shortcut converts it to
+      `اثممخ`; My words doesn't change
+- [ ] S42 The shortcut after a click, after another shortcut (Ctrl+S) or after typing on: nothing
+      changes; with no word typed yet, the hint to select text first shows the first time only
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected
-- [ ] Auto mode in Windows 11 Notepad: words are left as typed until FR-8.5; the shortcut still
-      converts a selection
+- [ ] Auto mode in Windows 11 Notepad: the shortcut still converts a selection
 - [ ] Auto mode: Caps Lock on, a click mid-word, or Alt+Shift mid-word: the word is left as typed
 - [ ] S40 where a word starts: the first word in an Edge and a Chrome text field, the first word of
       a Word document and of a Word table cell, and a word mid-line in Word and Outlook are fixed
 - [ ] S43 Text typed by the on-screen keyboard or a password manager's auto-type is never fixed
 - [ ] S40 Type `lvpfh` + Space and straight on at full speed (`lvpfh lvpfh lvpfh`): every word
       comes out `مرحبا`, with no half-English word in between
-- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `but`: `hello` and a
-      capital `I` (or `but`); nothing before the word is ever deleted
+- [ ] S40 On the Arabic keyboard, `اثممخ` + Space, then at once Shift+`I` or `now`: `hello` and a
+      capital `I` (or `now`); nothing before the word is ever deleted
+- [ ] S49 Right after a fix: Alt+Shift, a lone Alt tap, or Ctrl+C. The fix is let go or goes out
+      whole; nothing before the word is deleted, and nothing is typed into a menu
 - [ ] S49 `x ` then `اثممخ` + Space and `b` straight after, a few times: the `x ` before the word is
       never touched (the fix is let go when `b` comes too early)
 - [ ] S39 Caps Lock on, Auto mode: English capitals (`PDF`, `NASA`, a name) stay as typed; with
@@ -93,6 +106,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
       `;hk` → `كان`, `ugd;l` → `عليكم`, `fu]` → `بعد`; in Word, `tr'` → `فقط` (its smart quotes curl the `'`)
 - [ ] S40 On the English keyboard, Arabic words known by their pieces: `pghg;` → `حلالك`,
       `,pghg;l` → `وحلالكم`, `g;jhf;l` → `لكتابكم`, `fl]vsj;l` → `بمدرستكم`, `,hgpghg` → `والحلال`
+- [ ] S40 On a line `hello world`, press End, then Backspace five times, then type `lvpfh` + Space:
+      it's fixed (`hello مرحبا`). Clearing a line with Backspace works the same. Backspace into a word
+      (`hello`, Backspace, then `lvpfh`): left alone, as it's glued to `hell`
 - [ ] S41 Shortest word to fix set to 1: `ه` typed for `i` becomes `i`; `id` stays `id`
 - [ ] S41 `thigh;` stays, though its Arabic reading is `ف` + `أهلا` + `ك`; the typos `stod`, `sukn`,
       `drwn` and `afrid` stay. Known cost (ADR 0011): `shuld` becomes `ساعمي`

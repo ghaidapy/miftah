@@ -201,8 +201,9 @@ pub fn wait_until_taken(sent: Instant, minimum: Duration, timeout: Duration) -> 
     }
 }
 
-/// Whether Miftah's text is still on offer: cleared when anything empties the clipboard.
-fn offered() -> bool {
+/// Whether Miftah's text is still on offer: anything emptying the clipboard ends it, and an app
+/// reading it doesn't.
+pub fn offered() -> bool {
     OFFER.with_borrow(Option::is_some)
 }
 
