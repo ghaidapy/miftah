@@ -199,11 +199,12 @@ shortcut is only checked for being free, then let go again until Miftah is turne
 ## F7 Auto mode: every key
 
 Runs only while Auto mode is on and Miftah is on: the hooks start and stop with them, and nothing
-else watches typing. A mouse click, pressing Caps Lock, or a keyboard outside your two also stop
-the word; whether Caps Lock is on is asked of the app when a fix is carried out (F8, S39). The
-hook only tells the engine about each key and returns at once: what it decides with is prepared
-whenever the settings change, never in the hook. Any fix is carried out on Miftah's worker thread
-(ADR 0008). Keys typed while a fix is on its way go out with it (ADR 0009).
+else watches typing. A mouse click, pressing Caps Lock, a keyboard outside your two, or Alt tapped
+alone (menu mode, Office's key tips) also stop the word; whether Caps Lock is on is asked of the
+app when a fix is carried out (F8, S39). The hook only tells the engine about each key and
+returns at once: what it decides with is prepared whenever the settings change, never in the
+hook. Any fix is carried out on Miftah's worker thread (ADR 0008). Keys typed while a fix is on
+its way go out with it (ADR 0009).
 
 A shortcut (a key pressed with Ctrl, Alt or Win) ends the word, but sets the last word aside: if
 it was Miftah's own shortcut, F9 finds the word there. The same shortcut again (the same key
@@ -220,7 +221,9 @@ flowchart TD
   INJ -->|"no, typed"| PW{"Password field focused? (checked on focus change)"}
   PW -->|yes| PASS
   PW -->|no| MOD{"Shift, Ctrl, Alt or Win?"}
-  MOD -->|yes| TRK["Track modifier state"] --> PASS
+  MOD -->|yes| TRK{"Alt let go with no other key, modifier or click since it went down? (a lone tap: menu mode, or Office's key tips, which menu mode doesn't show)"}
+  TRK -->|yes| RST
+  TRK -->|no| PASS
   MOD -->|no| UP{"Key released?"}
   UP -->|yes| PASS
   UP -->|no| FG{"Different window or focus than the last key?"}
@@ -307,7 +310,7 @@ flowchart TD
 ## Auto engine states
 
 The exact spec `miftah-core::auto` implements. A reset is a mouse click, a window change, a
-navigation key, Enter, Tab, Esc, or another shortcut. Leaving Auto mode removes the hook entirely.
+navigation key, Enter, Tab, Esc, a lone Alt tap, or another shortcut. Leaving Auto mode removes the hook entirely.
 Skip means the engine can't be sure what's on screen, so it fixes nothing until the next word.
 
 ```mermaid

@@ -84,6 +84,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S42 The shortcut after a click, after another shortcut (Ctrl+S) or after typing on: nothing
       changes; with no word typed yet, the hint to select text first shows the first time only
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
+- [ ] S43 In Word, type `hello` + Space, tap Alt alone so the key tips show, then press the shortcut:
+      nothing is converted and no ribbon command runs
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected

@@ -237,8 +237,8 @@ impl Engine {
         self.state = State::Skip;
     }
 
-    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc or an
-    /// arrow key (S43, S44). Nothing is fixed, and nothing is undone later.
+    /// Something ended the word other than Space: a click, another window, Enter, Tab, Esc, an
+    /// arrow key or a lone Alt tap (S43, S44). Nothing is fixed, and nothing is undone later.
     pub fn reset(&mut self) {
         self.state = State::Empty;
         self.aside = None;

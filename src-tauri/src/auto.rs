@@ -77,6 +77,9 @@ pub enum HookEvent {
     /// A key another program sent (an on-screen keyboard, a password manager's auto-type): what
     /// it types can't be followed.
     Sent,
+    /// Alt pressed and let go alone: the app may be in menu mode (Office's key tips), where keys
+    /// typed or sent next go to its menu.
+    AltTapped,
 }
 
 /// What a key press means for the word being typed (F7).
