@@ -32,6 +32,9 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S19 Converting twice returns the original text (with Convert numbers on, numbers return in
       the keyboard's digits)
 - [ ] S20 Shortcut with nothing selected: no change, one-time hint
+- [ ] S20 In VS Code, with the cursor in a line and nothing selected, press the shortcut: the line
+      isn't converted or pasted. In Auto mode, the last word is undone or converted instead. The
+      same in Visual Studio
 - [ ] S21 Clipboard fallback app: text converted, previous clipboard content restored
 - [ ] S22 Short, long and multi-line selections in Notepad: whole result, nothing repeated, one
       Ctrl+Z undoes it, the clipboard still holds what you copied before, nothing new in Win+V
@@ -84,6 +87,8 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S42 The shortcut after a click, after another shortcut (Ctrl+S) or after typing on: nothing
       changes; with no word typed yet, the hint to select text first shows the first time only
 - [ ] S43 Click, Alt+Tab, shortcuts and arrows mid-word never delete other text
+- [ ] S43 In Word, type `hello` + Space, tap Alt alone so the key tips show, then press the shortcut:
+      nothing is converted and no ribbon command runs
 - [ ] S45 Password fields in Edge, Chrome and Windows dialogs: Auto mode pauses
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected

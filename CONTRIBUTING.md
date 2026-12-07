@@ -2,8 +2,8 @@
 
 ## Set up
 
-1. Install Node.js 22.22+ or 24.15+, Rust stable (`rustup`, MSVC toolchain) and Visual Studio
-   Build Tools with the "Desktop development with C++" workload.
+1. Install Node.js 22.22.2+ or 24.15+ (not 25), Rust stable (`rustup`, MSVC toolchain) and Visual
+   Studio Build Tools with the "Desktop development with C++" workload.
 2. `npm install`. This also installs the git hooks that enforce the workflow.
 3. `npm run tauri dev` to run the app.
 
