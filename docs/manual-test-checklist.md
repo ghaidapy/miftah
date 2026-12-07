@@ -90,9 +90,11 @@ in English and Arabic, and in Light, Dark and a Windows contrast theme. Details 
 - [ ] S43 In Word, type `hello` + Space, tap Alt alone so the key tips show, then press the
       shortcut: nothing is converted and no ribbon command runs
 - [ ] S45 Password fields in Edge, Chrome, Firefox and Windows dialogs: Auto mode pauses. On a
-      sign-in page, `lvpfh` + Space in the user name is fixed. Typed the same way in the password
-      field and then revealed, it stays as typed, and the keyboard doesn't switch. There, `hello`
-      and Space, then Ctrl+Alt+Space, change nothing; in Notepad the same gives `اثممخ`
+      sign-in page, `lvpfh` + Space in the user name is fixed. In the password field, type the same,
+      then `hello` and Space, then press Ctrl+Alt+Space: the keyboard doesn't switch. Only then
+      reveal it (a site's eye button makes it a plain field): `lvpfh hello` as typed. In Notepad,
+      `hello`, Space and the shortcut give `اثممخ`. The same in a Windows password box, such as a
+      Wi-Fi network's
 - [ ] S46 Switching to Manual, or turning Miftah off, removes the hooks: in Task Manager's Details
       tab, Miftah's thread count drops back; typing anywhere is unaffected
 - [ ] Auto mode in Windows 11 Notepad: the shortcut still converts a selection
