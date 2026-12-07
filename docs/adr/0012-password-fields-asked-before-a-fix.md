@@ -28,13 +28,16 @@ fix goes out (ADR 0008).
 
 **A fix asks first.** Before anything on screen is read, `carry_out` asks UI Automation whether the
 element with the keyboard focus is a password field (its `IsPassword` property). If it is, or if
-that can't be told, the fix stops there, unless the user turned the pause off. Nothing is read,
-nothing is copied to the clipboard, and nothing is sent. The word is dropped, as for any stopped
-fix.
+that can't be told, the fix stops there, unless the user turned the pause off. The fix reads
+nothing there, copies nothing to the clipboard and sends nothing. The word is dropped, as for any
+stopped fix.
 
 - It covers a fix on Space and the shortcut's fix with nothing selected (F9) alike. Caps Lock
   doesn't pause the shortcut, as that is the user's own choice (S39), but a password field does.
-- The setting is **Pause in password fields** under Convert → Auto mode, on by default, kept in
+  On a shortcut press the manual flow runs first (F3): it reads a selection through UI Automation,
+  or copies it, before F9's fix asks. That's Manual mode's own behaviour, and password fields
+  refuse to copy.
+- The setting is **Pause in password fields** under Convert, on by default, kept in
   `settings.json` as `auto.passwordPause`.
 - Nothing runs in the hook for it, and nothing listens to focus changes: the question is asked
   once per fix, on the thread that's already asking UI Automation about the screen.
@@ -42,11 +45,15 @@ fix.
 ## Consequences
 
 - Password fields are found wherever UI Automation marks them: standard Windows edit controls,
-  WinUI and WPF apps, Edge, Chrome and Firefox. A field an app draws itself, or a password prompt in
-  a terminal, may go unmarked; there the screen check still applies, and it fails wherever the
-  field shows dots instead of the text. Terminals are left alone anyway (S29).
+  WinUI and WPF apps, and, as expected, Edge, Chrome and Firefox (Chromium marks its protected
+  fields, and Firefox's come through Windows' accessibility proxy); the checklist tries all three.
+  A field an app draws itself, or a password prompt in a terminal, may go unmarked. There the
+  screen check still applies, and it fails wherever the field shows dots, or nothing, instead of
+  what was typed, as password prompts do.
 - Keys typed in a password field still reach the engine, as for any field, and stay in its memory
   until the word ends. They're never written anywhere, and no fix of them goes out.
 - With the pause turned off, a fix in a password field goes out only where the app shows the
   field's text to UI Automation, which most don't, so it rarely happens.
-- A fix costs one more UI Automation question, a few milliseconds at most.
+- A fix costs one more UI Automation question: a few milliseconds, or up to UI Automation's 1 s
+  timeout in an app that hangs, where the screen check would wait too. It's asked once, not
+  retried: a momentary failure skips that one fix.
