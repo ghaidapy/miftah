@@ -140,7 +140,8 @@ each ID are in [scenarios.md](scenarios.md).
       to the left, and the Keyboard tab names `العربية (مصر) – Arabic (101)` with its brackets
 - [ ] S51 Keyboard tab keeps physical key order in Arabic
 - [ ] S52 Language = System follows the Windows display language
-- [ ] S53 Light, Dark and System themes switch instantly
+- [ ] S53 Light, Dark and System themes switch instantly. In each, every box, list and button has an
+      edge you can see easily; cards keep their soft edge
 - [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus
 - [ ] S55 Every control reachable by keyboard, focus ring visible
 - [ ] S56 Narrator reads tab and control names in the current language
