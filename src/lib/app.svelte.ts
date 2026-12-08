@@ -66,9 +66,6 @@ let confirmedLang: Lang = "en";
 let queue: Promise<void> = Promise.resolve();
 
 export async function loadApp(): Promise<void> {
-  // Pause from the tray, and update checks, change what the window shows. Listen first, then read:
-  // a change in between is still seen (an update check starts as the window opens, F11).
-  await listenForState(() => void refreshState()).catch(() => {});
   try {
     const view = await getSettings();
     app.ui = view.ui;
@@ -96,6 +93,11 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
+  // Pause from the tray, and update checks, change what the window shows. Read once more after
+  // listening: a change in between (an update check starts as the window opens, F11) is still
+  // seen. Only the first read reports how settings loaded (a recovery is reported once).
+  await listenForState(() => void refreshState()).catch(() => {});
+  if (!app.loadError) await refreshState();
   // Listen first, then take: a notice sent in between is still picked up.
   await listenForNotices(() => void showNotice()).catch(() => {});
   await showNotice();

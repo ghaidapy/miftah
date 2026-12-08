@@ -17,6 +17,10 @@ use crate::{AppState, lock, persist_tab, tray, window};
 /// How long after a check that worked opening the window asks again.
 const AGAIN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// How long the check, or the download, may take before it counts as failed: a stalled
+/// connection (a proxy, a captive portal) mustn't leave "Checking" or "Downloading" for good.
+const GIVE_UP_AFTER: Duration = Duration::from_secs(90);
+
 /// Where updates stand, as General shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -135,7 +139,7 @@ pub fn check(app: &AppHandle) {
         };
         *status = checking;
     }
-    changed(app);
+    changed(app, false);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let found = find(&app).await;
@@ -151,8 +155,10 @@ pub fn check(app: &AppHandle) {
             }
             Err(_) => Err(()),
         };
-        *lock(&updates.status) = Status::checked(found);
-        changed(&app);
+        let status = Status::checked(found);
+        let offer = status.offers_restart();
+        *lock(&updates.status) = status;
+        changed(&app, offer);
     });
 }
 
@@ -160,6 +166,7 @@ pub fn check(app: &AppHandle) {
 async fn find(app: &AppHandle) -> tauri_plugin_updater::Result<Option<Update>> {
     let handle = app.clone();
     app.updater_builder()
+        .timeout(GIVE_UP_AFTER)
         .on_before_exit(move || before_exit(&handle))
         .build()?
         .check()
@@ -183,7 +190,7 @@ pub fn restart(app: &AppHandle) {
         };
         *status = installing;
     }
-    changed(app);
+    changed(app, true);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         // On success `install` doesn't return: the installer runs and Miftah exits.
@@ -196,7 +203,7 @@ pub fn restart(app: &AppHandle) {
             let mut status = lock(&updates.status);
             *status = std::mem::take(&mut *status).install_failed();
         }
-        changed(&app);
+        changed(&app, true);
     });
 }
 
@@ -208,9 +215,10 @@ fn before_exit(app: &AppHandle) {
     tray::set_visible(app, false);
 }
 
-/// Shows a new status in the tray and the window.
-fn changed(app: &AppHandle) {
-    if let Some(state) = app.try_state::<AppState>() {
+/// Shows a new status in the window, and in the tray when its "Restart to update" item comes or
+/// goes: rebuilding the menu for any other change could close it under the pointer.
+fn changed(app: &AppHandle, offer_changed: bool) {
+    if offer_changed && let Some(state) = app.try_state::<AppState>() {
         tray::relabel(app, state.lang());
     }
     let _ = app.emit_to(window::LABEL, "state", ());

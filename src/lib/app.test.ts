@@ -287,20 +287,30 @@ describe("updates (F11)", () => {
     expect(app.update).toEqual(installing);
   });
 
-  it("s71_an_update_that_fails_to_install_is_offered_again", async () => {
+  it("s71_after_restart_the_window_shows_the_failed_install_the_app_reports", async () => {
     const failed = { kind: "installFailed", version: "0.1.1" };
     ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: failed });
     await restartNow();
     expect(app.update).toEqual(failed);
   });
 
-  it("s70_the_window_listens_before_it_reads_so_no_change_is_missed", async () => {
-    ipc.listenForState.mockClear();
-    ipc.getSettings.mockClear();
+  it("s70_a_check_that_ends_while_the_window_loads_is_still_seen", async () => {
+    const available = { kind: "available", version: "0.1.1" };
+    // The window reads "checking" and a recovered settings file; the check ends before it listens.
+    ipc.getSettings
+      .mockResolvedValueOnce({
+        ...ipc.loaded(),
+        outcome: "recovered",
+        update: { kind: "checking" },
+      })
+      .mockResolvedValueOnce({ ...ipc.loaded(), update: available });
     await loadApp();
-    const listened = ipc.listenForState.mock.invocationCallOrder[0] ?? Infinity;
-    const read = ipc.getSettings.mock.invocationCallOrder[0] ?? -Infinity;
-    expect(listened).toBeLessThan(read);
+    expect(app.update).toEqual(available);
+    // Only the first read reports the recovery, and the second doesn't hide it (S80).
+    expect(app.outcome).toBe("recovered");
+    const listened = ipc.listenForState.mock.invocationCallOrder.at(-1) ?? Infinity;
+    const reread = ipc.getSettings.mock.invocationCallOrder.at(-1) ?? -Infinity;
+    expect(listened).toBeLessThan(reread);
   });
 
   it("f11_a_check_that_cant_start_says_it_failed", async () => {

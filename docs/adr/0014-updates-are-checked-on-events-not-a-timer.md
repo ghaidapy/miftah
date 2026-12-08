@@ -50,7 +50,8 @@ time of the last check that worked lives in memory.
 - A copy left running for days without its window being opened learns of an update at its next
   start, not within a day.
 - A check that can't reach GitHub (offline, or before the first public release) shows "Couldn't
-  check" only when you look; nothing retries on its own.
+  check" only when you look; nothing retries on its own. A check or a download that stalls (a
+  proxy, a captive portal) gives up after 90 seconds.
 - Restart to update waits a few seconds for the download before the installer appears.
 - The updater adds an HTTPS client and TLS to the app (about a megabyte), used only for these
   requests.

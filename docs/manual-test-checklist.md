@@ -150,8 +150,8 @@ each ID are in [scenarios.md](scenarios.md).
 
 ## F · Performance and privacy
 
-- [ ] S60 Idle in Manual mode with the window closed: under 15 MB in Task Manager's Memory column
-      (private memory), 0% CPU
+- [ ] S60 Idle in Manual mode with the window closed, a minute after start (after its update
+      check): under 15 MB in Task Manager's Memory column (private memory), 0% CPU
 - [ ] S61 WebView2 processes exit after closing the window
 - [ ] S62 Process Monitor: writes only to `settings.json`, `my-words.json` and WebView2's profile
 - [ ] S63 With update checks off: no network activity
