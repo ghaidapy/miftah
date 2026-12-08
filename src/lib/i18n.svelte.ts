@@ -1,5 +1,6 @@
 import ar from "../locales/ar.json";
 import en from "../locales/en.json";
+import { isolate } from "./bidi";
 
 export type Lang = "en" | "ar";
 export type LanguageSetting = "system" | Lang;
@@ -24,10 +25,16 @@ function lookup(lang: Lang, key: string): string | undefined {
   return typeof node === "string" ? node : undefined;
 }
 
-/** Text for a dotted key in the current language, falling back to English, with `{name}` filled. */
+/**
+ * Text for a dotted key in the current language, falling back to English, with `{name}` filled.
+ * Each value keeps its own direction (`isolate`).
+ */
 export function t(key: string, vars: Record<string, string> = {}): string {
   const text = lookup(current, key) ?? lookup("en", key) ?? key;
-  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => vars[name] ?? placeholder);
+  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+    const value = vars[name];
+    return value === undefined ? placeholder : isolate(value);
+  });
 }
 
 export const currentLang = (): Lang => current;
