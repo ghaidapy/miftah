@@ -215,7 +215,8 @@ pub fn run() {
             commands::stop_shortcut_recording,
             commands::set_shortcut,
             commands::set_paused,
-            commands::set_auto_settings
+            commands::set_auto_settings,
+            commands::set_start_with_windows
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {

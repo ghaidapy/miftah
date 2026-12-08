@@ -1,6 +1,7 @@
 <script lang="ts">
   import SettingRow from "../components/SettingRow.svelte";
-  import { app, updateUi } from "../lib/app.svelte";
+  import Switch from "../components/Switch.svelte";
+  import { app, setStartup, updateUi } from "../lib/app.svelte";
   import { type LanguageSetting, t } from "../lib/i18n.svelte";
   import type { ThemeSetting } from "../lib/ipc";
 
@@ -39,6 +40,22 @@
         <option value={option}>{t(`general.theme.${option}`)}</option>
       {/each}
     </select>
+  {/snippet}
+</SettingRow>
+
+<!-- On from the installer (S73, ADR 0013); kept in Windows' startup list, not in settings. -->
+<SettingRow
+  label={t("general.startWithWindows.label")}
+  description={t("general.startWithWindows.description")}
+  labelId="start-with-windows"
+>
+  {#snippet control()}
+    <Switch
+      checked={app.startWithWindows}
+      labelledby="start-with-windows"
+      describedby="start-with-windows-description"
+      onchange={(on) => void setStartup(on)}
+    />
   {/snippet}
 </SettingRow>
 

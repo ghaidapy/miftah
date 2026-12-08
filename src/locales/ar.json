@@ -191,6 +191,10 @@
       "light": "فاتح",
       "dark": "داكن"
     },
+    "startWithWindows": {
+      "label": "التشغيل مع ويندوز",
+      "description": "يبدأ مفتاح بهدوء في شريط المهام عند تسجيل الدخول."
+    },
     "about": {
       "label": "حول مفتاح",
       "version": "الإصدار {version}"

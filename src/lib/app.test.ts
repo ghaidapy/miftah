@@ -15,6 +15,7 @@ const ipc = vi.hoisted(() => {
     },
     paused: false,
     auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true },
+    startWithWindows: true,
   });
   return {
     loaded,
@@ -25,6 +26,7 @@ const ipc = vi.hoisted(() => {
     listenForNotices: vi.fn(async () => {}),
     listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
+    setStartWithWindows: vi.fn(async (on: boolean) => on),
     setAutoSettings: vi.fn(
       async (auto: {
         enabled: boolean;
@@ -45,12 +47,13 @@ vi.mock("./ipc", () => ({
   listenForNotices: ipc.listenForNotices,
   listenForState: ipc.listenForState,
   setPaused: ipc.setPaused,
+  setStartWithWindows: ipc.setStartWithWindows,
   setAutoSettings: ipc.setAutoSettings,
 }));
 vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
-const { app, chooseAuto, loadApp, selectTab, setAuto, setOn, updateUi } =
+const { app, chooseAuto, loadApp, selectTab, setAuto, setOn, setStartup, updateUi } =
   await import("./app.svelte");
 
 beforeEach(async () => {
@@ -117,6 +120,18 @@ describe("updateUi", () => {
     selectTab("words");
     await pending;
     expect(app.ui.lastTab).toBe("words");
+  });
+
+  it("s73_start_with_windows_shows_what_windows_has_and_turns_off", async () => {
+    expect(app.startWithWindows).toBe(true);
+    await setStartup(false);
+    expect(ipc.setStartWithWindows).toHaveBeenLastCalledWith(false);
+    expect(app.startWithWindows).toBe(false);
+    // Windows refused: the switch shows what it still is, and says so.
+    ipc.setStartWithWindows.mockRejectedValueOnce(new Error("refused"));
+    await setStartup(true);
+    expect(app.startWithWindows).toBe(false);
+    expect(app.saveError).toContain("refused");
   });
 
   it("s37_turning_miftah_off_and_on_follows_the_app", async () => {
