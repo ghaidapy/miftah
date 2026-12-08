@@ -155,16 +155,16 @@ pub fn set_update_settings(
     Ok(state.settings().updates)
 }
 
-/// Check now (F11): asks for a newer version in the background; General hears when it's done.
+/// Check now (F11): asks for a newer version in the background; General hears as it goes.
 #[tauri::command]
 pub fn check_for_updates(app: AppHandle) {
     updates::check(&app);
 }
 
-/// Restart to update (S70): installs the downloaded update and exits.
+/// Restart to update (S70): downloads and installs it, and exits; General hears if it fails.
 #[tauri::command]
-pub fn restart_to_update(app: AppHandle) -> Result<(), String> {
-    updates::restart(&app)
+pub fn restart_to_update(app: AppHandle) {
+    updates::restart(&app);
 }
 
 /// Turns Start with Windows on or off (S73) and says whether it's on now; an error if Windows

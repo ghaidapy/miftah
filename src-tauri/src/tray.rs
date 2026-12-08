@@ -35,7 +35,7 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
         ],
     )?;
     // A downloaded update offers itself at the top (S70).
-    if matches!(updates::status(app), updates::Status::Ready { .. }) {
+    if updates::status(app).offers_restart() {
         let restart = i18n::text(lang, "tray.update");
         menu.prepend(&MenuItem::with_id(
             app,
@@ -58,6 +58,20 @@ fn tooltip(app: &AppHandle, lang: Lang) -> String {
     i18n::text(lang, key)
 }
 
+/// Removes the tray icon, so Miftah leaves none behind when it exits to update (S70). Call it on
+/// the main thread.
+pub fn remove(app: &AppHandle) {
+    let _ = app.remove_tray_by_id(ID);
+}
+
+/// Puts the tray icon back if it was removed: an update whose installer failed to start (S71).
+pub fn restore(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
+    if app.tray_by_id(ID).is_none() {
+        create(app, lang)?;
+    }
+    Ok(())
+}
+
 pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .menu(&menu(app, lang)?)
@@ -70,10 +84,8 @@ pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
                 let _ = shortcut::set_paused(app, !paused(app));
             }
             QUIT => app.exit(0),
-            // Installs it and exits; if the installer can't start, Miftah keeps running.
-            UPDATE => {
-                let _ = updates::restart(app);
-            }
+            // Downloads and installs it, and exits; if a step fails, Miftah keeps running.
+            UPDATE => updates::restart(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
