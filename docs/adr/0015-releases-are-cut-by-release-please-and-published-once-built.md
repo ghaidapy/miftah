@@ -41,16 +41,28 @@ last release.
   `tauri.release.conf.json`, signs, and attaches the installer, its `.sig` and `latest.json`; only
   then does it publish the release and mark it latest. A failed build leaves a draft that no user
   or updater sees; running the workflow by hand with its tag finishes it.
-- **The job that holds the key** pins its actions by commit, restores no cache, installs Rust with
-  the runner's own rustup, and builds only a tag that is on `main`.
+- **The key lives in a `release` environment** that only `main` may use, so a workflow edited
+  on another branch can't reach it. The job that holds it pins its actions by commit, restores no
+  cache, keeps no git credentials, installs Rust with the runner's own rustup, and builds only a tag
+  that is on `main`. (GitHub offers environments to private repositories only on paid plans, so
+  the key moves there when the repository goes public; until then it is a repository secret.)
+- **`latest.json` points at the release's own download link**
+  (`github.com/…/releases/download/<tag>/<installer>`). tauri-action writes API links, which
+  allow 60 requests an hour per address without a token, so users behind one shared address could
+  fail to update.
 - **The installer isn't code-signed** for v0.1.0 (no Authenticode certificate), so SmartScreen
   may warn when it's first run. Updates are still checked against Miftah's own update key.
 - **The first release, v0.1.0, is cut by hand, once**, with notes written for a first release:
-  some 350 commits from before any release would make poor ones. Once this pipeline is on `main`:
-  push the tag `v0.1.0` at `main` (a draft release doesn't create its tag), create a draft release
-  for it with the notes, and run the release workflow by hand with `tag=v0.1.0`. release-please
-  starts from there: the manifest says 0.1.0, and `bootstrap-sha` keeps it from reading the
-  history before this pipeline.
+  some 350 commits from before any release would make poor ones. release-please starts from there:
+  the manifest says 0.1.0, and `bootstrap-sha` keeps it from reading the history before this
+  pipeline. The steps, in order:
+  1. Squash this pipeline into `main` under a `ci:` title, and merge nothing else into `main`
+     until v0.1.0 is tagged: a `feat:` or `fix:` there first would open a release pull request
+     for a version after 0.1.0, which release-please would then never close (close it by hand).
+  2. Make the repository public, then turn on its branch rules, the `release` environment with the
+     key (removing the repository-wide copy) and private vulnerability reporting.
+  3. Push the tag `v0.1.0` at `main` (a draft release doesn't create its tag), create a draft
+     release for it with the notes, and run the release workflow by hand with `tag=v0.1.0`.
 - The repository goes public with v0.1.0, and its branch rules (`.github/rulesets/`) are enforced
   from then.
 

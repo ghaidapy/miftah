@@ -54,11 +54,11 @@ squashed commit named after its pull request; `dev` keeps every commit.
 
 2. **Do the work.** Commit to the feature branch with
    [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, …).
-   Releases and the changelog are built from these messages.
+   On `main`, each pull request's title becomes its commit and its line in the release notes.
 
 3. **Put it on dev.** From the feature branch, create a `-dev` branch, merge the latest dev into it,
-   push, and open a pull request to `dev`. CI checks it (a downloadable dev installer is added in
-   FR-12).
+   push, and open a pull request to `dev`. CI checks it, and an independent review reads it; then
+   the maintainer gets a tryout installer and a short list to try.
 
    ```sh
    git switch -c feature/FR-5-manual-convert-dev
@@ -92,7 +92,7 @@ squashed commit named after its pull request; `dev` keeps every commit.
    line in the release notes (ADR 0015). `dev` keeps every commit.
 
    ```sh
-   gh pr merge 78 --squash --subject "feat: signed auto-updates (FR-12.2) (#78)" --body ""
+   gh pr merge <n> --squash --subject "<the pull request's title> (#<n>)" --body ""
    ```
 
 7. **Release.** release-please keeps a pull request open on `main` with the next version and its
