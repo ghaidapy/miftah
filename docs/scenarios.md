@@ -95,7 +95,7 @@ Flows are in [flows.md](flows.md).
 | S60 | Manual mode, window closed, idle    | Under 15 MB of private memory (Task Manager's Memory column), 0% CPU, no keyboard hook.   | M   |
 | S61 | Close the window                    | WebView2 processes exit within seconds.                                                   | M   |
 | S62 | A week of normal use                | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile. | M   |
-| S63 | Check for updates automatically off | Miftah makes no network requests at all, unless you press Check now.                      | U M |
+| S63 | Check for updates automatically off | Miftah makes no network requests unless you press Check now or Restart to update.         | U M |
 | S64 | Benchmarks                          | Converting 1,000 characters takes under 5 ms; Auto mode spends under 50 µs per key.       | U   |
 
 ## G · Updates and delivery

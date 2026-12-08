@@ -1,0 +1,133 @@
+name: Release
+
+# Releases (FR-12.3, ADR 0015). On each push to main, release-please opens or updates a pull
+# request with the next version and its changelog. Merging that pull request creates the release
+# as a draft with its tag; the build job then adds the signed installer, its signature and the
+# updater's latest.json, and only then publishes it, so the updater never sees a release without
+# them. Run by hand with a tag, it builds and publishes that draft release: the first one, v0.1.0,
+# or one whose build failed.
+#
+# The build job holds the update signing key, which every installed copy trusts. The key lives in
+# the `release` environment, which only main may use; the job's actions are pinned by commit, it
+# uses no cache, and it builds only a tag on main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release to build and publish (for example v0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Release pull request
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      # Labels on the release pull request.
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      pr: ${{ steps.release.outputs.pr }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+
+  # A pull request pushed with GITHUB_TOKEN starts no workflows, so CI wouldn't run on the release
+  # pull request; workflow_dispatch is one of the two events that token may start. This job alone
+  # may start workflows, and runs no third-party code.
+  release-ci:
+    name: CI for the release pull request
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+  build:
+    name: Build, sign and publish
+    needs: release-please
+    # Also when release-please was skipped, for a run by hand.
+    if: >-
+      ${{ !cancelled() && (needs.release-please.outputs.created == 'true' ||
+      github.event_name == 'workflow_dispatch') }}
+    runs-on: windows-latest
+    # Holds the signing key and its password; only workflows running from main may use it.
+    environment: release
+    concurrency:
+      group: release-build-${{ inputs.tag || needs.release-please.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build only a tag on main
+        run: |
+          git merge-base --is-ancestor "$env:TAG" origin/main
+          if ($LASTEXITCODE -ne 0) { throw "$env:TAG is not on main" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      # The runner's own rustup, rather than a third-party action, next to the signing key.
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
+      # Builds the installer with the release config, which turns on the updater's files (ADR
+      # 0014), signs them with the key, and uploads the installer, its .sig and latest.json to the
+      # draft release.
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ env.TAG }}
+          releaseDraft: true
+          updaterJsonPreferNsis: true
+          args: --config src-tauri/tauri.release.conf.json
+      # tauri-action points latest.json at the API (api.github.com/.../releases/assets/<id>),
+      # which allows 60 requests an hour per address without a token. Point it at the release's
+      # own download link instead, as the update check's URL already is.
+      - name: Point latest.json at the release's download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $setup = gh release view "$env:TAG" --repo $repo --json assets `
+            --jq '.assets[] | select(.name | endswith("-setup.exe")) | .name'
+          if (-not $setup) { throw "No installer in $env:TAG" }
+          gh release download "$env:TAG" --repo $repo --pattern latest.json --dir updater
+          if ($LASTEXITCODE -ne 0) { throw "No latest.json in $env:TAG" }
+          $url = "https://github.com/$repo/releases/download/$env:TAG/$setup"
+          # Node, not ConvertFrom-Json, which would turn pub_date into a date and write it back
+          # differently; every other field stays as tauri-action wrote it.
+          node -e "const fs=require('fs');const f='updater/latest.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));for(const p of Object.values(j.platforms))p.url=process.argv[1];fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n')" $url
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't rewrite latest.json" }
+          gh release upload "$env:TAG" updater/latest.json --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't upload latest.json" }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --draft=false --latest

@@ -30,15 +30,16 @@ gitGraph
   checkout dev
   merge FR-5-manual-dev
   checkout main
-  merge FR-4-packs tag: "v0.0.9"
+  commit id: "feat: word packs (#4)" tag: "v0.0.9"
   checkout FR-5-manual
   merge main
   checkout main
-  merge FR-5-manual tag: "v0.1.0"
+  commit id: "feat: manual convert (#6)" tag: "v0.1.0"
 ```
 
 The chart drops the `feature/` prefix to save space. The `-dev` branch absorbs dev's other
-unfinished work, so that work never leaks into `main`.
+unfinished work, so that work never leaks into `main`. Each feature lands on `main` as one
+squashed commit named after its pull request; `dev` keeps every commit.
 
 ## Steps
 
@@ -53,11 +54,11 @@ unfinished work, so that work never leaks into `main`.
 
 2. **Do the work.** Commit to the feature branch with
    [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, …).
-   Releases and the changelog are built from these messages.
+   On `main`, each pull request's title becomes its commit and its line in the release notes.
 
 3. **Put it on dev.** From the feature branch, create a `-dev` branch, merge the latest dev into it,
-   push, and open a pull request to `dev`. CI checks it (a downloadable dev installer is added in
-   FR-12).
+   push, and open a pull request to `dev`. CI checks it, and an independent review reads it; then
+   the maintainer gets a tryout installer and a short list to try.
 
    ```sh
    git switch -c feature/FR-5-manual-convert-dev
@@ -87,8 +88,18 @@ unfinished work, so that work never leaks into `main`.
    git push -u origin feature/FR-5-manual-convert
    ```
 
-7. **Release** _(automated in FR-12)_. release-please opens a version + changelog pull request on
-   `main`. Merging it tags the release and triggers the installer build.
+   Squash it into `main`: one commit with the pull request's conventional title, which becomes its
+   line in the release notes (ADR 0015). `dev` keeps every commit.
+
+   ```sh
+   gh pr merge <n> --squash --subject "<the pull request's title> (#<n>)" --body ""
+   ```
+
+7. **Release.** release-please keeps a pull request open on `main` with the next version and its
+   changelog, built from the commit messages, and CI runs on it like on any other. Merging it,
+   after the maintainer's OK, creates the release as a draft; the release workflow builds and signs
+   the installer, attaches it with its signature and `latest.json`, and then publishes the release
+   ([ADR 0015](adr/0015-releases-are-cut-by-release-please-and-published-once-built.md)).
 
 Dependabot pull requests are the one exception: they target `main` directly and must pass CI. One
 that needs code changes to pass is redone on a feature branch through the steps above, and closed.
