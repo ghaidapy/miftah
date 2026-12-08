@@ -158,6 +158,20 @@ impl Default for AutoSettings {
     }
 }
 
+/// Updates (FR-12.2, F11): checked automatically by default. Off, Miftah makes no network request
+/// unless you press Check now (S63).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSettings {
+    pub automatic: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self { automatic: true }
+    }
+}
+
 /// Unknown fields are ignored and missing ones take their defaults, so older and newer files load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -171,6 +185,7 @@ pub struct Settings {
     /// Miftah is turned off (FR-6.2): its shortcut goes back to other apps until it's on again.
     pub paused: bool,
     pub auto: AutoSettings,
+    pub updates: UpdateSettings,
 }
 
 impl Default for Settings {
@@ -184,6 +199,7 @@ impl Default for Settings {
             convert: ConvertSettings::default(),
             paused: false,
             auto: AutoSettings::default(),
+            updates: UpdateSettings::default(),
         }
     }
 }
@@ -372,6 +388,10 @@ mod tests {
         assert!(
             settings.auto.password_pause,
             "a file without Auto mode settings pauses in password fields"
+        );
+        assert!(
+            settings.updates.automatic,
+            "a file from before FR-12.2 checks for updates"
         );
     }
 

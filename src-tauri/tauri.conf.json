@@ -27,6 +27,17 @@
         "installMode": "currentUser",
         "installerHooks": "./windows/installer-hooks.nsh"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBERERFQTdGODM4QkNGODQKUldTRXo0dURmK3JkRGY1ZmZEVFhRN1dDcVBLWnB5Tjgzb3FzT3V5TmZ3VTl1UmcxSElMeG5RWEIK",
+      "endpoints": ["https://github.com/ghaidapy/miftah/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive",
+        "installerArgs": ["/R"]
+      }
     }
   }
 }

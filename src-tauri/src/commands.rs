@@ -18,8 +18,11 @@ use crate::i18n::{self, Lang};
 use crate::keyboard::{self, KeyboardError, KeyboardView};
 use crate::packs::{self, PackView};
 use crate::platform::{self, InstalledLayout};
-use crate::settings::{self, AutoSettings, ConvertSettings, LoadOutcome, Settings, UiSettings};
+use crate::settings::{
+    self, AutoSettings, ConvertSettings, LoadOutcome, Settings, UiSettings, UpdateSettings,
+};
 use crate::shortcut::{self, Notice};
+use crate::updates;
 use crate::{AppState, auto, digits, lock};
 use crate::{tray, window};
 
@@ -41,6 +44,9 @@ pub struct SettingsView {
     auto: AutoSettings,
     /// Windows starts this copy at sign-in (S73), as its Run key says.
     start_with_windows: bool,
+    /// Updates: the setting, and where they stand (F11).
+    updates: UpdateSettings,
+    update: updates::Status,
 }
 
 /// The conversion shortcut as Home shows it (FR-5.1, FR-6).
@@ -131,7 +137,34 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         paused: settings.paused,
         auto: settings.auto.clone(),
         start_with_windows: platform::starts_with_windows(),
+        updates: settings.updates.clone(),
+        update: updates::status(&app),
     }
+}
+
+/// Turns automatic update checks on or off and saves it (S63); returns what's stored.
+#[tauri::command]
+pub fn set_update_settings(
+    state: State<'_, AppState>,
+    updates: UpdateSettings,
+) -> Result<UpdateSettings, String> {
+    state.update(|settings| {
+        settings.updates = updates;
+        Ok::<_, Infallible>(())
+    })?;
+    Ok(state.settings().updates)
+}
+
+/// Check now (F11): asks for a newer version in the background; General hears when it's done.
+#[tauri::command]
+pub fn check_for_updates(app: AppHandle) {
+    updates::check(&app);
+}
+
+/// Restart to update (S70): installs the downloaded update and exits.
+#[tauri::command]
+pub fn restart_to_update(app: AppHandle) -> Result<(), String> {
+    updates::restart(&app)
 }
 
 /// Turns Start with Windows on or off (S73) and says whether it's on now; an error if Windows

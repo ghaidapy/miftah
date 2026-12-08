@@ -5,11 +5,16 @@ import {
   listenForNotices,
   listenForState,
   type AutoSettings,
+  type UpdateSettings,
+  type UpdateStatus,
   type Notice,
   rememberTab,
   setAutoSettings,
   setPaused,
   setStartWithWindows,
+  setUpdateSettings,
+  checkForUpdates,
+  restartToUpdate,
   setUiSettings,
   type SettingsView,
   takeNotice,
@@ -41,6 +46,9 @@ export const app = $state({
   auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true } as AutoSettings,
   /** Windows starts Miftah at sign-in (S73); on once the installer has run. */
   startWithWindows: false,
+  /** Updates (FR-12.2): the setting, and where they stand. */
+  updates: { automatic: true } as UpdateSettings,
+  update: { kind: "idle" } as UpdateStatus,
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });
@@ -69,6 +77,8 @@ export async function loadApp(): Promise<void> {
     app.paused = view.paused;
     app.auto = view.auto;
     app.startWithWindows = view.startWithWindows;
+    app.updates = view.updates;
+    app.update = view.update;
     // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
     // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
     if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
@@ -97,6 +107,7 @@ async function refreshState(): Promise<void> {
   app.paused = view.paused;
   app.shortcut = view.shortcut;
   app.auto = view.auto;
+  app.update = view.update;
 }
 
 /**
@@ -147,6 +158,31 @@ export async function setStartup(on: boolean): Promise<void> {
   } catch {
     app.saveError = t("general.startWithWindows.refused");
   }
+}
+
+/** Turns automatic update checks on or off (S63). A failed save leaves it as it was and says so. */
+export async function setAutoUpdates(automatic: boolean): Promise<void> {
+  try {
+    app.updates = await setUpdateSettings({ ...app.updates, automatic });
+    app.saveError = "";
+  } catch (error) {
+    app.saveError = String(error);
+  }
+}
+
+/** Check now (F11): shows "Checking" at once; the result comes as a state change. */
+export async function checkNow(): Promise<void> {
+  app.update = { kind: "checking" };
+  await checkForUpdates().catch(() => {
+    app.update = { kind: "failed" };
+  });
+}
+
+/** Restart to update (S70): Miftah closes and the new version starts. */
+export async function restartNow(): Promise<void> {
+  await restartToUpdate().catch(() => {
+    app.update = { kind: "failed" };
+  });
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */
