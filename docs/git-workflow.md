@@ -87,6 +87,13 @@ unfinished work, so that work never leaks into `main`.
    git push -u origin feature/FR-5-manual-convert
    ```
 
+   Merge it with a plain merge commit whose body names the pull request, not its title, so the
+   release notes list each change once, from the feature's own commits (ADR 0015):
+
+   ```sh
+   gh pr merge 78 --merge --body "Pull request #78"
+   ```
+
 7. **Release** ([ADR 0015](adr/0015-releases-are-cut-by-release-please-and-published-once-built.md)).
    release-please keeps a pull request open on `main` with the next version and its changelog,
    built from the commit messages, and CI runs on it like on any other. Merging it, after the

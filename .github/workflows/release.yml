@@ -4,11 +4,17 @@ name: Release
 # request with the next version and its changelog. Merging that pull request creates the release
 # as a draft with its tag; the build job then adds the signed installer, its signature and the
 # updater's latest.json, and only then publishes it, so the updater never sees a release without
-# them.
+# them. Run by hand with a tag, it builds and publishes that draft release: the first one, v0.1.0,
+# or one whose build failed.
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release to build and publish (for example v0.1.0)
+        required: true
 
 permissions:
   contents: read
@@ -21,6 +27,7 @@ concurrency:
 jobs:
   release-please:
     name: Release pull request
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -45,12 +52,19 @@ jobs:
   build:
     name: Build, sign and publish
     needs: release-please
-    if: ${{ needs.release-please.outputs.created == 'true' }}
+    # Also when release-please was skipped, for a run by hand.
+    if: >-
+      ${{ !cancelled() && (needs.release-please.outputs.created == 'true' ||
+      github.event_name == 'workflow_dispatch') }}
     runs-on: windows-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -67,12 +81,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag }}
+          tagName: ${{ env.TAG }}
           releaseDraft: true
           updaterJsonPreferNsis: true
           args: --config src-tauri/tauri.release.conf.json
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag }}
         run: gh release edit "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --draft=false --latest

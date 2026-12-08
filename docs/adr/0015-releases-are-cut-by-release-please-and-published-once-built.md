@@ -33,11 +33,18 @@ repository allows it.
   **draft** with its tag. The same workflow's build job (tauri-action v1) builds with
   `tauri.release.conf.json`, signs, and attaches the installer, its `.sig` and `latest.json`; only
   then does it publish the release and mark it latest. A failed build leaves a draft that no user
-  or updater sees; running the job again finishes it.
+  or updater sees; running the workflow by hand with its tag finishes it.
 - **The installer isn't code-signed** for v0.1.0 (no Authenticode certificate), so SmartScreen
   may warn when it's first run. Updates are still checked against Miftah's own update key.
-- **The first release lists features only.** Its fixes fixed work that was never released, so the
-  changelog hides fixes for v0.1.0 and shows them from v0.1.1.
+- **The first release, v0.1.0, is cut by hand, once.** Its tag goes on `main` once this pipeline is
+  in, and its notes are written for a first release; the same workflow, run by hand with the tag,
+  builds and publishes it. Some 350 commits of work before any release would make poor release
+  notes, many listed twice and many "fixes" to things never released. release-please starts from
+  there: the manifest says 0.1.0, and `bootstrap-sha` keeps it from reading the history before.
+- **A merge into `main` carries a plain message** ("Merge pull request #n from …", and the pull
+  request's number in its body), not the pull request's title. release-please reads every commit,
+  so a title in the merge commit would list each change a second time; the feature's own commits
+  are its release notes.
 - The repository goes public with v0.1.0, and its branch rules (`.github/rulesets/`) are enforced
   from then.
 
