@@ -14,6 +14,7 @@ mod settings;
 mod shortcut;
 mod store;
 mod tray;
+mod updates;
 mod window;
 
 use std::path::PathBuf;
@@ -174,7 +175,9 @@ fn config_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
     Ok(app.path().config_dir()?.join("Miftah"))
 }
 
-fn persist_tab(app: &AppHandle) {
+/// Writes the remembered tab if it changed: when the window closes, on exit, and before an update
+/// exits Miftah without one.
+pub(crate) fn persist_tab(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         state.persist_tab();
     }
@@ -192,6 +195,7 @@ pub fn run() {
             window::show(app);
         }))
         .plugin(shortcut::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_ui_settings,
@@ -216,7 +220,10 @@ pub fn run() {
             commands::set_shortcut,
             commands::set_paused,
             commands::set_auto_settings,
-            commands::set_start_with_windows
+            commands::set_start_with_windows,
+            commands::set_update_settings,
+            commands::check_for_updates,
+            commands::restart_to_update
         ])
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
@@ -248,12 +255,15 @@ pub fn run() {
             let my_words = my_words::load(&dir);
             let lang = i18n::current(settings.ui.language);
             app.manage(AppState::new(dir, (settings, outcome), packs, my_words));
+            app.manage(updates::Updates::default());
             tray::create(app.handle(), lang)?;
             // Select text anywhere, press the shortcut (FR-5.1). Registered with Windows, so no
             // keyboard hook runs; if another app holds it, Home says so.
             shortcut::register(app.handle());
             // Auto mode's keyboard hook runs only while it's on (ADR 0002).
             auto::apply(app.handle());
+            // Once per start, in the background (F11, ADR 0014).
+            updates::on_startup(app.handle());
             // Open on first run, after a recovery or read failure so the notice is seen, and when
             // a chosen keyboard was removed from Windows (F1, S81).
             if outcome != LoadOutcome::Loaded || keyboard_missing {

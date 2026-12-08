@@ -1,7 +1,14 @@
 <script lang="ts">
   import SettingRow from "../components/SettingRow.svelte";
   import Switch from "../components/Switch.svelte";
-  import { app, setStartup, updateUi } from "../lib/app.svelte";
+  import {
+    app,
+    checkNow,
+    restartNow,
+    setAutoUpdates,
+    setStartup,
+    updateUi,
+  } from "../lib/app.svelte";
   import { type LanguageSetting, t } from "../lib/i18n.svelte";
   import type { ThemeSetting } from "../lib/ipc";
 
@@ -56,6 +63,51 @@
       describedby="start-with-windows-description"
       onchange={(on) => void setStartup(on)}
     />
+  {/snippet}
+</SettingRow>
+
+<!-- Checked at startup and a day later on opening (F11, ADR 0014); off, no network at all (S63). -->
+<SettingRow
+  label={t("general.updates.label")}
+  description={t("general.updates.description")}
+  labelId="updates"
+>
+  {#snippet control()}
+    <Switch
+      checked={app.updates.automatic}
+      labelledby="updates"
+      describedby="updates-description"
+      onchange={(on) => void setAutoUpdates(on)}
+    />
+  {/snippet}
+</SettingRow>
+
+<SettingRow
+  label={t(`general.updates.${app.update.kind}`, {
+    version: "version" in app.update ? app.update.version : "",
+  })}
+  labelId="update-status"
+>
+  {#snippet control()}
+    {#if "version" in app.update}
+      <button
+        type="button"
+        class="button accent"
+        disabled={app.update.kind === "installing"}
+        onclick={() => void restartNow()}
+      >
+        {t("general.updates.restart")}
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="button"
+        disabled={app.update.kind === "checking"}
+        onclick={() => void checkNow()}
+      >
+        {t("general.updates.check")}
+      </button>
+    {/if}
   {/snippet}
 </SettingRow>
 

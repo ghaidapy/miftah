@@ -5,11 +5,16 @@ import {
   listenForNotices,
   listenForState,
   type AutoSettings,
+  type UpdateSettings,
+  type UpdateStatus,
   type Notice,
   rememberTab,
   setAutoSettings,
   setPaused,
   setStartWithWindows,
+  setUpdateSettings,
+  checkForUpdates,
+  restartToUpdate,
   setUiSettings,
   type SettingsView,
   takeNotice,
@@ -41,6 +46,9 @@ export const app = $state({
   auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true } as AutoSettings,
   /** Windows starts Miftah at sign-in (S73); on once the installer has run. */
   startWithWindows: false,
+  /** Updates (FR-12.2): the setting, and where they stand. */
+  updates: { automatic: true } as UpdateSettings,
+  update: { kind: "idle" } as UpdateStatus,
   /** What the last press of the shortcut needs to tell the user, until dismissed. */
   notice: null as Notice | null,
 });
@@ -69,6 +77,8 @@ export async function loadApp(): Promise<void> {
     app.paused = view.paused;
     app.auto = view.auto;
     app.startWithWindows = view.startWithWindows;
+    app.updates = view.updates;
+    app.update = view.update;
     // While Home has a keyboard prompt, open on Home so it's seen, instead of the last tab
     // (which may be Keyboard itself, silently counting as checked). The saved tab is unchanged.
     if (!view.keyboardReviewed || view.keyboardStatus !== "ready") app.ui.lastTab = "home";
@@ -83,8 +93,11 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
-  // Pause from the tray changes what Home shows.
+  // Pause from the tray, and update checks, change what the window shows. Read once more after
+  // listening: a change in between (an update check starts as the window opens, F11) is still
+  // seen. Only the first read reports how settings loaded (a recovery is reported once).
   await listenForState(() => void refreshState()).catch(() => {});
+  if (!app.loadError) await refreshState();
   // Listen first, then take: a notice sent in between is still picked up.
   await listenForNotices(() => void showNotice()).catch(() => {});
   await showNotice();
@@ -97,6 +110,7 @@ async function refreshState(): Promise<void> {
   app.paused = view.paused;
   app.shortcut = view.shortcut;
   app.auto = view.auto;
+  app.update = view.update;
 }
 
 /**
@@ -147,6 +161,32 @@ export async function setStartup(on: boolean): Promise<void> {
   } catch {
     app.saveError = t("general.startWithWindows.refused");
   }
+}
+
+/** Turns automatic update checks on or off (S63). A failed save leaves it as it was and says so. */
+export async function setAutoUpdates(automatic: boolean): Promise<void> {
+  try {
+    app.updates = await setUpdateSettings({ ...app.updates, automatic });
+    app.saveError = "";
+  } catch (error) {
+    app.saveError = String(error);
+  }
+}
+
+/** Check now (F11): shows the check as the app has it; later changes come as state changes. */
+export async function checkNow(): Promise<void> {
+  try {
+    await checkForUpdates();
+    await refreshState();
+  } catch {
+    app.update = { kind: "failed" };
+  }
+}
+
+/** Restart to update (S70): Miftah downloads it, closes and the new version starts (or says why not). */
+export async function restartNow(): Promise<void> {
+  await restartToUpdate().catch(() => {});
+  await refreshState();
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */

@@ -4,7 +4,7 @@
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::AppState;
-use crate::i18n;
+use crate::{i18n, updates};
 
 pub const LABEL: &str = "main";
 
@@ -16,6 +16,9 @@ pub fn show(app: &AppHandle) {
         let _ = window.set_focus();
         return;
     }
+    // Opening it (not bringing an open one forward) asks again if no check worked in the last
+    // day (F11): no timer runs.
+    updates::on_window_open(app);
     // A second launch can call this before setup has stored the state; fall back to English.
     let lang = app
         .try_state::<AppState>()

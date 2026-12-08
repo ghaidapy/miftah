@@ -150,16 +150,22 @@ each ID are in [scenarios.md](scenarios.md).
 
 ## F · Performance and privacy
 
-- [ ] S60 Idle in Manual mode with the window closed: under 15 MB in Task Manager's Memory column
-      (private memory), 0% CPU
+- [ ] S60 Idle in Manual mode with the window closed, a minute after start (after its update
+      check): under 15 MB in Task Manager's Memory column (private memory), 0% CPU
 - [ ] S61 WebView2 processes exit after closing the window
 - [ ] S62 Process Monitor: writes only to `settings.json`, `my-words.json` and WebView2's profile
 - [ ] S63 With update checks off: no network activity
 
 ## G · Updates and delivery
 
-- [ ] S70 Update from the previous release keeps settings
-- [ ] S71 A tampered update is rejected
+- [ ] S70 Update from the previous release keeps settings: General and the tray offer Restart to
+      update, and after it the new version runs, with Start with Windows as it was, the tab you
+      had open, and one tray icon. No `Miftah-*-updater-*` folder is left in `%TEMP%` after the
+      start after that
+- [ ] S63 Check for updates automatically off: Miftah starts and its window opens without a network
+      request (Resource Monitor's Network tab); Check now still checks
+- [ ] S71 A tampered update is rejected: General says it couldn't install and offers it again,
+      and the tray icon stays
 - [ ] S72 `winget install Miftah.Miftah` installs the latest release
 - [ ] S73 After installing, General → Start with Windows is on, and signing in again starts
       Miftah in the tray with no window. Off, then sign in: it doesn't start, and Task Manager's
