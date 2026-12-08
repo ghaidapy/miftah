@@ -22,6 +22,8 @@ export interface SettingsView {
   /** Miftah is turned off (FR-6.2): its shortcut does nothing until it's on again. */
   paused: boolean;
   auto: AutoSettings;
+  /** Windows starts Miftah at sign-in (S73). */
+  startWithWindows: boolean;
 }
 
 /** Auto mode (FR-8.3): fix each word typed in the wrong layout on Space. */
@@ -52,6 +54,7 @@ export interface ShortcutView {
 
 const DEFAULT_KEYS = ["Ctrl", "Alt", "Space"];
 let browserPaused = false;
+let browserStartWithWindows = true;
 let browserShortcut: ShortcutView = {
   keys: DEFAULT_KEYS,
   registered: true,
@@ -93,6 +96,7 @@ export async function getSettings(): Promise<SettingsView> {
     shortcut: browserShortcut,
     paused: browserPaused,
     auto: browserAuto,
+    startWithWindows: browserStartWithWindows,
   };
 }
 
@@ -108,6 +112,13 @@ export async function setPaused(paused: boolean): Promise<ShortcutView> {
   if (isTauri()) return invoke<ShortcutView>("set_paused", { paused });
   browserPaused = paused;
   return browserShortcut;
+}
+
+/** Turns Start with Windows on or off (S73); returns whether it's on now. */
+export async function setStartWithWindows(on: boolean): Promise<boolean> {
+  if (isTauri()) return invoke<boolean>("set_start_with_windows", { on });
+  browserStartWithWindows = on;
+  return browserStartWithWindows;
 }
 
 /** Calls `onChange` when the app changed state on its own, such as Pause from the tray. */

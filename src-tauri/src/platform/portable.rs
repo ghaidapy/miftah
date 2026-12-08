@@ -55,6 +55,14 @@ pub fn detect_keymap(_hkl: isize, _keys: impl Iterator<Item = ScanCode>) -> Keym
 
 pub fn open_language_settings() {}
 
+pub fn starts_with_windows() -> bool {
+    false
+}
+
+pub fn set_start_with_windows(_on: bool) -> bool {
+    false
+}
+
 pub fn current_thread() -> u32 {
     0
 }

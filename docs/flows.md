@@ -60,7 +60,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  ST(["Launch Miftah"]) --> SI{"Already running?"}
+  ST(["Launch Miftah: from the Start menu, or at sign-in when Start with Windows is on (S73, ADR 0013)"]) --> SI{"Already running?"}
   SI -->|yes| FOCUS["Bring the existing window to the front"] --> X(["This copy exits"])
   SI -->|no| CFG{"settings.json valid?"}
   CFG -->|missing| DEF["Create defaults: Manual mode, Ctrl+Alt+Space"] --> PACKS
