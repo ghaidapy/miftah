@@ -51,8 +51,8 @@ time of the last check that worked lives in memory.
   start, not within a day.
 - A check that can't reach GitHub (offline, or before the first public release) shows "Couldn't
   check" only when you look; nothing retries on its own. A check or a download that stalls (a
-  proxy, a captive portal) fails once no data has come for 30 seconds; a slow download that keeps
-  arriving isn't cut off.
+  proxy, a captive portal) fails if connecting and the reply's first bytes take over 30 seconds, or
+  the data then pauses for 30 seconds; a slow download that keeps arriving isn't cut off.
 - Restart to update waits a few seconds for the download before the installer appears.
 - The updater adds an HTTPS client and TLS to the app (about a megabyte), used only for these
   requests.
