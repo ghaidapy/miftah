@@ -385,7 +385,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  T(["Miftah starts, or its window opens a day or more after the last check that worked: no timer (ADR 0014)"]) --> ON{"Check automatically on? (never by itself in a development build)"}
+  T(["Miftah starts, or its window opens and no check has worked for a day: no timer (ADR 0014)"]) --> ON{"Check automatically on? (never by itself in a development build)"}
   ON -->|no| MAN(["No network request: only when you press Check now (S63)"])
   ON -->|yes| GET["One HTTPS request: latest.json on GitHub Releases"]
   MAN -.-> GET
@@ -396,8 +396,8 @@ flowchart TD
   RS -->|later| REM(["The offer stays in the General tab and the tray"])
   RS -->|yes| DL["Download the installer (a few seconds)"]
   DL --> SIG{"Downloaded, and signature valid?"}
-  SIG -->|no| REJ(["Keep the current version and its tray icon; General says it couldn't install and offers it again (S71)"])
-  SIG -->|yes| INST["Save the remembered tab, remove the tray icon, passive per-user install (/UPDATE): settings and Start with Windows kept"] --> RUN(["New version running; its starts remove the updater's leftover folder in %TEMP%"])
+  SIG -->|no| REJ(["Keep the current version with its tray icon; General says it couldn't install and offers it again (S71)"])
+  SIG -->|yes| INST["Save the remembered tab, hide the tray icon, passive per-user install (/UPDATE): settings and Start with Windows kept"] --> RUN(["New version running; its starts remove the updater's leftover folder in %TEMP%"])
 ```
 
 ## F12 Errors and recovery
