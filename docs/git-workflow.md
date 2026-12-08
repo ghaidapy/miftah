@@ -30,15 +30,16 @@ gitGraph
   checkout dev
   merge FR-5-manual-dev
   checkout main
-  merge FR-4-packs tag: "v0.0.9"
+  commit id: "feat: word packs (#4)" tag: "v0.0.9"
   checkout FR-5-manual
   merge main
   checkout main
-  merge FR-5-manual tag: "v0.1.0"
+  commit id: "feat: manual convert (#6)" tag: "v0.1.0"
 ```
 
 The chart drops the `feature/` prefix to save space. The `-dev` branch absorbs dev's other
-unfinished work, so that work never leaks into `main`.
+unfinished work, so that work never leaks into `main`. Each feature lands on `main` as one
+squashed commit named after its pull request; `dev` keeps every commit.
 
 ## Steps
 
@@ -87,11 +88,11 @@ unfinished work, so that work never leaks into `main`.
    git push -u origin feature/FR-5-manual-convert
    ```
 
-   Merge it with a plain merge commit whose body names the pull request, not its title, so the
-   release notes list each change once, from the feature's own commits (ADR 0015):
+   Squash it into `main`: one commit with the pull request's conventional title, which becomes its
+   line in the release notes (ADR 0015). `dev` keeps every commit.
 
    ```sh
-   gh pr merge 78 --merge --body "Pull request #78"
+   gh pr merge 78 --squash --subject "feat: signed auto-updates (FR-12.2) (#78)" --body ""
    ```
 
 7. **Release.** release-please keeps a pull request open on `main` with the next version and its

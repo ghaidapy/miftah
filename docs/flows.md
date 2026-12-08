@@ -421,14 +421,16 @@ None of these crash Miftah or block typing.
 
 ```mermaid
 flowchart LR
-  FB["feature/FR-n-name"] --> DEVB["feature/FR-n-name-dev"] --> PRD{"PR to dev, CI: tests, lint, benchmarks"}
-  PRD -->|pass| DEV["dev"] --> DB["CI builds a dev installer to test"]
+  FB["feature/FR-n-name"] --> DEVB["feature/FR-n-name-dev"] --> PRD{"PR to dev: CI (lint, types, tests) and an independent review"}
+  PRD -->|pass| DEV["dev"] --> DB["A tryout installer and a short list to try"]
   DB --> QA{"You approve on dev?"}
   QA -->|"no, fix on the feature branch"| FB
   QA -->|yes| PRM{"PR feature to main, CI"}
-  PRM -->|pass| MAIN["main"] --> RP["release-please opens a version + changelog PR"]
-  RP --> TAG["Merge it: tag vX.Y.Z + GitHub Release"]
-  TAG --> TA["tauri-action: build, sign, upload installer + latest.json + SHA256"]
-  TA --> WG["winget-releaser: PR to winget-pkgs"]
-  TA --> APPS["Installed copies update (F11)"]
+  PRM -->|"pass, squashed: its title is the release note"| MAIN["main"] --> RP["release-please keeps a version + changelog PR open; CI runs on it"]
+  RP --> OK{"Your OK to release?"}
+  OK -->|yes| TAG["Merge it: tag vX.Y.Z + draft release"]
+  TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json"]
+  TA --> PUB["Publish the release, marked latest"]
+  PUB --> WG["PR to winget-pkgs (S72)"]
+  PUB --> APPS["Installed copies update (F11)"]
 ```
