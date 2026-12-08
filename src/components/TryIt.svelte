@@ -106,7 +106,7 @@
     font-size: 15px;
     resize: block;
     background: var(--bg);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 4px;
   }
 

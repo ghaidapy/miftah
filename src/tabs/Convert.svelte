@@ -140,7 +140,7 @@
     padding-block: 4px;
     padding-inline: 8px;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 4px;
   }
 </style>
