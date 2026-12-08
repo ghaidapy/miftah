@@ -37,6 +37,13 @@ textarea {
   color: inherit;
 }
 
+/* A hint in an empty box is text too: the muted color reads at 4.5:1 (S53), the browser's own grey
+   doesn't. */
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -48,7 +55,7 @@ textarea {
   padding-inline: 14px;
   cursor: pointer;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
 }
 
@@ -69,7 +76,7 @@ textarea {
 .segmented {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
 }
 

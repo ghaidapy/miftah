@@ -375,7 +375,7 @@ flowchart TD
   TQ -->|no| TH{"Theme setting"}
   TH -->|System| FOLLOW["Follow Windows light or dark"]
   TH -->|"Light or Dark"| FIXED["Use that theme"]
-  FOLLOW --> ACC["Miftah's neon green accent, with black text on it (ADR 0006)"]
+  FOLLOW --> ACC["Miftah's neon green accent, with black text on it (ADR 0006). Text reads at 4.5:1 or more on its background; control edges, switches and the focus ring stand out at 3:1 (S53)"]
   FIXED --> ACC
   HC --> DONE(["Applied"])
   ACC --> DONE

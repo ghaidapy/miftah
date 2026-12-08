@@ -6,6 +6,10 @@
   --surface: #fbfbfb;
   --surface-hover: #f0f0f0;
   --border: #e5e5e5;
+
+  /* The edge of a box, list or button: 3:1 against what's around it, as WCAG asks of a control's
+     boundary (S53). Cards and dividers keep the softer --border. */
+  --control-border: #868686;
   --text: #1a1a1a;
   --text-muted: #5d5d5d;
 
@@ -30,6 +34,7 @@
     --surface: #2b2b2b;
     --surface-hover: #323232;
     --border: #3a3a3a;
+    --control-border: #808080;
     --text: #fff;
     --text-muted: #c5c5c5;
     --accent-text: #09ff00;
@@ -45,6 +50,7 @@
   --surface: #2b2b2b;
   --surface-hover: #323232;
   --border: #3a3a3a;
+  --control-border: #808080;
   --text: #fff;
   --text-muted: #c5c5c5;
   --accent-text: #09ff00;
@@ -63,6 +69,7 @@
     --surface: Canvas;
     --surface-hover: Canvas;
     --border: CanvasText;
+    --control-border: CanvasText;
     --text: CanvasText;
     --text-muted: CanvasText;
     --accent: Highlight;
