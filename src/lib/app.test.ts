@@ -287,6 +287,16 @@ describe("updates (F11)", () => {
     expect(app.update).toEqual(installing);
   });
 
+  it("s80_a_state_change_as_the_window_loads_keeps_the_settings_notice", async () => {
+    ipc.getSettings.mockClear();
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), outcome: "recovered" });
+    // A state change (an update check ending) arrives the moment the window listens.
+    ipc.listenForState.mockImplementationOnce(async (onChange) => onChange());
+    await loadApp();
+    await vi.waitFor(() => expect(ipc.getSettings).toHaveBeenCalledTimes(3));
+    expect(app.outcome).toBe("recovered");
+  });
+
   it("s71_after_restart_the_window_shows_the_failed_install_the_app_reports", async () => {
     const failed = { kind: "installFailed", version: "0.1.1" };
     ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: failed });
