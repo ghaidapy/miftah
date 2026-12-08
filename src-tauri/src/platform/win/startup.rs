@@ -90,7 +90,7 @@ fn approval() -> Option<Vec<u8>> {
             Some(&raw mut size),
         )
     };
-    if status != ERROR_SUCCESS {
+    if status != ERROR_SUCCESS || size == 0 {
         return None;
     }
     let mut bytes = vec![0u8; size as usize];
@@ -121,16 +121,18 @@ fn approved(bytes: Option<&[u8]>) -> bool {
 }
 
 /// Whether a Run value starts `exe`: the program it names, quoted or not, is that file. Windows
-/// paths ignore case, and the same file can be named in short form (`HAUWEI~1`) or long.
+/// paths ignore case, and the same file can be named in short form (`PROGRA~1`) or long. A
+/// network path isn't looked up: an unreachable share could hold the window until it times out.
 fn launches(value: &str, exe: &Path) -> bool {
     let program = program(value);
     let normalize = |path: &str| path.replace('/', "\\").to_lowercase();
     !program.is_empty()
         && (normalize(program) == normalize(&exe.to_string_lossy())
-            || std::fs::canonicalize(program)
-                .ok()
-                .zip(std::fs::canonicalize(exe).ok())
-                .is_some_and(|(named, running)| named == running))
+            || !program.starts_with(r"\\")
+                && std::fs::canonicalize(program)
+                    .ok()
+                    .zip(std::fs::canonicalize(exe).ok())
+                    .is_some_and(|(named, running)| named == running))
 }
 
 /// The program a Run value names: the quoted path, or the whole value without quotes.
