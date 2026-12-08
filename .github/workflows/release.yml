@@ -6,6 +6,9 @@ name: Release
 # updater's latest.json, and only then publishes it, so the updater never sees a release without
 # them. Run by hand with a tag, it builds and publishes that draft release: the first one, v0.1.0,
 # or one whose build failed.
+#
+# The build job holds the update signing key, which every installed copy trusts. So its actions
+# are pinned by commit, it uses no cache, and it builds only a tag on main.
 
 on:
   push:
@@ -19,34 +22,41 @@ on:
 permissions:
   contents: read
 
-# One release run at a time, never cancelled: a release half built would stay a draft.
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 jobs:
   release-please:
     name: Release pull request
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
-      # To start CI on the release pull request (see below).
-      actions: write
+      # Labels on the release pull request.
+      issues: write
     outputs:
       created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v5
-      # A pull request pushed with GITHUB_TOKEN starts no workflows, so CI wouldn't run on the
-      # release pull request; a workflow_dispatch is the one event that token may start.
-      - name: Run CI on the release pull request
-        if: ${{ steps.release.outputs.pr }}
-        env:
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+
+  # A pull request pushed with GITHUB_TOKEN starts no workflows, so CI wouldn't run on the release
+  # pull request; workflow_dispatch is one of the two events that token may start. This job alone
+  # may start workflows, and runs no third-party code.
+  release-ci:
+    name: CI for the release pull request
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
         run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
   build:
@@ -57,25 +67,32 @@ jobs:
       ${{ !cancelled() && (needs.release-please.outputs.created == 'true' ||
       github.event_name == 'workflow_dispatch') }}
     runs-on: windows-latest
+    concurrency:
+      group: release-build-${{ inputs.tag || needs.release-please.outputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
       TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TAG }}
-      - uses: actions/setup-node@v7
+          fetch-depth: 0
+      - name: Build only a tag on main
+        run: |
+          git merge-base --is-ancestor "$env:TAG" origin/main
+          if ($LASTEXITCODE -ne 0) { throw "$env:TAG is not on main" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
       - run: npm ci
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # The runner's own rustup, rather than a third-party action, next to the signing key.
+      - run: rustup toolchain install stable --profile minimal; rustup default stable
       # Builds the installer with the release config, which turns on the updater's files (ADR
       # 0014), signs them with the key in the repository's secrets, and uploads the installer, its
       # .sig and latest.json to the draft release.
-      - uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
