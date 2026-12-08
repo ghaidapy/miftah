@@ -29,17 +29,21 @@ Nothing is kept in `settings.json`.
   `Miftah` = `"<install folder>\miftah.exe"`, and a marker under the installer's own key, which says
   the default was given. An install that finds the marker leaves the Run key alone, and an update
   (`/UPDATE`) skips the hook.
-- **A newer installer** uninstalls the old copy first, without `/UPDATE`, and Tauri's uninstaller
-  then removes the Run value. So the pre-uninstall hook looks first: with Start with Windows on, it
+- **Installing over Miftah can uninstall it first**, without `/UPDATE`: the installer's default
+  for a newer or older version, and its Uninstall choice for the same one. Tauri's uninstaller
+  then removes the Run value. So the pre-uninstall hook notes whether it's there, and once the
+  uninstall has finished, the post-uninstall hook acts on it: with Start with Windows on, it
   forgets the marker, and the install that follows adds Miftah again; with it off, it keeps the
-  marker, and it stays off. Turned off in Task Manager, Windows' "off" survives the reinstall.
+  marker, and it stays off. An uninstall stopped halfway (Miftah couldn't be closed) changes
+  nothing. Turned off in Task Manager, Windows' "off" survives the reinstall. Installs that go
+  over the top (passive or silent ones, winget's) don't uninstall, and find the marker.
 - **Uninstalling** with "Delete the application data" ticked also removes `%APPDATA%\Miftah`, where
   `settings.json` and `my-words.json` live, and Windows' "off" record; Tauri's own removal covers
   only its `app.miftah` folders and the installer's key, marker included (S74).
 - **A copy that isn't installed** never adds itself. Its switch shows off (the value names another
   file, or none) until you turn it on there.
 - Paths are compared as written, ignoring case, and as the files they name, so a short name such as
-  `HAUWEI~1` matches the long one.
+  `PROGRA~1` matches the long one. A network path isn't looked up.
 - Miftah starts quietly either way: the window opens only on first run or after a problem (F1).
 - The hooks use HKCU because Miftah installs per user (`installMode: currentUser`).
 
