@@ -22,10 +22,12 @@ use super::InstalledLayout;
 mod delayed;
 pub mod desktop;
 mod hook;
+mod startup;
 
 pub use delayed::{current_thread, wait_for_press, wake};
 pub use desktop::paste_app_in_front;
 pub use hook::{HookHandle, start_hook};
+pub use startup::{set_start_with_windows, starts_with_windows};
 
 const LAYOUTS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Keyboard Layouts";
 /// `ToUnicodeEx` flag: don't change the keyboard state, so dead keys typed elsewhere aren't
@@ -49,8 +51,12 @@ fn describe(hkl: HKL) -> Option<InstalledLayout> {
     let lang_id = u16::try_from(raw & 0xFFFF).ok()?;
     let device = u16::try_from((raw >> 16) & 0xFFFF).ok()?;
     let klid = klid_for(device)?;
-    let name = registry_string(&format!(r"{LAYOUTS_KEY}\{klid}"), "Layout Text")
-        .unwrap_or_else(|| klid.clone());
+    let name = registry_string(
+        HKEY_LOCAL_MACHINE,
+        &format!(r"{LAYOUTS_KEY}\{klid}"),
+        "Layout Text",
+    )
+    .unwrap_or_else(|| klid.clone());
     // A layout id ends with the language the layout is made for (00000401: Arabic).
     let layout_lang = u32::from_str_radix(&klid, 16)
         .ok()
@@ -113,7 +119,11 @@ fn klid_by_layout_id(layout_id: u16) -> Option<String> {
             break;
         }
         let klid = String::from_utf16_lossy(&name[..length as usize]);
-        let id = registry_string(&format!(r"{LAYOUTS_KEY}\{klid}"), "Layout Id");
+        let id = registry_string(
+            HKEY_LOCAL_MACHINE,
+            &format!(r"{LAYOUTS_KEY}\{klid}"),
+            "Layout Id",
+        );
         if id.is_some_and(|id| id.eq_ignore_ascii_case(&wanted)) {
             found = Some(klid);
             break;
@@ -126,13 +136,14 @@ fn klid_by_layout_id(layout_id: u16) -> Option<String> {
     found
 }
 
-fn registry_string(path: &str, value: &str) -> Option<String> {
+/// A string value under `root`, if it's there.
+fn registry_string(root: HKEY, path: &str, value: &str) -> Option<String> {
     let (path, value) = (HSTRING::from(path), HSTRING::from(value));
     let mut size = 0u32;
     // SAFETY: first call with no buffer only reports the size in bytes.
     let status = unsafe {
         RegGetValueW(
-            HKEY_LOCAL_MACHINE,
+            root,
             &path,
             &value,
             RRF_RT_REG_SZ,
@@ -148,7 +159,7 @@ fn registry_string(path: &str, value: &str) -> Option<String> {
     // SAFETY: `buffer` holds `size` bytes.
     let status = unsafe {
         RegGetValueW(
-            HKEY_LOCAL_MACHINE,
+            root,
             &path,
             &value,
             RRF_RT_REG_SZ,

@@ -191,6 +191,10 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "startWithWindows": {
+      "label": "Start with Windows",
+      "description": "Miftah starts quietly in the tray when you sign in."
+    },
     "about": {
       "label": "About Miftah",
       "version": "Version {version}"
