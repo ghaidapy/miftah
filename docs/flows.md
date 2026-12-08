@@ -386,7 +386,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   T(["Miftah starts, or its window opens and no check has worked for a day: no timer (ADR 0014)"]) --> ON{"Check automatically on? (never by itself in a development build)"}
-  ON -->|no| MAN(["No network request: only when you press Check now (S63)"])
+  ON -->|no| MAN(["No network request unless you press Check now or Restart to update (S63)"])
   ON -->|yes| GET["One HTTPS request: latest.json on GitHub Releases"]
   MAN -.-> GET
   GET -->|"fails, or no data for 30 s"| FAIL(["Couldn't check, in General; opening the window asks again unless a check worked in the last day"])
