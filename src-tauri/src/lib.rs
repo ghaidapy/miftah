@@ -175,7 +175,9 @@ fn config_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
     Ok(app.path().config_dir()?.join("Miftah"))
 }
 
-fn persist_tab(app: &AppHandle) {
+/// Writes the remembered tab if it changed: when the window closes, on exit, and before an update
+/// exits Miftah without one.
+pub(crate) fn persist_tab(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         state.persist_tab();
     }

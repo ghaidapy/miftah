@@ -33,9 +33,13 @@ export interface UpdateSettings {
   automatic: boolean;
 }
 
-/** Where updates stand: a ready one is downloaded and verified, and a restart installs it (S70). */
+/**
+ * Where updates stand. A newer version is available until Restart to update downloads, verifies
+ * and installs it (S70); if that fails, it's offered again (S71).
+ */
 export type UpdateStatus =
-  { kind: "idle" | "checking" | "upToDate" | "failed" } | { kind: "ready"; version: string };
+  | { kind: "idle" | "checking" | "upToDate" | "failed" }
+  | { kind: "available" | "installing" | "installFailed"; version: string };
 
 /** Auto mode (FR-8.3): fix each word typed in the wrong layout on Space. */
 export interface AutoSettings {
@@ -142,12 +146,12 @@ export async function setUpdateSettings(updates: UpdateSettings): Promise<Update
   return browserUpdates;
 }
 
-/** Check now (F11): the result arrives later, as a state change. */
+/** Check now (F11): the check runs in the background; how it goes arrives as state changes. */
 export async function checkForUpdates(): Promise<void> {
   if (isTauri()) await invoke("check_for_updates");
 }
 
-/** Restart to update (S70): installs the downloaded update; this copy exits. */
+/** Restart to update (S70): downloads and installs it, and this copy exits; or it says it failed. */
 export async function restartToUpdate(): Promise<void> {
   if (isTauri()) await invoke("restart_to_update");
 }

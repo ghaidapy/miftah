@@ -1,20 +1,20 @@
 //! Updates (FR-12.2, F11, ADR 0014). Miftah asks GitHub Releases for a newer version when it
-//! starts, and again when its window opens a day or more after the last check: no timer runs in
-//! between. A newer version is downloaded in the background and its signature checked (the
-//! updater refuses one that doesn't verify, S71); then General and the tray offer "Restart to
-//! update" (S70). With automatic checks off, Miftah makes no network request unless you press
-//! Check now (S63).
+//! starts, and again when its window opens a day or more after the last check that worked: no
+//! timer runs in between. A newer version is offered in General and the tray as "Restart to
+//! update" (S70). Only then is it downloaded and its signature checked (the updater refuses one
+//! that doesn't verify, S71), and its installer run. With automatic checks off, Miftah makes no
+//! network request unless you press Check now (S63).
 
-use std::sync::Mutex;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::{AppState, lock, tray, window};
+use crate::{AppState, lock, persist_tab, tray, window};
 
-/// How long after a check opening the window asks again.
+/// How long after a check that worked opening the window asks again.
 const AGAIN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Where updates stand, as General shows it.
@@ -26,20 +26,42 @@ pub enum Status {
     Idle,
     Checking,
     UpToDate,
-    /// Downloaded and verified: a restart installs it.
-    Ready {
+    /// The check failed (offline, or no release to read).
+    Failed,
+    /// A newer version: "Restart to update" downloads and installs it.
+    Available {
         version: String,
     },
-    /// The check or the download failed (offline, or no release to read).
-    Failed,
+    /// Downloading it and checking its signature; then its installer runs and Miftah exits.
+    Installing {
+        version: String,
+    },
+    /// The download, its signature or its installer failed (S71). This version keeps running and
+    /// "Restart to update" tries again.
+    InstallFailed {
+        version: String,
+    },
 }
 
-/// The updater's state for this run. Nothing of it is written to disk.
+impl Status {
+    /// A newer version is known and not being installed, so "Restart to update" is offered.
+    pub fn offers_restart(&self) -> bool {
+        matches!(self, Self::Available { .. } | Self::InstallFailed { .. })
+    }
+
+    /// A check may start: none runs, and no newer version is known yet.
+    fn may_check(&self) -> bool {
+        matches!(self, Self::Idle | Self::UpToDate | Self::Failed)
+    }
+}
+
+/// The updater's state for this run. Nothing of it is written to disk, and the newer version is
+/// only its details until "Restart to update" downloads it (S60).
 #[derive(Default)]
 pub struct Updates {
     status: Mutex<Status>,
     last_check: Mutex<Option<Instant>>,
-    ready: Mutex<Option<(Update, Vec<u8>)>>,
+    available: Mutex<Option<Update>>,
 }
 
 /// Where updates stand now.
@@ -53,50 +75,56 @@ pub fn status(app: &AppHandle) -> Status {
 /// this is a development build.
 pub fn on_startup(app: &AppHandle) {
     std::thread::spawn(remove_leftovers);
-    if automatic(app) && !cfg!(debug_assertions) {
+    if checks_by_itself(automatic(app), cfg!(debug_assertions)) {
         check(app);
     }
 }
 
-/// When the window opens: check again if the last check was a day or more ago.
+/// When the window opens: check again if the last check that worked was a day or more ago.
 pub fn on_window_open(app: &AppHandle) {
     let Some(updates) = app.try_state::<Updates>() else {
         return;
     };
     let last = *lock(&updates.last_check);
-    if automatic(app) && !cfg!(debug_assertions) && due(last, Instant::now()) {
+    if checks_by_itself(automatic(app), cfg!(debug_assertions)) && due(last, Instant::now()) {
         check(app);
     }
 }
 
-/// Asks for a newer version and downloads it, in the background. Does nothing while a check runs
-/// or once an update is ready.
+/// Asks for a newer version, in the background. Does nothing while a check or an install runs,
+/// or once a newer version is known.
 pub fn check(app: &AppHandle) {
     let Some(updates) = app.try_state::<Updates>() else {
         return;
     };
     {
         let mut status = lock(&updates.status);
-        if matches!(*status, Status::Checking | Status::Ready { .. }) {
+        if !status.may_check() {
             return;
         }
         *status = Status::Checking;
     }
-    *lock(&updates.last_check) = Some(Instant::now());
     changed(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let found = fetch(&app).await;
+        let found = find(&app).await;
         let Some(updates) = app.try_state::<Updates>() else {
             return;
         };
         let status = match found {
-            Ok(Some((update, bytes))) => {
-                let version = update.version.clone();
-                *lock(&updates.ready) = Some((update, bytes));
-                Status::Ready { version }
+            Ok(found) => {
+                // After a failed check, opening the window asks again; after one that worked,
+                // only a day later.
+                *lock(&updates.last_check) = Some(Instant::now());
+                match found {
+                    Some(update) => {
+                        let version = update.version.clone();
+                        *lock(&updates.available) = Some(update);
+                        Status::Available { version }
+                    }
+                    None => Status::UpToDate,
+                }
             }
-            Ok(None) => Status::UpToDate,
             Err(_) => Status::Failed,
         };
         *lock(&updates.status) = status;
@@ -104,21 +132,67 @@ pub fn check(app: &AppHandle) {
     });
 }
 
-/// The newer version, downloaded and verified, if there is one.
-async fn fetch(app: &AppHandle) -> tauri_plugin_updater::Result<Option<(Update, Vec<u8>)>> {
-    let Some(update) = app.updater()?.check().await? else {
-        return Ok(None);
-    };
-    let bytes = update.download(|_, _| {}, || {}).await?;
-    Ok(Some((update, bytes)))
+/// The newer version on GitHub Releases, if there is one: one request for `latest.json`.
+async fn find(app: &AppHandle) -> tauri_plugin_updater::Result<Option<Update>> {
+    let handle = app.clone();
+    app.updater_builder()
+        .on_before_exit(move || before_exit(&handle))
+        .build()?
+        .check()
+        .await
 }
 
-/// Installs the ready update: the installer runs quietly (`/UPDATE`, passive) and starts the new
-/// version, and this one exits. `Err` if nothing is ready or the installer couldn't start.
-pub fn restart(app: &AppHandle) -> Result<(), String> {
-    let updates = app.try_state::<Updates>().ok_or("no updater")?;
-    let (update, bytes) = lock(&updates.ready).take().ok_or("no update is ready")?;
-    update.install(bytes).map_err(|error| error.to_string())
+/// "Restart to update": downloads the newer version, checks its signature and runs its installer
+/// as a passive update (`/UPDATE`), which starts the new version; this one exits. If a step fails,
+/// this version keeps running, says so, and offers it again (S71).
+pub fn restart(app: &AppHandle) {
+    let Some(updates) = app.try_state::<Updates>() else {
+        return;
+    };
+    let Some(update) = lock(&updates.available).clone() else {
+        return;
+    };
+    let version = update.version.clone();
+    {
+        let mut status = lock(&updates.status);
+        if !status.offers_restart() {
+            return;
+        }
+        *status = Status::Installing {
+            version: version.clone(),
+        };
+    }
+    changed(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // On success `install` doesn't return: the installer runs and Miftah exits.
+        if let Ok(bytes) = update.download(|_, _| {}, || {}).await {
+            let _ = update.install(bytes);
+        }
+        if let Some(updates) = app.try_state::<Updates>() {
+            *lock(&updates.status) = Status::InstallFailed { version };
+        }
+        // The installer may have failed to start after the tray icon was removed.
+        if let Some(state) = app.try_state::<AppState>() {
+            let _ = tray::restore(&app, state.lang());
+        }
+        changed(&app);
+    });
+}
+
+/// Just before the installer runs and Miftah exits: keep the remembered tab, and remove the tray
+/// icon so none is left behind. Tray icons belong to the main thread, so that part runs there.
+fn before_exit(app: &AppHandle) {
+    persist_tab(app);
+    let (done, removed) = mpsc::channel();
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        tray::remove(&handle);
+        let _ = done.send(());
+    });
+    if queued.is_ok() {
+        let _ = removed.recv();
+    }
 }
 
 /// Shows a new status in the tray and the window.
@@ -134,13 +208,20 @@ fn automatic(app: &AppHandle) -> bool {
         .is_some_and(|state| state.settings().updates.automatic)
 }
 
-/// Whether a check is due: never checked in this run, or a day or more ago.
+/// Whether Miftah checks without Check now: only with automatic checks on, and never in a
+/// development build (S63).
+fn checks_by_itself(automatic: bool, development: bool) -> bool {
+    automatic && !development
+}
+
+/// Whether a check is due: none worked yet in this run, or the last one was a day or more ago.
 fn due(last: Option<Instant>, now: Instant) -> bool {
     last.is_none_or(|last| now.saturating_duration_since(last) >= AGAIN_AFTER)
 }
 
 /// Removes the folders the updater leaves in the temp folder: it unpacks the installer into
-/// `Miftah-<version>-updater-…`, which outlives the update it ran.
+/// `Miftah-<version>-updater-…`, which outlives the update it ran. One the installer still held
+/// at this start goes at the next.
 fn remove_leftovers() {
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
         return;
@@ -162,7 +243,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn s70_a_check_is_due_at_first_and_a_day_after_the_last() {
+    fn f11_a_check_is_due_at_first_and_a_day_after_the_last() {
         let checked = Instant::now();
         assert!(due(None, checked));
         let hour = Duration::from_secs(60 * 60);
@@ -175,6 +256,14 @@ mod tests {
     }
 
     #[test]
+    fn s63_off_or_in_development_nothing_checks_by_itself() {
+        assert!(checks_by_itself(true, false));
+        assert!(!checks_by_itself(false, false));
+        assert!(!checks_by_itself(true, true));
+        assert!(!checks_by_itself(false, true));
+    }
+
+    #[test]
     fn s70_only_the_updaters_own_folders_are_tidied() {
         assert!(is_leftover("Miftah-0.1.1-updater-a1B2c3"));
         assert!(is_leftover("miftah-0.2.0-updater-zz"));
@@ -184,17 +273,53 @@ mod tests {
     }
 
     #[test]
+    fn s70_restart_is_offered_once_a_newer_version_is_known() {
+        let version = || "0.1.1".to_owned();
+        assert!(Status::Available { version: version() }.offers_restart());
+        // Pressed twice, or from the tray while General's press is downloading: one install.
+        assert!(!Status::Installing { version: version() }.offers_restart());
+        for status in [
+            Status::Idle,
+            Status::Checking,
+            Status::UpToDate,
+            Status::Failed,
+        ] {
+            assert!(!status.offers_restart(), "{status:?}");
+        }
+        // A newer version known, or a check running: Check now does nothing.
+        assert!(!Status::Available { version: version() }.may_check());
+        assert!(!Status::Checking.may_check());
+        assert!(Status::Failed.may_check());
+    }
+
+    #[test]
+    fn s71_a_failed_install_keeps_offering_the_update() {
+        let failed = Status::InstallFailed {
+            version: "0.1.1".to_owned(),
+        };
+        assert!(failed.offers_restart());
+        assert!(!failed.may_check());
+    }
+
+    #[test]
     fn s70_the_status_reads_as_the_window_expects() {
-        let ready = Status::Ready {
+        let available = Status::Available {
             version: "0.1.1".to_owned(),
         };
         assert_eq!(
-            serde_json::to_value(&ready).expect("json"),
-            serde_json::json!({ "kind": "ready", "version": "0.1.1" })
+            serde_json::to_value(&available).expect("json"),
+            serde_json::json!({ "kind": "available", "version": "0.1.1" })
         );
         assert_eq!(
             serde_json::to_value(Status::UpToDate).expect("json"),
             serde_json::json!({ "kind": "upToDate" })
+        );
+        assert_eq!(
+            serde_json::to_value(Status::InstallFailed {
+                version: "0.1.1".to_owned()
+            })
+            .expect("json"),
+            serde_json::json!({ "kind": "installFailed", "version": "0.1.1" })
         );
     }
 }

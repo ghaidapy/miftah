@@ -66,6 +66,9 @@ let confirmedLang: Lang = "en";
 let queue: Promise<void> = Promise.resolve();
 
 export async function loadApp(): Promise<void> {
+  // Pause from the tray, and update checks, change what the window shows. Listen first, then read:
+  // a change in between is still seen (an update check starts as the window opens, F11).
+  await listenForState(() => void refreshState()).catch(() => {});
   try {
     const view = await getSettings();
     app.ui = view.ui;
@@ -93,8 +96,6 @@ export async function loadApp(): Promise<void> {
   }
   setLang(confirmedLang);
   applyTheme(app.ui.theme);
-  // Pause from the tray changes what Home shows.
-  await listenForState(() => void refreshState()).catch(() => {});
   // Listen first, then take: a notice sent in between is still picked up.
   await listenForNotices(() => void showNotice()).catch(() => {});
   await showNotice();
@@ -170,19 +171,20 @@ export async function setAutoUpdates(automatic: boolean): Promise<void> {
   }
 }
 
-/** Check now (F11): shows "Checking" at once; the result comes as a state change. */
+/** Check now (F11): shows the check as the app has it; later changes come as state changes. */
 export async function checkNow(): Promise<void> {
-  app.update = { kind: "checking" };
-  await checkForUpdates().catch(() => {
+  try {
+    await checkForUpdates();
+    await refreshState();
+  } catch {
     app.update = { kind: "failed" };
-  });
+  }
 }
 
-/** Restart to update (S70): Miftah closes and the new version starts. */
+/** Restart to update (S70): Miftah downloads it, closes and the new version starts (or says why not). */
 export async function restartNow(): Promise<void> {
-  await restartToUpdate().catch(() => {
-    app.update = { kind: "failed" };
-  });
+  await restartToUpdate().catch(() => {});
+  await refreshState();
 }
 
 /** Applies a change instantly, then saves it (no Save buttons). A failed save undoes only it. */

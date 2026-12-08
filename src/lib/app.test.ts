@@ -267,24 +267,43 @@ describe("updates (F11)", () => {
     expect(app.updates.automatic).toBe(false);
   });
 
-  it("s70_check_now_shows_checking_and_the_app_says_how_it_went", async () => {
+  it("s70_check_now_shows_the_check_then_the_newer_version_and_restart", async () => {
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: { kind: "checking" } });
     await checkNow();
     expect(ipc.checkForUpdates).toHaveBeenCalled();
     expect(app.update.kind).toBe("checking");
-    // The app finds a newer version, downloads it, and says so.
+    // The app finds a newer version and says so.
     await loadApp();
     const onChange = ipc.listenForState.mock.calls.at(-1)?.[0];
-    ipc.getSettings.mockResolvedValueOnce({
-      ...ipc.loaded(),
-      update: { kind: "ready", version: "0.1.1" },
-    });
+    const available = { kind: "available", version: "0.1.1" };
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: available });
     onChange?.();
-    await vi.waitFor(() => expect(app.update).toEqual({ kind: "ready", version: "0.1.1" }));
+    await vi.waitFor(() => expect(app.update).toEqual(available));
+    // Restart to update: it downloads, then this copy exits.
+    const installing = { kind: "installing", version: "0.1.1" };
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: installing });
     await restartNow();
     expect(ipc.restartToUpdate).toHaveBeenCalled();
+    expect(app.update).toEqual(installing);
   });
 
-  it("s71_a_check_that_cant_start_says_it_failed", async () => {
+  it("s71_an_update_that_fails_to_install_is_offered_again", async () => {
+    const failed = { kind: "installFailed", version: "0.1.1" };
+    ipc.getSettings.mockResolvedValueOnce({ ...ipc.loaded(), update: failed });
+    await restartNow();
+    expect(app.update).toEqual(failed);
+  });
+
+  it("s70_the_window_listens_before_it_reads_so_no_change_is_missed", async () => {
+    ipc.listenForState.mockClear();
+    ipc.getSettings.mockClear();
+    await loadApp();
+    const listened = ipc.listenForState.mock.invocationCallOrder[0] ?? Infinity;
+    const read = ipc.getSettings.mock.invocationCallOrder[0] ?? -Infinity;
+    expect(listened).toBeLessThan(read);
+  });
+
+  it("f11_a_check_that_cant_start_says_it_failed", async () => {
     ipc.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
     await checkNow();
     expect(app.update.kind).toBe("failed");

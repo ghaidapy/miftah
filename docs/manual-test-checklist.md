@@ -159,11 +159,13 @@ each ID are in [scenarios.md](scenarios.md).
 ## G · Updates and delivery
 
 - [ ] S70 Update from the previous release keeps settings: General and the tray offer Restart to
-      update, and after it the new version runs, with Start with Windows as it was. No
-      `Miftah-*-updater-*` folder is left in `%TEMP%` after the next start
+      update, and after it the new version runs, with Start with Windows as it was, the tab you
+      had open, and one tray icon. No `Miftah-*-updater-*` folder is left in `%TEMP%` after the
+      start after that
 - [ ] S63 Check for updates automatically off: Miftah starts and its window opens without a network
       request (Resource Monitor's Network tab); Check now still checks
-- [ ] S71 A tampered update is rejected
+- [ ] S71 A tampered update is rejected: General says it couldn't install and offers it again,
+      and the tray icon stays
 - [ ] S72 `winget install Miftah.Miftah` installs the latest release
 - [ ] S73 After installing, General → Start with Windows is on, and signing in again starts
       Miftah in the tray with no window. Off, then sign in: it doesn't start, and Task Manager's

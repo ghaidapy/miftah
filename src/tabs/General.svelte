@@ -83,14 +83,19 @@
 </SettingRow>
 
 <SettingRow
-  label={app.update.kind === "ready"
-    ? t("general.updates.ready", { version: app.update.version })
-    : t(`general.updates.${app.update.kind}`)}
+  label={t(`general.updates.${app.update.kind}`, {
+    version: "version" in app.update ? app.update.version : "",
+  })}
   labelId="update-status"
 >
   {#snippet control()}
-    {#if app.update.kind === "ready"}
-      <button type="button" class="button accent" onclick={() => void restartNow()}>
+    {#if "version" in app.update}
+      <button
+        type="button"
+        class="button accent"
+        disabled={app.update.kind === "installing"}
+        onclick={() => void restartNow()}
+      >
         {t("general.updates.restart")}
       </button>
     {:else}

@@ -204,7 +204,9 @@
       "checking": "Checking for updates…",
       "upToDate": "Miftah is up to date.",
       "failed": "Couldn't check for updates.",
-      "ready": "Version {version} is ready.",
+      "available": "Version {version} is available.",
+      "installing": "Downloading version {version}…",
+      "installFailed": "Couldn't install version {version}. Try again.",
       "check": "Check now",
       "restart": "Restart to update"
     },
