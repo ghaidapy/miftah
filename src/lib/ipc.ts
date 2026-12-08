@@ -24,7 +24,22 @@ export interface SettingsView {
   auto: AutoSettings;
   /** Windows starts Miftah at sign-in (S73). */
   startWithWindows: boolean;
+  updates: UpdateSettings;
+  update: UpdateStatus;
 }
+
+/** Updates (FR-12.2, F11): checked automatically unless turned off (S63). */
+export interface UpdateSettings {
+  automatic: boolean;
+}
+
+/**
+ * Where updates stand. A newer version is available until Restart to update downloads, verifies
+ * and installs it (S70); if that fails, it's offered again (S71).
+ */
+export type UpdateStatus =
+  | { kind: "idle" | "checking" | "upToDate" | "failed" }
+  | { kind: "available" | "installing" | "installFailed"; version: string };
 
 /** Auto mode (FR-8.3): fix each word typed in the wrong layout on Space. */
 export interface AutoSettings {
@@ -55,6 +70,7 @@ export interface ShortcutView {
 const DEFAULT_KEYS = ["Ctrl", "Alt", "Space"];
 let browserPaused = false;
 let browserStartWithWindows = true;
+let browserUpdates: UpdateSettings = { automatic: true };
 let browserShortcut: ShortcutView = {
   keys: DEFAULT_KEYS,
   registered: true,
@@ -97,6 +113,8 @@ export async function getSettings(): Promise<SettingsView> {
     paused: browserPaused,
     auto: browserAuto,
     startWithWindows: browserStartWithWindows,
+    updates: browserUpdates,
+    update: { kind: "idle" },
   };
 }
 
@@ -119,6 +137,23 @@ export async function setStartWithWindows(on: boolean): Promise<boolean> {
   if (isTauri()) return invoke<boolean>("set_start_with_windows", { on });
   browserStartWithWindows = on;
   return browserStartWithWindows;
+}
+
+/** Turns automatic update checks on or off (S63); returns what's stored. */
+export async function setUpdateSettings(updates: UpdateSettings): Promise<UpdateSettings> {
+  if (isTauri()) return invoke<UpdateSettings>("set_update_settings", { updates });
+  browserUpdates = { ...updates };
+  return browserUpdates;
+}
+
+/** Check now (F11): the check runs in the background; how it goes arrives as state changes. */
+export async function checkForUpdates(): Promise<void> {
+  if (isTauri()) await invoke("check_for_updates");
+}
+
+/** Restart to update (S70): downloads and installs it, and this copy exits; or it says it failed. */
+export async function restartToUpdate(): Promise<void> {
+  if (isTauri()) await invoke("restart_to_update");
 }
 
 /** Calls `onChange` when the app changed state on its own, such as Pause from the tray. */

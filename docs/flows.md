@@ -385,19 +385,20 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  T(["Startup, then every 24 h"]) --> ON{"Check automatically on?"}
-  ON -->|no| MAN(["Only when you press Check now"])
+  T(["Miftah starts, or its window opens and no check has worked for a day: no timer (ADR 0014)"]) --> ON{"Check automatically on? (never by itself in a development build)"}
+  ON -->|no| MAN(["No network request: only when you press Check now (S63)"])
   ON -->|yes| GET["One HTTPS request: latest.json on GitHub Releases"]
   MAN -.-> GET
+  GET -->|"fails, or no data for 30 s"| FAIL(["Couldn't check, in General; opening the window asks again unless a check worked in the last day"])
   GET --> NEW{"Newer version?"}
   NEW -->|no| OK(["Up to date"])
-  NEW -->|yes| DL["Download the update in the background"]
-  DL --> SIG{"Signature valid?"}
-  SIG -->|no| REJ(["Discard it, keep the current version"])
-  SIG -->|yes| READY["General tab + tray: Restart to update"]
+  NEW -->|yes| READY["General tab + tray: Restart to update (S70); only its details are kept"]
   READY --> RS{"Restart now?"}
-  RS -->|later| REM(["Reminder stays in the General tab"])
-  RS -->|yes| INST["Quiet per-user install, settings kept"] --> RUN(["New version running"])
+  RS -->|later| REM(["The offer stays in the General tab and the tray"])
+  RS -->|yes| DL["Download the installer (a few seconds; no data for 30 s fails)"]
+  DL --> SIG{"Downloaded, and signature valid?"}
+  SIG -->|no| REJ(["Keep the current version with its tray icon; General says it couldn't install and offers it again (S71)"])
+  SIG -->|yes| INST["Save the remembered tab, hide the tray icon, passive per-user install (/UPDATE): settings and Start with Windows kept"] --> RUN(["New version running; its starts remove the updater's leftover folder in %TEMP%"])
 ```
 
 ## F12 Errors and recovery

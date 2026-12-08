@@ -15,6 +15,7 @@
     "general": "General"
   },
   "tray": {
+    "update": "Restart to update",
     "open": "Open Miftah",
     "quit": "Quit",
     "pause": "Pause Miftah",
@@ -195,6 +196,19 @@
       "label": "Start with Windows",
       "description": "Miftah starts quietly in the tray when you sign in.",
       "refused": "Windows didn't let Miftah change its startup list"
+    },
+    "updates": {
+      "label": "Check for updates automatically",
+      "description": "When Miftah starts, and when you open it if no check has worked in the last day. Off: no network requests unless you press Check now.",
+      "idle": "Updates",
+      "checking": "Checking for updates…",
+      "upToDate": "Miftah is up to date.",
+      "failed": "Couldn't check for updates.",
+      "available": "Version {version} is available.",
+      "installing": "Downloading version {version}…",
+      "installFailed": "Couldn't install version {version}. Try again.",
+      "check": "Check now",
+      "restart": "Restart to update"
     },
     "about": {
       "label": "About Miftah",

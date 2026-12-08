@@ -5,12 +5,13 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::i18n::{self, Lang};
-use crate::{AppState, shortcut, window};
+use crate::{AppState, shortcut, updates, window};
 
 const ID: &str = "main";
 const OPEN: &str = "open";
 const PAUSE: &str = "pause";
 const QUIT: &str = "quit";
+const UPDATE: &str = "update";
 
 /// Whether Miftah is turned off (FR-6.2).
 fn paused(app: &AppHandle) -> bool {
@@ -24,7 +25,7 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
     } else {
         "tray.pause"
     };
-    Menu::with_items(
+    let menu = Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, OPEN, i18n::text(lang, "tray.open"), true, None::<&str>)?,
@@ -32,7 +33,19 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, i18n::text(lang, "tray.quit"), true, None::<&str>)?,
         ],
-    )
+    )?;
+    // A downloaded update offers itself at the top (S70).
+    if updates::status(app).offers_restart() {
+        let restart = i18n::text(lang, "tray.update");
+        menu.prepend(&MenuItem::with_id(
+            app,
+            UPDATE,
+            restart,
+            true,
+            None::<&str>,
+        )?)?;
+    }
+    Ok(menu)
 }
 
 /// The tooltip says when Miftah is off.
@@ -45,6 +58,17 @@ fn tooltip(app: &AppHandle, lang: Lang) -> String {
     i18n::text(lang, key)
 }
 
+/// Hides the tray icon before Miftah exits to update, so none is left behind (S70), and shows it
+/// again if the installer failed to start (S71). The icon is kept, not created again: its menu
+/// handler is registered app-wide, so a second icon would run every menu click twice. Waits for
+/// the main thread, where the icon lives.
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(ID) {
+        let _ = tray.set_visible(visible);
+    }
+}
+
+/// Creates the tray icon, once at startup.
 pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .menu(&menu(app, lang)?)
@@ -57,6 +81,8 @@ pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
                 let _ = shortcut::set_paused(app, !paused(app));
             }
             QUIT => app.exit(0),
+            // Downloads and installs it, and exits; if a step fails, Miftah keeps running.
+            UPDATE => updates::restart(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
