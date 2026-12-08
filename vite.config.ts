@@ -23,5 +23,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
+    // The theme's tokens are read as text by its contrast test (S53); other CSS stays out.
+    css: { include: [/theme\.css\?raw$/] },
   },
 });
