@@ -39,6 +39,8 @@ pub struct SettingsView {
     paused: bool,
     /// Auto mode (FR-8.3).
     auto: AutoSettings,
+    /// Windows starts this copy at sign-in (S73), as its Run key says.
+    start_with_windows: bool,
 }
 
 /// The conversion shortcut as Home shows it (FR-5.1, FR-6).
@@ -128,7 +130,19 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         shortcut: shortcut_view(&state),
         paused: settings.paused,
         auto: settings.auto.clone(),
+        start_with_windows: platform::starts_with_windows(),
     }
+}
+
+/// Turns Start with Windows on or off (S73) and says whether it's on now; an error if Windows
+/// refused the change.
+#[tauri::command]
+pub fn set_start_with_windows(on: bool) -> Result<bool, String> {
+    if !platform::set_start_with_windows(on) {
+        // The window says so in its own language (general.startWithWindows.refused).
+        return Err("startup list refused".to_owned());
+    }
+    Ok(platform::starts_with_windows())
 }
 
 /// A notice from the last press of the shortcut, handed over once (F3).

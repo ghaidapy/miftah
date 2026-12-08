@@ -21,7 +21,7 @@ and Miftah turns it into what you meant and switches your keyboard.
   template you can check and edit.
 - **Smart about لا:** ambiguous keys are resolved with English and Arabic word packs.
 - **Options:** custom shortcut, number conversion (1 2 3 ⇄ ١ ٢ ٣), switch keyboard after
-  converting, "My words" that are never converted.
+  converting, "My words" that are never converted, and Start with Windows (on by default).
 - **Interface:** English and Arabic (fully mirrored), light, dark and Windows contrast themes.
 - **Light:** under 15 MB of memory when idle, no telemetry, no files beyond your settings.
 
