@@ -4,12 +4,14 @@
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::AppState;
-use crate::i18n;
+use crate::{i18n, updates};
 
 pub const LABEL: &str = "main";
 
 /// Brings the window to the front, creating it if it isn't open.
 pub fn show(app: &AppHandle) {
+    // A day after the last check, opening the window asks again (F11): no timer runs.
+    updates::on_window_open(app);
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.unminimize();
         let _ = window.show();

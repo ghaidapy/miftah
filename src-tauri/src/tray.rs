@@ -5,12 +5,13 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::i18n::{self, Lang};
-use crate::{AppState, shortcut, window};
+use crate::{AppState, shortcut, updates, window};
 
 const ID: &str = "main";
 const OPEN: &str = "open";
 const PAUSE: &str = "pause";
 const QUIT: &str = "quit";
+const UPDATE: &str = "update";
 
 /// Whether Miftah is turned off (FR-6.2).
 fn paused(app: &AppHandle) -> bool {
@@ -24,7 +25,7 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
     } else {
         "tray.pause"
     };
-    Menu::with_items(
+    let menu = Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, OPEN, i18n::text(lang, "tray.open"), true, None::<&str>)?,
@@ -32,7 +33,19 @@ fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, i18n::text(lang, "tray.quit"), true, None::<&str>)?,
         ],
-    )
+    )?;
+    // A downloaded update offers itself at the top (S70).
+    if matches!(updates::status(app), updates::Status::Ready { .. }) {
+        let restart = i18n::text(lang, "tray.update");
+        menu.prepend(&MenuItem::with_id(
+            app,
+            UPDATE,
+            restart,
+            true,
+            None::<&str>,
+        )?)?;
+    }
+    Ok(menu)
 }
 
 /// The tooltip says when Miftah is off.
@@ -57,6 +70,10 @@ pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
                 let _ = shortcut::set_paused(app, !paused(app));
             }
             QUIT => app.exit(0),
+            // Installs it and exits; if the installer can't start, Miftah keeps running.
+            UPDATE => {
+                let _ = updates::restart(app);
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

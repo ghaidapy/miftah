@@ -16,6 +16,8 @@ const ipc = vi.hoisted(() => {
     paused: false,
     auto: { enabled: false, shortest: 2, capsLockPause: true, passwordPause: true },
     startWithWindows: true,
+    updates: { automatic: true },
+    update: { kind: "idle" } as { kind: string; version?: string },
   });
   return {
     loaded,
@@ -27,6 +29,9 @@ const ipc = vi.hoisted(() => {
     listenForState: vi.fn<(onChange: () => void) => Promise<void>>(async () => {}),
     setPaused: vi.fn(async () => loaded().shortcut),
     setStartWithWindows: vi.fn(async (on: boolean) => on),
+    setUpdateSettings: vi.fn(async (updates: { automatic: boolean }) => updates),
+    checkForUpdates: vi.fn(async () => {}),
+    restartToUpdate: vi.fn(async () => {}),
     setAutoSettings: vi.fn(
       async (auto: {
         enabled: boolean;
@@ -48,6 +53,9 @@ vi.mock("./ipc", () => ({
   listenForState: ipc.listenForState,
   setPaused: ipc.setPaused,
   setStartWithWindows: ipc.setStartWithWindows,
+  setUpdateSettings: ipc.setUpdateSettings,
+  checkForUpdates: ipc.checkForUpdates,
+  restartToUpdate: ipc.restartToUpdate,
   setAutoSettings: ipc.setAutoSettings,
 }));
 vi.mock("./i18n.svelte", () => ({
@@ -57,8 +65,19 @@ vi.mock("./i18n.svelte", () => ({
 }));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
-const { app, chooseAuto, loadApp, selectTab, setAuto, setOn, setStartup, updateUi } =
-  await import("./app.svelte");
+const {
+  app,
+  checkNow,
+  chooseAuto,
+  loadApp,
+  restartNow,
+  selectTab,
+  setAuto,
+  setAutoUpdates,
+  setOn,
+  setStartup,
+  updateUi,
+} = await import("./app.svelte");
 
 beforeEach(async () => {
   ipc.setUiSettings.mockReset();
@@ -237,5 +256,37 @@ describe("start with Windows (S73)", () => {
     await setStartup(true);
     expect(app.startWithWindows).toBe(false);
     expect(app.saveError).toBe("general.startWithWindows.refused");
+  });
+});
+
+describe("updates (F11)", () => {
+  it("s63_automatic_update_checks_are_on_and_turn_off", async () => {
+    expect(app.updates.automatic).toBe(true);
+    await setAutoUpdates(false);
+    expect(ipc.setUpdateSettings).toHaveBeenLastCalledWith({ automatic: false });
+    expect(app.updates.automatic).toBe(false);
+  });
+
+  it("s70_check_now_shows_checking_and_the_app_says_how_it_went", async () => {
+    await checkNow();
+    expect(ipc.checkForUpdates).toHaveBeenCalled();
+    expect(app.update.kind).toBe("checking");
+    // The app finds a newer version, downloads it, and says so.
+    await loadApp();
+    const onChange = ipc.listenForState.mock.calls.at(-1)?.[0];
+    ipc.getSettings.mockResolvedValueOnce({
+      ...ipc.loaded(),
+      update: { kind: "ready", version: "0.1.1" },
+    });
+    onChange?.();
+    await vi.waitFor(() => expect(app.update).toEqual({ kind: "ready", version: "0.1.1" }));
+    await restartNow();
+    expect(ipc.restartToUpdate).toHaveBeenCalled();
+  });
+
+  it("s71_a_check_that_cant_start_says_it_failed", async () => {
+    ipc.checkForUpdates.mockRejectedValueOnce(new Error("offline"));
+    await checkNow();
+    expect(app.update.kind).toBe("failed");
   });
 });

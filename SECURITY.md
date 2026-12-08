@@ -15,7 +15,9 @@
   (Convert → Pause in password fields; FR-9, ADR 0012).
 - Typed or selected text is **never written to disk, logged or sent anywhere**. The only file it
   writes about words is "My words", the list you add to yourself.
-- The only network request is the update check against GitHub Releases, which you can turn off.
+- The only network request is the update check against GitHub Releases: when Miftah starts, and
+  when you open it a day later. You can turn it off, and then Miftah makes none unless you press
+  Check now (ADR 0014).
   There is no telemetry.
 - Updates are signed; Miftah refuses an update whose signature doesn't verify.
 

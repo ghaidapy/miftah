@@ -90,19 +90,19 @@ Flows are in [flows.md](flows.md).
 
 ## F · Performance and privacy
 
-| ID  | Given → When                     | Then                                                                                      | By  |
-| --- | -------------------------------- | ----------------------------------------------------------------------------------------- | --- |
-| S60 | Manual mode, window closed, idle | Under 15 MB of private memory (Task Manager's Memory column), 0% CPU, no keyboard hook.   | M   |
-| S61 | Close the window                 | WebView2 processes exit within seconds.                                                   | M   |
-| S62 | A week of normal use             | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile. | M   |
-| S63 | Update checks off                | Miftah makes no network requests at all.                                                  | M   |
-| S64 | Benchmarks                       | Converting 1,000 characters takes under 5 ms; Auto mode spends under 50 µs per key.       | U   |
+| ID  | Given → When                        | Then                                                                                      | By  |
+| --- | ----------------------------------- | ----------------------------------------------------------------------------------------- | --- |
+| S60 | Manual mode, window closed, idle    | Under 15 MB of private memory (Task Manager's Memory column), 0% CPU, no keyboard hook.   | M   |
+| S61 | Close the window                    | WebView2 processes exit within seconds.                                                   | M   |
+| S62 | A week of normal use                | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile. | M   |
+| S63 | Check for updates automatically off | Miftah makes no network requests at all, unless you press Check now.                      | U M |
+| S64 | Benchmarks                          | Converting 1,000 characters takes under 5 ms; Auto mode spends under 50 µs per key.       | U   |
 
 ## G · Updates and delivery
 
 | ID  | Given → When                              | Then                                                                                                                                                                                                                            | By  |
 | --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| S70 | A newer release is published              | General tab and tray say "Restart to update". After restart: new version, same settings.                                                                                                                                        | M   |
+| S70 | A newer release is published              | General tab and tray say "Restart to update". After restart: new version, same settings.                                                                                                                                        | U M |
 | S71 | An update file with a bad signature       | Rejected. The current version keeps running.                                                                                                                                                                                    | M   |
 | S72 | `winget install Miftah.Miftah`            | Installs the latest release.                                                                                                                                                                                                    | M   |
 | S73 | Start with Windows on, then sign in again | Miftah starts quietly in the tray. On by default after installing; turning it off removes it from Windows' startup list. Turned off in Task Manager, it shows off. An update or a newer installer keeps your choice (ADR 0013). | U M |
