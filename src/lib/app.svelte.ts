@@ -1,4 +1,4 @@
-import { type Lang, resolveLanguage, setLang } from "./i18n.svelte";
+import { type Lang, resolveLanguage, setLang, t } from "./i18n.svelte";
 import {
   DEFAULT_UI,
   getSettings,
@@ -144,8 +144,8 @@ export async function setStartup(on: boolean): Promise<void> {
   try {
     app.startWithWindows = await setStartWithWindows(on);
     app.saveError = "";
-  } catch (error) {
-    app.saveError = String(error);
+  } catch {
+    app.saveError = t("general.startWithWindows.refused");
   }
 }
 

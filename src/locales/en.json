@@ -193,7 +193,8 @@
     },
     "startWithWindows": {
       "label": "Start with Windows",
-      "description": "Miftah starts quietly in the tray when you sign in."
+      "description": "Miftah starts quietly in the tray when you sign in.",
+      "refused": "Windows didn't let Miftah change its startup list"
     },
     "about": {
       "label": "About Miftah",

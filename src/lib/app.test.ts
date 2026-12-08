@@ -50,7 +50,11 @@ vi.mock("./ipc", () => ({
   setStartWithWindows: ipc.setStartWithWindows,
   setAutoSettings: ipc.setAutoSettings,
 }));
-vi.mock("./i18n.svelte", () => ({ setLang: vi.fn(), resolveLanguage: () => "en" }));
+vi.mock("./i18n.svelte", () => ({
+  setLang: vi.fn(),
+  resolveLanguage: () => "en",
+  t: (key: string) => key,
+}));
 vi.mock("./theme", () => ({ applyTheme: vi.fn() }));
 
 const { app, chooseAuto, loadApp, selectTab, setAuto, setOn, setStartup, updateUi } =
@@ -120,18 +124,6 @@ describe("updateUi", () => {
     selectTab("words");
     await pending;
     expect(app.ui.lastTab).toBe("words");
-  });
-
-  it("s73_start_with_windows_shows_what_windows_has_and_turns_off", async () => {
-    expect(app.startWithWindows).toBe(true);
-    await setStartup(false);
-    expect(ipc.setStartWithWindows).toHaveBeenLastCalledWith(false);
-    expect(app.startWithWindows).toBe(false);
-    // Windows refused: the switch shows what it still is, and says so.
-    ipc.setStartWithWindows.mockRejectedValueOnce(new Error("refused"));
-    await setStartup(true);
-    expect(app.startWithWindows).toBe(false);
-    expect(app.saveError).toContain("refused");
   });
 
   it("s37_turning_miftah_off_and_on_follows_the_app", async () => {
@@ -231,5 +223,19 @@ describe("updateUi", () => {
     await setOn(false);
     expect(app.paused).toBe(false);
     expect(app.saveError).toContain("disk full");
+  });
+});
+
+describe("start with Windows (S73)", () => {
+  it("s73_start_with_windows_shows_what_windows_has_and_turns_off", async () => {
+    expect(app.startWithWindows).toBe(true);
+    await setStartup(false);
+    expect(ipc.setStartWithWindows).toHaveBeenLastCalledWith(false);
+    expect(app.startWithWindows).toBe(false);
+    // Windows refused: the switch shows what it still is, and says so in the interface's words.
+    ipc.setStartWithWindows.mockRejectedValueOnce(new Error("refused"));
+    await setStartup(true);
+    expect(app.startWithWindows).toBe(false);
+    expect(app.saveError).toBe("general.startWithWindows.refused");
   });
 });

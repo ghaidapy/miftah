@@ -163,8 +163,11 @@ each ID are in [scenarios.md](scenarios.md).
 - [ ] S72 `winget install Miftah.Miftah` installs the latest release
 - [ ] S73 After installing, General → Start with Windows is on, and signing in again starts
       Miftah in the tray with no window. Off, then sign in: it doesn't start, and Task Manager's
-      Startup tab no longer lists it. Install again over it: still off
-- [ ] S74 Uninstall removes the app and its startup entry; `%APPDATA%Miftah` (settings, My
+      Startup tab no longer lists it. Install again over it, and run a newer installer that
+      uninstalls first: still off
+- [ ] S73 Turn Miftah off in Task Manager's Startup tab: Miftah's switch shows off. Turn the switch
+      on: Task Manager shows it on, and it starts at the next sign-in
+- [ ] S74 Uninstall removes the app and its startup entry; `%APPDATA%\Miftah` (settings, My
       words) only when "Delete the application data" is ticked
 
 ## H · Errors and recovery
