@@ -60,11 +60,13 @@ last release.
      until v0.1.0 is tagged: a `feat:` or `fix:` there first would open a release pull request
      for a version after 0.1.0, which release-please would then never close (close it by hand).
   2. Make the repository public, then turn on its branch rules, the `release` environment with the
-     key (removing the repository-wide copy) and private vulnerability reporting.
+     key (Deployment branches and tags → Selected → `main` only, not "Protected branches", which
+     would let `dev` in; then remove the repository-wide copy) and private vulnerability
+     reporting.
   3. Push the tag `v0.1.0` at `main` (a draft release doesn't create its tag), create a draft
      release for it with the notes, and run the release workflow by hand with `tag=v0.1.0`.
-- The repository goes public with v0.1.0, and its branch rules (`.github/rulesets/`) are enforced
-  from then.
+- The repository goes public just before v0.1.0 is built (step 2), and its branch rules
+  (`.github/rulesets/`) are enforced from then.
 
 ## Consequences
 

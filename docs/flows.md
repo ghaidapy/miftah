@@ -429,7 +429,7 @@ flowchart LR
   PRM -->|"pass, squashed: its title is the release note"| MAIN["main"] --> RP["release-please keeps a version + changelog PR open; CI runs on it"]
   RP --> OK{"Your OK to release?"}
   OK -->|yes| TAG["Merge it: tag vX.Y.Z + draft release"]
-  TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json"]
+  TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json (pointed at the download link)"]
   TA --> PUB["Publish the release, marked latest"]
   PUB --> WG["PR to winget-pkgs (S72)"]
   PUB --> APPS["Installed copies update (F11)"]
