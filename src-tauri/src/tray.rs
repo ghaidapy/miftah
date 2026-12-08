@@ -58,20 +58,17 @@ fn tooltip(app: &AppHandle, lang: Lang) -> String {
     i18n::text(lang, key)
 }
 
-/// Removes the tray icon, so Miftah leaves none behind when it exits to update (S70). Call it on
-/// the main thread.
-pub fn remove(app: &AppHandle) {
-    let _ = app.remove_tray_by_id(ID);
-}
-
-/// Puts the tray icon back if it was removed: an update whose installer failed to start (S71).
-pub fn restore(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
-    if app.tray_by_id(ID).is_none() {
-        create(app, lang)?;
+/// Hides the tray icon before Miftah exits to update, so none is left behind (S70), and shows it
+/// again if the installer failed to start (S71). The icon is kept, not created again: its menu
+/// handler is registered app-wide, so a second icon would run every menu click twice. Waits for
+/// the main thread, where the icon lives.
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(ID) {
+        let _ = tray.set_visible(visible);
     }
-    Ok(())
 }
 
+/// Creates the tray icon, once at startup.
 pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .menu(&menu(app, lang)?)

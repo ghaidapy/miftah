@@ -10,14 +10,15 @@ pub const LABEL: &str = "main";
 
 /// Brings the window to the front, creating it if it isn't open.
 pub fn show(app: &AppHandle) {
-    // A day after the last check, opening the window asks again (F11): no timer runs.
-    updates::on_window_open(app);
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
         return;
     }
+    // Opening it (not bringing an open one forward) asks again if no check worked in the last
+    // day (F11): no timer runs.
+    updates::on_window_open(app);
     // A second launch can call this before setup has stored the state; fall back to English.
     let lang = app
         .try_state::<AppState>()
