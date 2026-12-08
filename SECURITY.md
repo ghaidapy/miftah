@@ -21,6 +21,10 @@
   (ADR 0014).
   There is no telemetry.
 - Updates are signed; Miftah refuses an update whose signature doesn't verify.
+- Releases are built from this repository by its public
+  [release workflow](.github/workflows/release.yml), which signs each installer with Miftah's
+  update key (ADR 0015). The installer isn't signed with a Windows code-signing certificate yet,
+  so SmartScreen may warn the first time you run it.
 
 Because keyboard hooks resemble keyloggers, some antivirus tools may flag Miftah. The source and
 the release build pipeline are public so anyone can verify what it does.

@@ -8,8 +8,16 @@ and Miftah turns it into what you meant and switches your keyboard.
 | `lvpfh hgsghl ugd;l`     | مرحبا السلام عليكم |
 | `اثممخ`                  | hello              |
 
-> **Status:** in development. The first release (v0.1.0) is planned; see the
-> [milestones](#roadmap).
+> **Status:** early: v0.1.0 is the first release. See the [roadmap](#roadmap).
+
+## Install
+
+Download `Miftah_<version>_x64-setup.exe` from the
+[latest release](https://github.com/ghaidapy/miftah/releases/latest) and run it. It installs for
+your Windows account only, without administrator rights, and starts with Windows (General → Start
+with Windows). The installer isn't code-signed yet, so Windows SmartScreen may say it protected
+your PC: choose **More info** → **Run anyway**. After that, Miftah updates itself (General →
+Check for updates automatically).
 
 ## Features (v0.1.0)
 
@@ -24,6 +32,7 @@ and Miftah turns it into what you meant and switches your keyboard.
   converting, "My words" that are never converted, and Start with Windows (on by default).
 - **Interface:** English and Arabic (fully mirrored), light, dark and Windows contrast themes.
 - **Light:** under 15 MB of memory when idle, no telemetry, no files beyond your settings.
+- **Updates:** signed, checked when Miftah starts, installed when you choose Restart to update.
 
 ## Development
 

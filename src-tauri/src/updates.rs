@@ -17,9 +17,10 @@ use crate::{AppState, lock, persist_tab, tray, window};
 /// How long after a check that worked opening the window asks again.
 const AGAIN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// How long connecting, or a pause in the data, may last before the check or the download counts
-/// as failed: a stalled connection (a proxy, a captive portal) mustn't leave "Checking" or
-/// "Downloading" for good. A slow download that keeps arriving isn't cut off.
+/// How long the reply's first bytes (connecting and the redirect included), or a later pause in
+/// the data, may take before the check or the download counts as failed: a stalled connection (a
+/// proxy, a captive portal) mustn't leave "Checking" or "Downloading" for good. A slow download
+/// that keeps arriving isn't cut off.
 const STALLED_AFTER: Duration = Duration::from_secs(30);
 
 /// Where updates stand, as General shows it.
