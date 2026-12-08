@@ -37,8 +37,14 @@ function contrast(theme: Tokens, one: string, other: string): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
-const light = tokens(":root");
-const dark = { ...light, ...tokens(':root[data-theme="dark"]') };
+/** The light theme, and the dark one as the cascade gives it: light's tokens with dark's on top. */
+function themes(): [string, Tokens][] {
+  const light = tokens(":root");
+  return [
+    ["light", light],
+    ["dark", { ...light, ...tokens(':root[data-theme="dark"]') }],
+  ];
+}
 
 describe("theme contrast (S53)", () => {
   it("s53_the_dark_theme_is_the_same_from_the_setting_and_from_windows", () => {
@@ -46,11 +52,11 @@ describe("theme contrast (S53)", () => {
     expect(tokens(':root:not([data-theme="light"])')).toEqual(tokens(':root[data-theme="dark"]'));
   });
 
-  for (const [name, theme] of [
-    ["light", light],
-    ["dark", dark],
-  ] as const) {
+  for (const name of ["light", "dark"]) {
+    // Read inside each test, so a missing block fails a named test rather than the whole file.
+    const theme = () => new Map(themes()).get(name) ?? {};
     it(`s53_text_reads_at_4_5_to_1_in_${name}`, () => {
+      // text-muted covers descriptions and the hint in an empty box (::placeholder) too.
       const pairs: [string, string][] = [
         ...["text", "text-muted", "accent-text"].flatMap((text) =>
           ["bg", "surface", "surface-hover", "notice-bg"].map((ground): [string, string] => [
@@ -62,17 +68,18 @@ describe("theme contrast (S53)", () => {
         ["on-accent", "accent-hover"],
       ];
       for (const [text, ground] of pairs) {
-        const ratio = contrast(theme, text, ground);
+        const ratio = contrast(theme(), text, ground);
         expect(ratio, `${text} on ${ground}: ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
       }
     });
 
     it(`s53_controls_and_the_focus_ring_stand_out_at_3_to_1_in_${name}`, () => {
       // A control's edge, the focus ring, a switch's outline and knob (text-muted), and the
-      // chosen tab's line and an accent button's edge (accent-text), against what's around them.
+      // chosen tab's line and an accent button's edge (accent-text), against what's around them,
+      // a notice's Dismiss button on the notice included.
       for (const mark of ["control-border", "focus", "text-muted", "accent-text"]) {
-        for (const ground of ["bg", "surface", "surface-hover"]) {
-          const ratio = contrast(theme, mark, ground);
+        for (const ground of ["bg", "surface", "surface-hover", "notice-bg"]) {
+          const ratio = contrast(theme(), mark, ground);
           expect(ratio, `${mark} on ${ground}: ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
         }
       }
