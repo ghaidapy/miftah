@@ -229,7 +229,7 @@
     padding-block: 4px;
     padding-inline: 8px;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 4px;
   }
 
@@ -263,7 +263,7 @@
     inline-size: 38px;
     padding: 2px;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-block-end-width: 2px;
     border-radius: 5px;
     transition: background 0.1s;
@@ -290,7 +290,7 @@
   }
 
   .char:hover {
-    border-color: var(--border);
+    border-color: var(--control-border);
   }
 
   .char.edited {
@@ -322,7 +322,7 @@
     padding-block: 6px;
     padding-inline: 10px;
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 4px;
   }
 </style>
