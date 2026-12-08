@@ -139,7 +139,8 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
 #[tauri::command]
 pub fn set_start_with_windows(on: bool) -> Result<bool, String> {
     if !platform::set_start_with_windows(on) {
-        return Err("Windows refused to change its startup list".to_owned());
+        // The window says so in its own language (general.startWithWindows.refused).
+        return Err("startup list refused".to_owned());
     }
     Ok(platform::starts_with_windows())
 }
