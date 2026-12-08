@@ -6,7 +6,6 @@
       "release-type": "node",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
-      "pull-request-title-pattern": "chore: release ${version}",
       "draft": true,
       "force-tag-creation": true,
       "changelog-sections": [

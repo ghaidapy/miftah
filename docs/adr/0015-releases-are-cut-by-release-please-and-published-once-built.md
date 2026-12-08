@@ -20,9 +20,10 @@ repository allows it.
 ## Decision
 
 - **release-please** ([release.yml](../../.github/workflows/release.yml), release-please-action
-  v5) runs on each push to `main` and keeps one pull request open, "chore: release x.y.z", with the
-  next version in all five files and its `CHANGELOG.md` entry. `release-please-config.json` holds
-  the files and the changelog's sections; `.release-please-manifest.json` holds the last version.
+  v5) runs on each push to `main` and keeps one pull request open, "chore(main): release x.y.z",
+  with the next version in all five files and its `CHANGELOG.md` entry.
+  `release-please-config.json` holds the files and the changelog's sections;
+  `.release-please-manifest.json` holds the last version.
   Before 1.0, a feature bumps the minor version and so does a breaking change; a fix bumps the
   patch.
 - **CI runs on the release pull request** because the release workflow starts it with a
