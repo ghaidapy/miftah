@@ -199,7 +199,7 @@
     },
     "updates": {
       "label": "Check for updates automatically",
-      "description": "When Miftah starts, and when you open it a day later. Off: no network requests unless you press Check now.",
+      "description": "When Miftah starts, and when you open it if it hasn't checked in the last day. Off: no network requests unless you press Check now.",
       "idle": "Updates",
       "checking": "Checking for updates…",
       "upToDate": "Miftah is up to date.",
