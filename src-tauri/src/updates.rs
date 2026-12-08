@@ -17,9 +17,10 @@ use crate::{AppState, lock, persist_tab, tray, window};
 /// How long after a check that worked opening the window asks again.
 const AGAIN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// How long the check, or the download, may take before it counts as failed: a stalled
-/// connection (a proxy, a captive portal) mustn't leave "Checking" or "Downloading" for good.
-const GIVE_UP_AFTER: Duration = Duration::from_secs(90);
+/// How long connecting, or a pause in the data, may last before the check or the download counts
+/// as failed: a stalled connection (a proxy, a captive portal) mustn't leave "Checking" or
+/// "Downloading" for good. A slow download that keeps arriving isn't cut off.
+const STALLED_AFTER: Duration = Duration::from_secs(30);
 
 /// Where updates stand, as General shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -166,7 +167,12 @@ pub fn check(app: &AppHandle) {
 async fn find(app: &AppHandle) -> tauri_plugin_updater::Result<Option<Update>> {
     let handle = app.clone();
     app.updater_builder()
-        .timeout(GIVE_UP_AFTER)
+        // The client settings reach the download too; the updater's own `timeout` doesn't.
+        .configure_client(|client| {
+            client
+                .connect_timeout(STALLED_AFTER)
+                .read_timeout(STALLED_AFTER)
+        })
         .on_before_exit(move || before_exit(&handle))
         .build()?
         .check()
