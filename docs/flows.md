@@ -430,7 +430,7 @@ flowchart LR
   RP --> OK{"Your OK to release?"}
   OK -->|yes| TAG["Merge it: tag vX.Y.Z + draft release"]
   TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json (pointed at the download link)"]
-  TA --> PUB["Publish the release, marked latest"]
+  TA --> PUB["Publish the release, marked latest, its notes linking the code signing policy"]
   PUB --> WG["PR to winget-pkgs (S72)"]
   PUB --> APPS["Installed copies update (F11)"]
 ```

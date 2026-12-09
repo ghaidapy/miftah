@@ -128,7 +128,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Couldn't rewrite latest.json" }
           gh release upload "$env:TAG" updater/latest.json --repo $repo --clobber
           if ($LASTEXITCODE -ne 0) { throw "Couldn't upload latest.json" }
+      # Every release page links the code signing policy and the privacy policy (ADR 0016); a run
+      # that finishes a release again doesn't add the links twice.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --draft=false --latest
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $notes = (gh release view "$env:TAG" --repo $repo --json body --jq .body) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't read the notes of $env:TAG" }
+          if ($notes -notmatch 'Code signing policy') {
+            $policy = "https://github.com/$repo#code-signing-policy"
+            $privacy = "https://github.com/$repo/blob/main/PRIVACY.md"
+            $notes += "`n`n---`n`n[Code signing policy]($policy) · [Privacy]($privacy)`n"
+          }
+          [IO.File]::WriteAllText("$PWD/release-notes.md", $notes)
+          gh release edit "$env:TAG" --repo $repo --notes-file release-notes.md `
+            --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't publish $env:TAG" }
