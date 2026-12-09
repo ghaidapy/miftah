@@ -3,7 +3,8 @@
 //! Startup tab and Settings → Startup write under `StartupApproved\Run` to turn an app off without
 //! removing it (its first byte odd). The installer asks on the first install, and a Yes adds the
 //! Run value and clears that "off"; the General tab's switch reads both and changes them; the
-//! uninstaller removes the Run value. Nothing is kept in `settings.json` as well, so Miftah can't disagree with Windows.
+//! uninstaller removes the Run value. Nothing is kept in `settings.json` as well, so Miftah can't
+//! disagree with Windows.
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStrExt;
