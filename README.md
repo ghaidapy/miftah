@@ -8,7 +8,7 @@ and Miftah turns it into what you meant and switches your keyboard.
 | `lvpfh hgsghl ugd;l`     | مرحبا السلام عليكم |
 | `اثممخ`                  | hello              |
 
-> **Status:** early: v0.1.0 is the first release. See the [roadmap](#roadmap).
+> **Status:** early: v0.1 is out, and more is [coming next](#coming-next).
 
 ## Install
 
@@ -19,7 +19,7 @@ with Windows). The installer isn't code-signed yet, so Windows SmartScreen may s
 your PC: choose **More info** → **Run anyway**. After that, Miftah updates itself (General →
 Check for updates automatically).
 
-## Features (v0.1.0)
+## Features (v0.1)
 
 - **Manual mode (default):** select text and press the shortcut. Miftah never watches your typing.
 - **Auto mode (opt-in):** fixes each mistyped word when you press Space, and pauses in password
@@ -57,11 +57,22 @@ opening a pull request.
 - [Architecture decisions](docs/adr/)
 - [Manual test checklist](docs/manual-test-checklist.md)
 
-## Roadmap
+## Coming next
 
-FR-0 foundation → FR-1 app shell → FR-2 keyboard layouts → FR-3/4 conversion engine and word packs →
-FR-5/6/7 manual conversion, custom shortcut, numbers → FR-8/9 Auto mode and password pause →
-FR-10/11 Arabic interface and themes → FR-12 installer, updates and winget → v0.1.0.
+The first version is complete. These come next, in no fixed order;
+[open an issue](https://github.com/ghaidapy/miftah/issues) to say which you'd use most.
+
+- **winget** (in progress): install with `winget install Miftah`.
+- **A code-signed installer,** through the SignPath Foundation, so Windows SmartScreen no longer
+  warns.
+- **Flip it back:** the converted text stays selected, so pressing the shortcut again undoes it.
+- **The last word:** in Manual mode, with nothing selected, the shortcut converts the word you just
+  typed.
+- **Numbers stay whole:** `1,234.5` and `30/10/2026` stay one number instead of converting
+  `,` `.` and `/` as keys; with number conversion on, Arabic gets ١٬٢٣٤٫٥.
+- **Apps to skip:** a list of apps Miftah leaves alone, such as games and terminals.
+- **Franco / عربيزي:** `7abibi` → حبيبي.
+- **Microsoft Store** listing.
 
 ## License
 
