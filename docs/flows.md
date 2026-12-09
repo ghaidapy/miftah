@@ -426,7 +426,7 @@ flowchart LR
   DB --> QA{"You approve on dev?"}
   QA -->|"no, fix on the feature branch"| FB
   QA -->|yes| PRM{"PR feature to main, CI"}
-  PRM -->|"pass, squashed: its title is the release note"| MAIN["main"] --> RP["release-please keeps a version + changelog PR open; CI runs on it"]
+  PRM -->|"pass, squashed: its title is the release note"| MAIN["main"] --> RP["release-please keeps a version + changelog PR open; its CI runs once approved"]
   RP --> OK{"Your OK to release?"}
   OK -->|yes| TAG["Merge it: tag vX.Y.Z + draft release"]
   TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json (pointed at the download link)"]
