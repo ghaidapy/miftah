@@ -20,7 +20,8 @@ Miftah collects no personal data and has no telemetry.
 - **Turning the checks off:** in General, turn off **Check for updates automatically**. Miftah then
   makes no network request unless you press **Check now** or **Restart to update**.
 - **Start with Windows:** the installer asks whether to add Miftah to the programs that start with
-  Windows, and says in the same question that Miftah checks for updates. Change it later in
-  General → **Start with Windows**; uninstalling Miftah removes it too.
+  Windows, and says in the same question that Miftah checks for updates; a silent install, such
+  as winget's, says yes. Change it later in General → **Start with Windows**; uninstalling Miftah
+  removes it too.
 
 For what Miftah does with the keyboard and the clipboard, see [Security](SECURITY.md).
