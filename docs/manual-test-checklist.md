@@ -143,8 +143,9 @@ each ID are in [scenarios.md](scenarios.md).
 - [ ] S53 Light, Dark and System themes switch instantly. In each, every box, list and button has an
       edge you can see easily; cards keep their soft edge
 - [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus; the hint in
-      an empty Try it box is grey, not the color of typed text. With the window open, try a dark
-      and a light contrast theme, then None: Miftah's own theme returns, background included
+      an empty Try it box is grey, not the color of typed text. With the window open and Miftah's
+      Theme on System (Windows dark), try a dark and a light contrast theme, then None: the tab
+      bar, the background and the cards all return to dark. Repeat with Theme on Light
 - [ ] S55 Every control reachable by keyboard, focus ring visible
 - [ ] S56 Narrator reads tab and control names in the current language
 - [ ] S58 Closing the window keeps Miftah in the tray; reopening returns to the last tab
