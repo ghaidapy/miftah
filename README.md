@@ -83,7 +83,7 @@ The first version is complete. These come next, in no fixed order;
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org).
 
-Miftah has applied for this; until it's approved, Windows releases are unsigned. Once approved,
+Miftah is applying for this; until it's approved, Windows releases are unsigned. Once approved,
 each installer is built from this repository by its public
 [release workflow](.github/workflows/release.yml) and signed only after an approver has approved
 that release

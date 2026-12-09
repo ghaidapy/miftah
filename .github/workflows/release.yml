@@ -119,9 +119,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo = $env:GITHUB_REPOSITORY
+          # The notes can hold Arabic; read gh's output as UTF-8 whatever the console's code page.
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
           $notes = (gh release view "$env:TAG" --repo $repo --json body --jq .body) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw "Couldn't read the notes of $env:TAG" }
-          if ($notes -notmatch 'Code signing policy') {
+          # The link, not the words: a release note may mention the policy itself.
+          if ($notes -notmatch '#code-signing-policy\)') {
             $policy = "https://github.com/$repo#code-signing-policy"
             $privacy = "https://github.com/$repo/blob/main/PRIVACY.md"
             $notes += "`n`n---`n`n[Code signing policy]($policy) · [Privacy]($privacy)`n"

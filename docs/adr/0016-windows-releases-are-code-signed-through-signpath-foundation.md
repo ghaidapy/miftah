@@ -1,6 +1,6 @@
 # 16. Windows releases are code-signed through the SignPath Foundation
 
-- Status: proposed (applied for; accepted once SignPath approves the project)
+- Status: proposed (applying; accepted once SignPath approves the project)
 - Date: 2026-12-09
 - Next phase, backlog B-4 (FR-13)
 
@@ -20,7 +20,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - **The SignPath Foundation**: free for open-source projects. It signs with its own certificate,
   shared by many projects, through a GitHub Actions integration. Its
   [terms](https://signpath.org/terms) fit Miftah:
-  - an OSI license and no proprietary code;
+  - the code is under an OSI license (MIT), and nothing is proprietary; the word lists in
+    `packs/` are data under CC BY-SA 4.0, an open content license rather than an OSI one, which
+    the application says;
   - already released;
   - built automatically on GitHub-hosted runners.
 
@@ -40,7 +42,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   for the signed file. Only then does it compute the update signature (`.sig`) and `latest.json`,
   because Windows signing changes the file's bytes.
 - **Approval per release.** The maintainer approves each signing request by hand in SignPath, with
-  multi-factor authentication there and on GitHub, as SignPath requires.
+  multi-factor authentication there and on GitHub, as SignPath requires. That approval is the
+  maintainer's own: Claude, which reviews and merges pull requests under the maintainer's GitHub
+  account, never holds SignPath access.
 
 ## Consequences
 
