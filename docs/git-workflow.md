@@ -96,9 +96,10 @@ squashed commit named after its pull request; `dev` keeps every commit.
    ```
 
 7. **Release.** release-please keeps a pull request open on `main` with the next version and its
-   changelog, built from the commit messages, and CI runs on it like on any other. Merging it,
-   after the maintainer's OK, creates the release as a draft; the release workflow builds and signs
-   the installer, attaches it with its signature and `latest.json`, and then publishes the release
+   changelog, built from the commit messages. A bot opens it, so GitHub runs its CI only once
+   it's approved (the run's page → Approve and run). Merging it, after the maintainer's OK,
+   creates the release as a draft; the release workflow builds and signs the installer, attaches
+   it with its signature and `latest.json`, and then publishes the release
    ([ADR 0015](adr/0015-releases-are-cut-by-release-please-and-published-once-built.md)).
 
 Dependabot pull requests are the one exception: they target `main` directly and must pass CI. One

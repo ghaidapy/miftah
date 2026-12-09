@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main, dev]
-  # The release workflow starts CI on release-please's pull request this way (ADR 0015).
-  workflow_dispatch:
 
 permissions:
   contents: read

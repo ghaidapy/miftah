@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-08
-- Part of delivery (FR-12.3)
+- Part of delivery (FR-12.3); amended 2026-12-09 (FR-12.5): CI on the release pull request runs
+  once approved
 
 ## Context
 
@@ -31,10 +32,13 @@ last release.
   one line per change. With merge commits, release-please would list a change twice (its commits
   and its title), or miss it: commits made before a release but merged after it are older than the
   release, and a walk by date stops there. `dev` keeps every commit.
-- **CI runs on the release pull request** because the release workflow starts it with a
-  `workflow_dispatch`, one of the two events `GITHUB_TOKEN` may start, from a job of its own that
-  runs no third-party code. Its checks land on the pull request's head commit, so the pull request
-  shows them like any other.
+- **CI runs on the release pull request once it is approved.** GitHub runs workflows on a pull
+  request that github-actions[bot] opened only after someone with write access approves the run
+  (the run's page → Approve and run), so code a bot generated never runs workflows unattended
+  ([GitHub changelog, May 2026](https://github.blog/changelog/2026-05-21-bot-created-pull-requests-can-run-workflows-if-approved)).
+  Approving it is the first step of a release. Until v0.1.1 the workflow also started CI itself
+  with a `workflow_dispatch`; those checks didn't count for the pull request, which stayed
+  blocked, so FR-12.5 removed that job.
 - **Merging the release pull request** goes through the maintainer's OK, like every pull request
   into `main` ([git workflow](../git-workflow.md)). release-please then creates the release as a
   **draft** with its tag. The same workflow's build job (tauri-action v1) builds with
@@ -74,6 +78,7 @@ last release.
 
 - Cutting a release is merging one pull request; nothing is built or uploaded by hand.
 - The repository setting "Allow GitHub Actions to create and approve pull requests" must stay on.
+- Each release pull request's CI waits for one approval before it runs.
 - Pull request titles into `main` are release notes: a `feat:` or `fix:` title is what users read.
 - `main`'s history is one commit per pull request; the detail stays on `dev` and in the pull
   requests.
