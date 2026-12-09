@@ -38,10 +38,17 @@ textarea {
 }
 
 /* A hint in an empty box is text too: the muted color reads at 4.5:1 (S53), the browser's own grey
-   doesn't. */
+   doesn't. A contrast theme has no muted color, so there the hint takes the theme's grey text, as
+   Windows shows a hint, rather than look like typed text (S54). */
 ::placeholder {
   color: var(--text-muted);
   opacity: 1;
+}
+
+@media (forced-colors: active) {
+  ::placeholder {
+    color: GrayText;
+  }
 }
 
 :focus-visible {

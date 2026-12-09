@@ -142,7 +142,8 @@ each ID are in [scenarios.md](scenarios.md).
 - [ ] S52 Language = System follows the Windows display language
 - [ ] S53 Light, Dark and System themes switch instantly. In each, every box, list and button has an
       edge you can see easily; cards keep their soft edge
-- [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus
+- [ ] S54 Windows contrast theme: contrast colors, visible icons, borders and focus; the hint in
+      an empty Try it box is grey, not the color of typed text
 - [ ] S55 Every control reachable by keyboard, focus ring visible
 - [ ] S56 Narrator reads tab and control names in the current language
 - [ ] S58 Closing the window keeps Miftah in the tray; reopening returns to the last tab
