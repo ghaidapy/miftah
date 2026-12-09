@@ -108,3 +108,11 @@ describe("the hint in an empty box (S53, S54)", () => {
     expect(found?.index).toBeGreaterThan(appCss.search(hint));
   });
 });
+
+describe("the window's background (S54)", () => {
+  it("s54_an_ordinary_full_window_box_paints_the_background", () => {
+    // Body's background alone was left stale when Windows left a contrast theme. This pins the
+    // workaround; whether it repaints is checked by hand (S54 in the checklist).
+    expect(appCss).toMatch(/^#app \{\s*background: var\(--bg\);/m);
+  });
+});
