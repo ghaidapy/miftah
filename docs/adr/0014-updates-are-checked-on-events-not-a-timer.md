@@ -38,12 +38,12 @@ time of the last check that worked lives in memory.
   outlives the update, so each start removes any such folder, on a background thread. One the
   installer still holds as the new version starts goes at the start after.
 - The public key is in `tauri.conf.json`. Only release builds sign: `tauri.release.conf.json` turns
-  on the updater files, with the private key and its password in the repository's Actions secrets
-  `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; the maintainer keeps a
-  copy. Losing the key means users can't update to a newer build. A local `npm run tauri build`
-  needs no key. The release workflow that builds with this file and publishes `latest.json` comes
-  with the release pipeline (FR-12.3); until the first release, every check ends in "Couldn't
-  check".
+  on the updater files, with the private key and its password in the secrets
+  `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` of the `release`
+  environment, which only `main` may use (ADR 0015); the maintainer keeps a copy. Losing the key
+  means users can't update to a newer build. A local `npm run tauri build` needs no key. The
+  release workflow that builds with this file and publishes `latest.json` comes with the release
+  pipeline (FR-12.3); until the first release, every check ends in "Couldn't check".
 
 ## Consequences
 

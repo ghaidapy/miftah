@@ -371,7 +371,7 @@ flowchart TD
   SYS --> APPLY
   PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings and digits, update tray menu. A name or message filled into a sentence keeps its own direction (Arabic (101) its brackets)"]
   APPLY --> TQ{"Windows contrast theme on?"}
-  TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color"]
+  TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color, a hint in the theme's grey text"]
   TQ -->|no| TH{"Theme setting"}
   TH -->|System| FOLLOW["Follow Windows light or dark"]
   TH -->|"Light or Dark"| FIXED["Use that theme"]
@@ -429,7 +429,7 @@ flowchart LR
   PRM -->|"pass, squashed: its title is the release note"| MAIN["main"] --> RP["release-please keeps a version + changelog PR open; CI runs on it"]
   RP --> OK{"Your OK to release?"}
   OK -->|yes| TAG["Merge it: tag vX.Y.Z + draft release"]
-  TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json"]
+  TAG --> TA["tauri-action: build, sign, attach installer + .sig + latest.json (pointed at the download link)"]
   TA --> PUB["Publish the release, marked latest"]
   PUB --> WG["PR to winget-pkgs (S72)"]
   PUB --> APPS["Installed copies update (F11)"]

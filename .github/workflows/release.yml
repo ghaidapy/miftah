@@ -117,7 +117,8 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           $setup = gh release view "$env:TAG" --repo $repo --json assets `
             --jq '.assets[] | select(.name | endswith("-setup.exe")) | .name'
-          if (-not $setup) { throw "No installer in $env:TAG" }
+          # Every platform gets the NSIS installer, the only bundle (tauri.conf.json's targets).
+          if (@($setup).Count -ne 1) { throw "Expected one installer in $env:TAG, found: $setup" }
           gh release download "$env:TAG" --repo $repo --pattern latest.json --dir updater
           if ($LASTEXITCODE -ne 0) { throw "No latest.json in $env:TAG" }
           $url = "https://github.com/$repo/releases/download/$env:TAG/$setup"

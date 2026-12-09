@@ -45,7 +45,7 @@ last release.
   on another branch can't reach it. The job that holds it pins its actions by commit, restores no
   cache, keeps no git credentials, installs Rust with the runner's own rustup, and builds only a tag
   that is on `main`. (GitHub offers environments to private repositories only on paid plans, so
-  the key moves there when the repository goes public; until then it is a repository secret.)
+  the key moved there when the repository went public; until then it was a repository secret.)
 - **`latest.json` points at the release's own download link**
   (`github.com/…/releases/download/<tag>/<installer>`). tauri-action writes API links, which
   allow 60 requests an hour per address without a token, so users behind one shared address could
@@ -59,12 +59,16 @@ last release.
   1. Squash this pipeline into `main` under a `ci:` title, and merge nothing else into `main`
      until v0.1.0 is tagged: a `feat:` or `fix:` there first would open a release pull request
      for a version after 0.1.0, which release-please would then never close (close it by hand).
-  2. Make the repository public, then turn on its branch rules, the `release` environment with the
-     key (removing the repository-wide copy) and private vulnerability reporting.
+  2. Remove the repository-wide copy of the key, so a public repository never holds it outside
+     the environment. Make the repository public, then turn on its branch rules, the `release`
+     environment with the key, and private vulnerability reporting. The environment's rule is
+     Deployment branches and tags → Selected branches and tags → a rule with Ref type Branch and
+     the name `main`. "Protected branches only" won't do: it counts classic branch protection,
+     not rulesets, so it would let every branch in.
   3. Push the tag `v0.1.0` at `main` (a draft release doesn't create its tag), create a draft
      release for it with the notes, and run the release workflow by hand with `tag=v0.1.0`.
-- The repository goes public with v0.1.0, and its branch rules (`.github/rulesets/`) are enforced
-  from then.
+- The repository went public on 8 December 2026, just before v0.1.0 was built (step 2), and its
+  branch rules (`.github/rulesets/`) are enforced from then.
 
 ## Consequences
 
