@@ -29,6 +29,14 @@ body {
   color: var(--text);
 }
 
+/* #app paints the window's background as an ordinary box. Chromium spreads body's background over
+   the whole window by a path of its own, which WebView2 can leave stale when Windows leaves a
+   contrast theme: the cards turned dark while the background stayed light until a restart (S54).
+   body keeps its background for the moment before the app mounts. */
+#app {
+  background: var(--bg);
+}
+
 button,
 select,
 input,
