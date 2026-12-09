@@ -30,9 +30,10 @@ body {
 }
 
 /* #app paints the window's background as an ordinary box. Chromium spreads body's background over
-   the whole window by a path of its own, which WebView2 can leave stale when Windows leaves a
-   contrast theme: the cards turned dark while the background stayed light until a restart (S54).
-   body keeps its background for the moment before the app mounts. */
+   the whole window (the canvas) by a path of its own, which WebView2 can leave stale when Windows
+   leaves a contrast theme: the cards turned dark while the background stayed light until a restart
+   (S54). body's background still sets the canvas, which shows only where #app doesn't reach, such
+   as the strip a growing window shows before it redraws. */
 #app {
   background: var(--bg);
 }
