@@ -15,10 +15,10 @@ that names it. Every installed copy asks for `releases/latest/download/latest.js
 that shows before `latest.json` is attached makes every check fail until it is. The update key is
 the root of trust for every installed copy: whatever it signs, they install.
 
-The repository's `GITHUB_TOKEN` starts no other workflows: a pull request it opens gets no CI, and a
-release it creates no `release` event. GitHub Actions may open pull requests only once the
-repository allows it. release-please reads `main`'s commits newest first by date, and stops at the
-last release.
+The repository's `GITHUB_TOKEN` starts no other workflows on its own: a pull request it opens gets
+CI only once someone approves the run, and a release it creates no `release` event. GitHub Actions
+may open pull requests only once the repository allows it. release-please reads `main`'s commits
+newest first by date, and stops at the last release.
 
 ## Decision
 
@@ -36,7 +36,9 @@ last release.
   request that github-actions[bot] opened only after someone with write access approves the run
   (the run's page → Approve and run), so code a bot generated never runs workflows unattended
   ([GitHub changelog, May 2026](https://github.blog/changelog/2026-05-21-bot-created-pull-requests-can-run-workflows-if-approved)).
-  Approving it is the first step of a release. Until v0.1.1 the workflow also started CI itself
+  Each update of the pull request brings a new run to approve; before merging, approve the one on
+  its latest commit. If no run is waiting, closing and reopening the pull request starts one.
+  Until v0.1.1 the workflow also started CI itself
   with a `workflow_dispatch`; those checks didn't count for the pull request, which stayed
   blocked, so FR-12.5 removed that job.
 - **Merging the release pull request** goes through the maintainer's OK, like every pull request
@@ -78,7 +80,7 @@ last release.
 
 - Cutting a release is merging one pull request; nothing is built or uploaded by hand.
 - The repository setting "Allow GitHub Actions to create and approve pull requests" must stay on.
-- Each release pull request's CI waits for one approval before it runs.
+- A release pull request's CI waits for an approval on its latest commit before it runs.
 - Pull request titles into `main` are release notes: a `feat:` or `fix:` title is what users read.
 - `main`'s history is one commit per pull request; the detail stays on `dev` and in the pull
   requests.
