@@ -41,10 +41,10 @@ Var MiftahWasStarting
 
 ; With Start with Windows on, forget the marker, and an install that follows asks again (Yes is
 ; what a silent one takes); with it off, keep the marker, and it stays off. (Turned off in Task
-; Manager, the Run value is there but Windows' own "off" is kept, so it stays off too.) "Delete the
-; application data" removes Tauri's app.miftah folders and the installer's key, marker included;
-; this also removes Miftah's own folder, where settings.json and my-words.json live, and Windows'
-; "off" record (S74).
+; Manager, the Run value is there, so the marker goes and the next install asks: a Yes clears
+; Windows' "off", a No leaves it off.) "Delete the application data" removes Tauri's app.miftah
+; folders and the installer's key, marker included; this also removes Miftah's own folder, where
+; settings.json and my-words.json live, and Windows' "off" record (S74).
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     ${If} $MiftahWasStarting = 1
