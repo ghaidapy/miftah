@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import appCss from "./app.css?raw";
 import css from "./theme.css?raw";
 
 type Tokens = Record<string, string>;
@@ -48,7 +49,8 @@ function themes(): [string, Tokens][] {
 
 describe("theme contrast (S53)", () => {
   it("s53_the_dark_theme_is_the_same_from_the_setting_and_from_windows", () => {
-    // Theme → Dark, and Theme → System with Windows dark: the same colors, so one check covers both.
+    // Theme → Dark, and Theme → System with Windows dark: the same colors, so one check covers
+    // both.
     expect(tokens(':root:not([data-theme="light"])')).toEqual(tokens(':root[data-theme="dark"]'));
   });
 
@@ -85,4 +87,32 @@ describe("theme contrast (S53)", () => {
       }
     });
   }
+});
+
+describe("the hint in an empty box (S53, S54)", () => {
+  // The rule outside any media query, and the one a contrast theme adds.
+  const hint = /^::placeholder \{\s*color: ([^;]+);/m;
+  const contrastHint =
+    /^@media \(forced-colors: active\) \{\s*::placeholder \{\s*color: ([^;]+);\s*\}\s*\}/m;
+
+  it("s53_a_hint_takes_the_muted_text_color_in_light_and_dark", () => {
+    // text-muted is the color the 4.5:1 check above holds to.
+    expect(appCss.match(hint)?.[1]).toBe("var(--text-muted)");
+  });
+
+  it("s54_a_hint_takes_the_themes_grey_text_in_a_contrast_theme", () => {
+    // There text-muted is CanvasText, the color of typed text; GrayText is how Windows shows a
+    // hint. The contrast rule comes later, so it wins over the one above.
+    const found = contrastHint.exec(appCss);
+    expect(found?.[1]).toBe("GrayText");
+    expect(found?.index).toBeGreaterThan(appCss.search(hint));
+  });
+});
+
+describe("the window's background (S54)", () => {
+  it("s54_an_ordinary_full_window_box_paints_the_background", () => {
+    // Body's background alone was left stale when Windows left a contrast theme. This pins the
+    // workaround; whether it repaints is checked by hand (S54 in the checklist).
+    expect(appCss).toMatch(/^#app \{\s*background: var\(--bg\);/m);
+  });
 });

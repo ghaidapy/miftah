@@ -371,7 +371,7 @@ flowchart TD
   SYS --> APPLY
   PICK --> APPLY["Set lang + dir (rtl for Arabic), load strings and digits, update tray menu. A name or message filled into a sentence keeps its own direction (Arabic (101) its brackets)"]
   APPLY --> TQ{"Windows contrast theme on?"}
-  TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color"]
+  TQ -->|yes| HC["Contrast colors, no Mica or shadows, icons in text color, a hint in the theme's grey text"]
   TQ -->|no| TH{"Theme setting"}
   TH -->|System| FOLLOW["Follow Windows light or dark"]
   TH -->|"Light or Dark"| FIXED["Use that theme"]
