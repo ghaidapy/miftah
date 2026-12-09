@@ -13,8 +13,9 @@
   password manager's auto-type, for example). By default it changes nothing typed in a field its
   app marks as a password field: before each fix it asks Windows about the focused field
   (Convert → Pause in password fields; FR-9, ADR 0012).
-- Typed or selected text is **never written to disk, logged or sent anywhere**. The only file it
-  writes about words is "My words", the list you add to yourself.
+- Typed or selected text is **never written to disk, logged or sent anywhere**
+  ([privacy](PRIVACY.md)). The only file it writes about words is "My words", the list you add to
+  yourself.
 - The only network requests are for updates, to GitHub Releases: a check when Miftah starts and
   when you open it if none has worked in the last day, and the download when you press Restart to
   update. You can turn the checks off, and then Miftah makes none unless you press Check now
@@ -24,7 +25,8 @@
 - Releases are built from this repository by its public
   [release workflow](.github/workflows/release.yml), which signs each installer with Miftah's
   update key (ADR 0015). The installer isn't signed with a Windows code-signing certificate yet,
-  so SmartScreen may warn the first time you run it.
+  so SmartScreen may warn the first time you run it. Miftah has applied to the SignPath
+  Foundation's free code signing for open-source projects (README → Code signing policy, ADR 0016).
 
 Because keyboard hooks resemble keyloggers, some antivirus tools may flag Miftah. The source and
 the release build pipeline are public so anyone can verify what it does.
