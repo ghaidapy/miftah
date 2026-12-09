@@ -170,10 +170,12 @@ each ID are in [scenarios.md](scenarios.md).
 - [ ] S71 A tampered update is rejected: General says it couldn't install and offers it again,
       and the tray icon stays
 - [ ] S72 `winget install Miftah.Miftah` installs the latest release
-- [ ] S73 After installing, General → Start with Windows is on, and signing in again starts
-      Miftah in the tray with no window. Off, then sign in: it doesn't start, and Task Manager's
-      Startup tab no longer lists it. Install again over it, and run a newer installer that
-      uninstalls first: still off
+- [ ] S73 A first install asks "Start Miftah when you sign in to Windows?" and says Miftah checks
+      for updates. No: General → Start with Windows is off. Yes: it's on, and signing in again
+      starts Miftah in the tray with no window. A silent install (`/S`) doesn't ask and turns it
+      on. Off, then sign in: it doesn't start, and Task Manager's Startup tab no longer lists it.
+      Install again over it, and run a newer installer that uninstalls first: still off, and no
+      question
 - [ ] S73 Turn Miftah off in Task Manager's Startup tab: Miftah's switch shows off. Turn the switch
       on: Task Manager shows it on, and it starts at the next sign-in
 - [ ] S74 Uninstall removes the app and its startup entry; `%APPDATA%\Miftah` (settings, My

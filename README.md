@@ -14,11 +14,11 @@ and Miftah turns it into what you meant and switches your keyboard.
 
 Download `Miftah_<version>_x64-setup.exe` from the
 [latest release](https://github.com/ghaidapy/miftah/releases/latest) and run it. It installs for
-your Windows account only, without administrator rights, and starts with Windows (General → Start
-with Windows). The installer isn't code-signed yet (see the
-[code signing policy](#code-signing-policy)), so Windows SmartScreen may say it protected your PC:
-choose **More info** → **Run anyway**. After that, Miftah updates itself (General → Check for
-updates automatically).
+your Windows account only, without administrator rights, and asks whether Miftah should start
+with Windows (General → Start with Windows changes it later). The installer isn't code-signed yet
+(see the [code signing policy](#code-signing-policy)), so Windows SmartScreen may say it protected
+your PC: choose **More info** → **Run anyway**. After that, Miftah updates itself (General → Check
+for updates automatically).
 
 ## Features (v0.1)
 

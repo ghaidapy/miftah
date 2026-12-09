@@ -22,7 +22,7 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   [terms](https://signpath.org/terms) fit Miftah:
   - the code is under an OSI license (MIT), and nothing is proprietary; the word lists in
     `packs/` are data under CC BY-SA 4.0, an open content license rather than an OSI one, which
-    the application says;
+    the SignPath application states;
   - already released;
   - built automatically on GitHub-hosted runners.
 
@@ -33,8 +33,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - **The code signing policy** is in the README: SignPath's credit, the team's roles, and a link to
   the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are the update checks and downloads, which the policy
-  describes and General can turn off. The policy also says that the installer turns on Start with
-  Windows.
+  describes and General can turn off. On a first install, the installer asks whether Miftah should
+  start with Windows, and the same question says it checks for updates (ADR 0013), so nothing
+  changes the system or connects unannounced.
 - **Roles.** The maintainer is the project's committer, reviewer and approver. Changes from anyone
   else arrive as pull requests and are reviewed before they're merged, and nobody else can write
   to the repository.

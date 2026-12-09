@@ -4,14 +4,19 @@
 ; Whether Miftah was in the Run key when an uninstall began.
 Var MiftahWasStarting
 
-; Start with Windows is on by default (S73): the first install adds Miftah to the Run key, under
-; the name the app's switch and Tauri's uninstaller use, and leaves a marker saying the default was
-; given. An update (/UPDATE) skips this, and so does an install that finds the marker.
+; Start with Windows (S73, ADR 0013): the first install asks, and a Yes adds Miftah to the Run key,
+; under the name the app's switch and Tauri's uninstaller use. The question also says Miftah checks
+; for updates, so nothing changes or connects unannounced (ADR 0016). A silent install (/S, as
+; winget runs it) takes Yes. Either answer leaves a marker saying the choice was given: an update
+; (/UPDATE) skips this, and so does an install that finds the marker.
+!define MIFTAH_STARTUP_QUESTION "Start Miftah when you sign in to Windows?$\r$\n$\r$\nMiftah also checks GitHub for updates. You can turn either off in General."
 !macro NSIS_HOOK_POSTINSTALL
   ${If} $UpdateMode <> 1
     ReadRegStr $0 HKCU "${MANUPRODUCTKEY}" "StartWithWindowsOffered"
     ${If} $0 != "1"
-      WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe"'
+      ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION "${MIFTAH_STARTUP_QUESTION}" /SD IDYES IDYES`
+        WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe"'
+      ${EndIf}
       WriteRegStr HKCU "${MANUPRODUCTKEY}" "StartWithWindowsOffered" "1"
     ${EndIf}
   ${EndIf}
@@ -32,11 +37,12 @@ Var MiftahWasStarting
   ${EndIf}
 !macroend
 
-; With Start with Windows on, forget the marker, and an install that follows adds Miftah again;
-; with it off, keep the marker, and it stays off. (Turned off in Task Manager, the Run value is
-; there but Windows' own "off" is kept, so it stays off too.) "Delete the application data" removes
-; Tauri's app.miftah folders and the installer's key, marker included; this also removes Miftah's
-; own folder, where settings.json and my-words.json live, and Windows' "off" record (S74).
+; With Start with Windows on, forget the marker, and an install that follows asks again (Yes is
+; what a silent one takes); with it off, keep the marker, and it stays off. (Turned off in Task
+; Manager, the Run value is there but Windows' own "off" is kept, so it stays off too.) "Delete the
+; application data" removes Tauri's app.miftah folders and the installer's key, marker included;
+; this also removes Miftah's own folder, where settings.json and my-words.json live, and Windows'
+; "off" record (S74).
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     ${If} $MiftahWasStarting = 1
