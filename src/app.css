@@ -29,6 +29,15 @@ body {
   color: var(--text);
 }
 
+/* #app paints the window's background as an ordinary box. Chromium spreads body's background over
+   the whole window (the canvas) by a path of its own, which WebView2 can leave stale when Windows
+   leaves a contrast theme: the cards turned dark while the background stayed light until a restart
+   (S54). body's background still sets the canvas, which shows only where #app doesn't reach, such
+   as the strip a growing window shows before it redraws. */
+#app {
+  background: var(--bg);
+}
+
 button,
 select,
 input,
@@ -38,10 +47,17 @@ textarea {
 }
 
 /* A hint in an empty box is text too: the muted color reads at 4.5:1 (S53), the browser's own grey
-   doesn't. */
+   doesn't. A contrast theme has no muted color, so there the hint takes the theme's grey text, as
+   Windows shows a hint, rather than look like typed text (S54). */
 ::placeholder {
   color: var(--text-muted);
   opacity: 1;
+}
+
+@media (forced-colors: active) {
+  ::placeholder {
+    color: GrayText;
+  }
 }
 
 :focus-visible {
