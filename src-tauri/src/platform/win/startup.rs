@@ -1,9 +1,10 @@
 //! Start with Windows (FR-12.1, S73), as Windows itself keeps it (ADR 0013). Two values decide it,
 //! both named after the product: the command in the Run key, and the 12 bytes Task Manager's
 //! Startup tab and Settings → Startup write under `StartupApproved\Run` to turn an app off without
-//! removing it (its first byte odd). The installer adds the Run value on the first install, so it's
-//! on by default; the General tab's switch reads both and changes them; the uninstaller removes the
-//! Run value. Nothing is kept in `settings.json` as well, so Miftah can't disagree with Windows.
+//! removing it (its first byte odd). The installer asks on the first install, and a Yes adds the
+//! Run value and clears that "off"; the General tab's switch reads both and changes them; the
+//! uninstaller removes the Run value. Nothing is kept in `settings.json` as well, so Miftah can't
+//! disagree with Windows.
 
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStrExt;

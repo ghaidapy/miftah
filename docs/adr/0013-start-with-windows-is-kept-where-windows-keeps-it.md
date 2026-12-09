@@ -25,18 +25,23 @@ on when the Run value names this copy's `miftah.exe` and Task Manager hasn't tur
 it on writes the Run value and removes Task Manager's "off"; turning it off removes the Run value.
 Nothing is kept in `settings.json`.
 
-- **The installer gives the default.** On the first install its post-install hook writes
-  `Miftah` = `"<install folder>\miftah.exe"`, and a marker under the installer's own key, which says
-  the default was given. An install that finds the marker leaves the Run key alone, and an update
-  (`/UPDATE`) skips the hook.
+- **The installer asks** (amended 2026-12-09, FR-13.1). On the first install its post-install hook
+  asks "Start Miftah when you sign in to Windows?", and says that Miftah also checks GitHub for
+  updates, so the code-signing terms' warning for system changes is met (ADR 0016). Yes writes
+  `Miftah` = `"<install folder>\miftah.exe"` and clears Task Manager's "off", as the switch does; a
+  silent install (winget's) takes Yes. Either answer writes a marker under the installer's own key,
+  which says the choice was given. An install that finds the marker leaves the Run key alone, and an
+  update (`/UPDATE`) skips the hook. Until then the first install added it without asking.
 - **Installing over Miftah can uninstall it first**, without `/UPDATE`: the installer's default
   for a newer or older version, and its Uninstall choice for the same one. Tauri's uninstaller
   then removes the Run value. So the pre-uninstall hook notes whether it's there, and once the
   uninstall has finished, the post-uninstall hook acts on it: with Start with Windows on, it
-  forgets the marker, and the install that follows adds Miftah again; with it off, it keeps the
+  forgets the marker, and the install that follows asks again; with it off, it keeps the
   marker, and it stays off. An uninstall stopped halfway (Miftah couldn't be closed) changes
-  nothing. Turned off in Task Manager, Windows' "off" survives the reinstall. Installs that go
-  over the top (passive or silent ones, winget's) don't uninstall, and find the marker.
+  nothing. Turned off in Task Manager, the Run value is still there, so the marker is forgotten
+  and the next install asks; Yes then clears Windows' "off". Installs that go over the top
+  (silent ones, winget's) don't uninstall, and find the marker; a passive (`/P`) install of the
+  same version uninstalls first.
 - **Uninstalling** with "Delete the application data" ticked also removes `%APPDATA%\Miftah`, where
   `settings.json` and `my-words.json` live, and Windows' "off" record; Tauri's own removal covers
   only its `app.miftah` folders and the installer's key, marker included (S74).

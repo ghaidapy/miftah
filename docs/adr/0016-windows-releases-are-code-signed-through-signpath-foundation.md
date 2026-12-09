@@ -1,0 +1,58 @@
+# 16. Windows releases are code-signed through the SignPath Foundation
+
+- Status: proposed (applying; accepted once SignPath approves the project)
+- Date: 2026-12-09
+- Next phase, backlog B-4 (FR-13)
+
+## Context
+
+Miftah's installer has no Windows code-signing signature. Windows SmartScreen warns about an
+unsigned download it doesn't know, and asks for **More info** → **Run anyway**; some people stop
+there. Miftah's own update key (ADR 0014) proves an update came from this project, but Windows
+doesn't know that key.
+
+A code-signing certificate is the way to SmartScreen's trust. The options:
+
+- **Buy a certificate** in the maintainer's name: a yearly cost, a hardware token or cloud key
+  store, and a reputation that starts at zero.
+- **A paid cloud signing service**, with the same reputation question and its own eligibility
+  rules.
+- **The SignPath Foundation**: free for open-source projects. It signs with its own certificate,
+  shared by many projects, through a GitHub Actions integration. Its
+  [terms](https://signpath.org/terms) fit Miftah:
+  - the code is under an OSI license (MIT), and nothing is proprietary; the word lists in
+    `packs/` are data under CC BY-SA 4.0, an open content license rather than an OSI one, which
+    the SignPath application states;
+  - already released;
+  - built automatically on GitHub-hosted runners.
+
+## Decision
+
+**Apply to the SignPath Foundation, and sign each Windows release through it once approved.**
+
+- **The code signing policy** is in the README: SignPath's credit, the team's roles, and a link to
+  the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
+  personal data; its only network requests are the update checks and downloads, which the policy
+  describes and General can turn off. On a first install, the installer asks whether Miftah should
+  start with Windows, and the same question says it checks for updates (ADR 0013), so neither
+  starts unannounced.
+- **Roles.** The maintainer is the project's committer, reviewer and approver. Changes from anyone
+  else arrive as pull requests and are reviewed before they're merged, and nobody else can write
+  to the repository.
+- **Signing.** Once approved, the release workflow hands the built installer to SignPath and waits
+  for the signed file. Only then does it compute the update signature (`.sig`) and `latest.json`,
+  because Windows signing changes the file's bytes.
+- **Approval per release.** The maintainer approves each signing request by hand in SignPath, with
+  multi-factor authentication there and on GitHub, as SignPath requires. That approval is the
+  maintainer's own: Claude, which reviews and merges pull requests under the maintainer's GitHub
+  account, never holds SignPath access.
+
+## Consequences
+
+- Windows shows **SignPath Foundation** as the publisher, not Miftah.
+- SmartScreen should warn less, because the shared certificate has its own reputation, but neither
+  SignPath nor Microsoft promises that it never warns.
+- Each release waits for the maintainer's approval in SignPath before it's published.
+- Until SignPath approves, releases stay unsigned, and the README says so.
+- The installer is signed first. The app inside it (`miftah.exe`) can be signed in a later step,
+  which would help with antivirus tools that flag keyboard hooks.
