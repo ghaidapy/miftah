@@ -34,8 +34,8 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are the update checks and downloads, which the policy
   describes and General can turn off. On a first install, the installer asks whether Miftah should
-  start with Windows, and the same question says it checks for updates (ADR 0013), so nothing
-  changes the system or connects unannounced.
+  start with Windows, and the same question says it checks for updates (ADR 0013), so neither
+  starts unannounced.
 - **Roles.** The maintainer is the project's committer, reviewer and approver. Changes from anyone
   else arrive as pull requests and are reviewed before they're merged, and nobody else can write
   to the repository.
