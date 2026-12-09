@@ -62,16 +62,18 @@ opening a pull request.
 The first version is complete. These come next, in no fixed order;
 [open an issue](https://github.com/ghaidapy/miftah/issues) to say which you'd use most.
 
-- **winget** (in progress): install with `winget install Miftah`.
-- **A code-signed installer,** through the SignPath Foundation, so Windows SmartScreen no longer
-  warns.
-- **Flip it back:** the converted text stays selected, so pressing the shortcut again undoes it.
+- **winget** (in progress): once the package is accepted, `winget install Miftah.Miftah`
+  installs it.
+- **A code-signed installer:** through the SignPath Foundation, so Windows shows who published it
+  and SmartScreen warns less.
+- **Flip it back:** the converted text stays selected, so pressing the shortcut again converts it
+  back.
 - **The last word:** in Manual mode, with nothing selected, the shortcut converts the word you just
   typed.
-- **Numbers stay whole:** `1,234.5` and `30/10/2026` stay one number instead of converting
-  `,` `.` and `/` as keys; with number conversion on, Arabic gets ١٬٢٣٤٫٥.
+- **Numbers stay whole:** `1,234.5` and `30/10/2026` stay one number instead of turning
+  `,` `.` and `/` into letters; with number conversion on, Arabic gets ١٬٢٣٤٫٥.
 - **Apps to skip:** a list of apps Miftah leaves alone, such as games and terminals.
-- **Franco / عربيزي:** `7abibi` → حبيبي.
+- **Franco / عربيزي** (Arabic typed in Latin letters and numbers): `7abibi` → حبيبي.
 - **Microsoft Store** listing.
 
 ## License
