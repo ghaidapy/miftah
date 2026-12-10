@@ -46,6 +46,8 @@ word comes back and Miftah leaves it alone from then on.
 ![Auto mode: jpdm, typed on the English keyboard, becomes تحية as soon as Space is pressed, and
 the keyboard switches to Arabic](docs/assets/miftah-auto-mode.gif)
 
+### In both modes
+
 **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah keeps them
 as typed when it converts.
 
