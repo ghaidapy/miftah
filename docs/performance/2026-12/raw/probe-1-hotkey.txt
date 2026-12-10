@@ -1,4 +1,4 @@
-﻿probe started 2026-12-09T23:11:33.1015770+03:00; waiting for Notepad in front
+﻿probe started 2026-12-09T20:11:33.1015770Z; waiting for Notepad in front
 Notepad in front
 [burst] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
 [burst] Space down at 0.0 ms, all keys up at 3.6 ms
