@@ -23,6 +23,8 @@ keep typing.
 Download `Miftah_<version>_x64-setup.exe` from the
 [latest release](https://github.com/ghaidapy/miftah/releases/latest) and run it.
 
+- You'll need an English and an Arabic keyboard in Windows (Settings → Time & language →
+  Language & region). If one is missing, Miftah shows you how to add it.
 - It installs for your Windows account only, without administrator rights.
 - It asks whether Miftah should start with Windows (a silent install says yes). You can change
   this later in General → Start with Windows.
@@ -59,8 +61,8 @@ correctly. After that it waits quietly in the system tray.
   you can check and correct.
 - **Your choice of shortcut**, switching the keyboard after converting (on by default), and
   converting numbers too (1 2 3 ⇄ ١ ٢ ٣, off by default).
-- **Auto mode stays out of your way:** it pauses in password fields that apps mark as such, and
-  while Caps Lock is on.
+- **Auto mode stays out of your way:** by default, it pauses in password fields that apps mark as
+  such, and while Caps Lock is on.
 - **Interface in English and Arabic** (the Arabic one fully right-to-left), with light, dark and
   Windows contrast themes.
 
@@ -69,14 +71,15 @@ correctly. After that it waits quietly in the system tray.
 Miftah lives in the system tray as a single background process. Its window is created only when
 you open it and is shut down completely when you close it. In Manual mode, Miftah doesn't watch
 your keyboard at all: it waits for your shortcut. Auto mode follows the keys you type only while
-it's on. Conversion runs on your PC, in Rust, and the word lists are read from disk as needed
-rather than loaded into memory.
+it's on. Conversion runs on your PC, in Rust, and the word lists are memory-mapped, so Windows
+reads only the parts in use from disk.
 
 ## Privacy
 
 - No account, no telemetry, no ads.
-- Miftah converts text on your PC. Its own code never saves, logs or sends the text it converts;
-  the only words it keeps are the ones you add to My words.
+- Miftah converts text on your PC. Its own code never saves, logs or sends the text it converts.
+  The only words it saves are your My words list: words you add, and words you bring back with the
+  shortcut after an Auto mode fix.
 - Miftah itself connects only to GitHub, to check for and download updates, and you can turn the
   checks off.
 - Its window runs on Microsoft Edge WebView2, a Windows component that keeps its own data and is
@@ -86,11 +89,11 @@ Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
 
 ## Compatibility
 
-| Status                          | What                                                                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Tested**                      | Windows 11 (64-bit), with the English (US) and Arabic (101) keyboards, in everyday apps such as Notepad, Word and Microsoft Edge |
-| **Should work, not yet tested** | Windows 10 (64-bit); other English and Arabic keyboard layouts (Miftah reads them from Windows and shows them for you to check)  |
-| **Not tested**                  | Windows on Arm (the installer is for 64-bit Intel and AMD PCs)                                                                   |
+| Status                          | What                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tested**                      | Windows 11 (64-bit), with the English (US) and Arabic (101) keyboards, in everyday apps such as Notepad, Word and Microsoft Edge                       |
+| **Should work, not yet tested** | Windows 10 (64-bit, version 1607 or later); other English and Arabic keyboard layouts (Miftah reads them from Windows and shows them for you to check) |
+| **Not tested**                  | Windows on Arm (the installer is for 64-bit Intel and AMD PCs)                                                                                         |
 
 ## Known limitations
 
@@ -99,8 +102,8 @@ Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
   when that's the case.
 - Auto mode can't yet be turned off for particular apps (this is planned), and it may not
   recognize password fields that an app draws itself.
-- In testing, a conversion was occasionally not pasted even though the keyboard switched. We're
-  looking into it.
+- In testing in Notepad, the shortcut occasionally didn't paste its result although the keyboard
+  switched. We're looking into it.
 - Because Auto mode uses a keyboard hook, some antivirus tools may flag Miftah. Its source and
   release pipeline are public, so anyone can check what it does.
 
@@ -109,7 +112,6 @@ Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
 In no fixed order; [open an issue](https://github.com/ghaidapy/miftah/issues) to say which you'd
 use most.
 
-- **winget:** `winget install Miftah.Miftah`, once the package is accepted.
 - **A code-signed installer,** through the SignPath Foundation, so Windows shows who published it
   and SmartScreen warns less.
 - **Flip it back:** the converted text stays selected, so pressing the shortcut again converts it
@@ -126,15 +128,18 @@ use most.
 
 Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaidapy)).
 
-It's built with substantial help from AI. Most of the code and documentation is written with
-Claude, Anthropic's AI assistant, and each change is reviewed by an independent AI review agent
-and must pass automated checks (linting, type checks and tests) before it's merged. Code review is
-done by these agents, not line by line by a person. The assistant also merges changes once they
-pass, but nothing reaches the `main` branch or a release without Ghaida's go-ahead.
+It's built with substantial help from AI. Most of the code and documentation is written by
+Claude, Anthropic's AI assistant, from Ghaida's requirements and specifications. Claude works
+through Ghaida's GitHub account, so its commits and merges appear under that account; its commits
+carry a `Co-Authored-By: Claude` line. Each change is reviewed by a separate Claude agent with a
+fresh context, which posts its review on the pull request, and must pass automated checks
+(linting, type checks and tests) before it's merged. Code review is done by these agents, not line
+by line by a person.
 
 Ghaida decides what Miftah does and how it behaves, tries each change in behaviour in a test
-build before approving it for `main`, and approves every release. The specifications that the
-code is checked against are in [docs](#documentation).
+build before approving it for `main`, and approves every release. Routine dependency updates from
+Dependabot reach `main` once they pass the checks. The specifications that the code is checked
+against are in [docs](#documentation).
 
 ## Contributing
 
@@ -162,11 +167,13 @@ that release
 
 **Team roles**
 
-- Committers: [ghaidapy](https://github.com/ghaidapy), working with an AI coding assistant as
-  described in [How Miftah is built](#how-miftah-is-built). Changes from anyone else come as pull
-  requests and are reviewed before they're merged.
-- Reviewers: an independent AI review agent reviews the code of each change, and
-  [ghaidapy](https://github.com/ghaidapy) approves every change before it reaches `main`.
+- Committers: [ghaidapy](https://github.com/ghaidapy). Commits are written by an AI coding
+  assistant working through this account, as described in
+  [How Miftah is built](#how-miftah-is-built). Changes from anyone else come as pull requests and
+  are reviewed before they're merged.
+- Reviewers: a separate AI agent reviews the code of each change, and
+  [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
+  `main`.
 - Approvers: [ghaidapy](https://github.com/ghaidapy).
 
 **Privacy:** Miftah collects no personal data. Its own network requests are update checks and

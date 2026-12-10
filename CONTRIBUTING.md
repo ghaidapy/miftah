@@ -17,19 +17,29 @@ them. Quit Miftah from the tray before a build that changes `packs/`.
 ## Sending a change
 
 1. Fork the repository, clone your fork and run `npm install`.
-2. Create a branch for your change. Any name works in a fork: the git hooks only warn when it
-   doesn't follow `feature/FR-<n>-<name>`. They do stop commits on `main` or `dev`, and commit
-   messages that aren't [Conventional Commits](https://www.conventionalcommits.org) (`fix: …`,
-   `feat: …`, `docs: …`).
+2. Start a branch from the latest `main`:
+
+   ```sh
+   git remote add upstream https://github.com/ghaidapy/miftah.git
+   git fetch upstream
+   git switch -c my-change upstream/main
+   ```
+
+   Any branch name works in a fork: the git hooks only warn when it doesn't follow
+   `feature/FR-<n>-<name>`. They do stop commits on `main` or `dev`, and commit messages that
+   aren't [Conventional Commits](https://www.conventionalcommits.org) (`fix: …`, `feat: …`,
+   `docs: …`).
+
 3. Make the change, following the [conventions](#conventions), and run the checks in
    [Before you push](#before-you-push).
-4. Open a pull request against **`dev`**, saying what it changes and why. GitHub may hold the CI
-   checks on your first pull request until the maintainer lets them run.
+4. Open a pull request against **`main`**, saying what it changes and why. GitHub may hold the CI
+   checks on your first pull request until the maintainer lets them run. If `main` moves on before
+   it's merged, merge the latest `main` into your branch.
 
-An AI review agent reviews the code (see
+A separate AI agent reviews the code (see
 [How Miftah is built](README.md#how-miftah-is-built)), the maintainer decides whether the change
-fits Miftah, and you may be asked for changes. Accepted changes are tried on `dev`, and the
-maintainer brings them to `main`.
+fits Miftah, and you may be asked for changes. Before merging, the maintainer tries it on `dev`
+([git workflow](docs/git-workflow.md)).
 
 Contributions are licensed under the same terms as the files they change: MIT for the code, and
 CC BY-SA 4.0 for the word lists in `packs/`.

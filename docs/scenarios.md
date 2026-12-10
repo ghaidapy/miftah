@@ -96,7 +96,7 @@ Flows are in [flows.md](flows.md).
 | S61 | Close the window                    | WebView2 processes exit within seconds.                                                                                                                                                                         | M   |
 | S62 | A week of normal use                | Only `settings.json` and `my-words.json` in Miftah's folder, plus WebView2's own profile.                                                                                                                       | M   |
 | S63 | Check for updates automatically off | Miftah makes no network requests unless you press Check now or Restart to update.                                                                                                                               | U M |
-| S64 | `cargo bench -p miftah-core`        | Speed targets: converting 1,000 characters (without the word packs) well under 5 ms; one word-pack lookup, part of Auto mode's decision on Space, well under 50 µs. Run by hand; CI doesn't run the benchmarks. | U   |
+| S64 | `cargo bench -p miftah-core`        | Speed targets: converting 1,000 characters (without the word packs) well under 5 ms; one word-pack lookup, part of Auto mode's decision on Space, well under 50 µs. Run by hand; CI doesn't run the benchmarks. | M   |
 
 ## G · Updates and delivery
 
