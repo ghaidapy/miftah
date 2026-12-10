@@ -38,9 +38,10 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   starts unannounced.
 - **Roles.** The maintainer is the project's committer and approver. Code is written by Claude
   through the maintainer's GitHub account and reviewed by a separate Claude agent; the maintainer
-  approves every change in behaviour before it reaches `main`, and every release (README → How
-  Miftah is built). Changes from anyone else arrive as pull requests and are reviewed before
-  they're merged, and nobody else can write to the repository.
+  approves every change in behaviour before it reaches `main`, and every release
+  ([git workflow → Who does what](../git-workflow.md#who-does-what)). Changes from anyone else
+  arrive as pull requests and are reviewed before they're merged, and nobody else can write to the
+  repository.
 - **Signing.** Once approved, the release workflow hands the built installer to SignPath and waits
   for the signed file. Only then does it compute the update signature (`.sig`) and `latest.json`,
   because Windows signing changes the file's bytes.
@@ -58,3 +59,11 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - Until SignPath approves, releases stay unsigned, and the README says so.
 - The installer is signed first. The app inside it (`miftah.exe`) can be signed in a later step,
   which would help with antivirus tools that flag keyboard hooks.
+
+## Open question
+
+- **Does AI code review meet SignPath's review requirement?** SignPath's terms ask that changes be
+  reviewed by a team member. Here code is reviewed by an AI agent, and the maintainer approves
+  every change in behaviour and every release. Nothing assumes SignPath accepts this; it's to be
+  clarified with SignPath during the application, and this ADR and the README's team roles change
+  if they need another arrangement.
