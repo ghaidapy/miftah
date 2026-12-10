@@ -33,9 +33,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - **The code signing policy** is in the README: SignPath's credit, the team's roles, and a link to
   the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are for updates, which the policy describes: automatic
-  checks, which General can turn off, and the checks and downloads the user starts. On a first install, the installer asks whether Miftah should
-  start with Windows, and the same question says it checks for updates (ADR 0013), so neither
-  starts unannounced.
+  checks, which General can turn off, and the checks and downloads the user starts. On a first
+  install, the installer asks whether Miftah should start with Windows, and the same question says
+  it checks for updates (ADR 0013), so neither starts unannounced.
 - **Roles.** The maintainer is the project's committer and approver. Code is written by Claude
   through the maintainer's GitHub account and reviewed by a separate Claude agent; the maintainer
   approves every change in behaviour before it reaches `main`, and every release
