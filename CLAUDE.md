@@ -37,8 +37,9 @@ Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev 
   pending) and an independent review agent with fresh context found nothing blocking; fix findings
   on the feature branch first. Post the review summary as a PR comment. The maintainer's
   behavioural OK, from a short "try this" list, gates PRs to `main` (release-please's pull requests
-  follow the exception below). Squash merges to `main` keep the `Co-Authored-By: Claude` line in
-  their body when Claude wrote the change.
+  follow the exception below; Dependabot's need CI and the review, as in docs/git-workflow.md).
+  Squash merges to `main` keep the `Co-Authored-By: Claude` line in their body when Claude wrote
+  the change.
 - **Release-please exception:** a release-please pull request may be merged without the agent
   review only when it changes nothing but the routine version bump, release metadata
   (`.release-please-manifest.json` and the version fields of `package.json`, `package-lock.json`,

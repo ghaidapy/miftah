@@ -1,4 +1,4 @@
-   Compiling miftah-core v0.1.1 (%USERPROFILE%\Desktop\keyswapper\crates\miftah-core)
+   Compiling miftah-core v0.1.1 (<repo>\crates\miftah-core)
     Finished `bench` profile [optimized] target(s) in 40.84s
      Running benches\lexicon.rs (%USERPROFILE%\AppData\Local\Temp/Miftah-Benchmark-bc47c19/target\release\deps\lexicon-e0858414626c6a7f.exe)
 Gnuplot not found, using plotters backend
