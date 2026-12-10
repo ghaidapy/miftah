@@ -1,0 +1,91 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.229
+   Compiling crossbeam-utils v0.8.23
+   Compiling rand_core v0.10.1
+   Compiling zerocopy v0.8.63
+   Compiling crossbeam-epoch v0.9.21
+   Compiling getrandom v0.4.3
+   Compiling crossbeam-deque v0.8.8
+   Compiling either v1.19.0
+   Compiling serde_json v1.0.154
+   Compiling rayon-core v1.13.0
+   Compiling winapi v0.3.9
+   Compiling windows-sys v0.61.2
+   Compiling num-traits v0.2.19
+   Compiling serde v1.0.229
+   Compiling ciborium-io v0.2.2
+   Compiling clap_lex v1.1.1
+   Compiling plotters-backend v0.3.7
+   Compiling anstyle v1.0.14
+   Compiling alloca v0.4.0
+   Compiling once_cell v1.21.4
+   Compiling memchr v2.8.3
+   Compiling itertools v0.13.0
+   Compiling regex-automata v0.4.18
+   Compiling cast v0.3.0
+   Compiling wait-timeout v0.2.1
+   Compiling winapi-util v0.1.11
+   Compiling plotters-svg v0.3.7
+   Compiling clap_builder v4.6.7
+   Compiling quick-error v1.2.3
+   Compiling bit-vec v0.10.1
+   Compiling cpufeatures v0.3.1
+   Compiling same-file v1.0.6
+   Compiling rand_xorshift v0.5.0
+   Compiling anes v0.1.6
+   Compiling bitflags v2.13.2
+   Compiling core_detect v1.0.0
+   Compiling unarray v0.1.4
+   Compiling oorandom v11.1.5
+   Compiling chacha20 v0.10.2
+   Compiling tempfile v3.27.0
+   Compiling rand v0.10.3
+   Compiling regex v1.13.1
+   Compiling bit-set v0.11.1
+   Compiling walkdir v2.5.0
+   Compiling criterion-plot v0.8.2
+   Compiling rusty-fork v0.3.1
+   Compiling quote v1.0.47
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+   Compiling page_size v0.6.0
+   Compiling plotters v0.3.7
+   Compiling proptest v1.12.0
+   Compiling clap v4.6.7
+   Compiling rayon v1.12.0
+   Compiling serde_derive v1.0.229
+   Compiling zerocopy-derive v0.8.63
+   Compiling tinytemplate v1.2.1
+   Compiling miftah-core v0.1.1 (<repo>\crates\miftah-core)
+   Compiling half v2.7.1
+   Compiling ciborium-ll v0.2.2
+   Compiling ciborium v0.2.2
+   Compiling criterion v0.8.2
+    Finished `bench` profile [optimized] target(s) in 1m 17s
+     Running benches\convert.rs (%USERPROFILE%\AppData\Local\Temp/Miftah-Benchmark-bc47c19/target\release\deps\convert-92f516c0d42ebdae.exe)
+Gnuplot not found, using plotters backend
+Benchmarking convert 1,000 characters typed in English
+Benchmarking convert 1,000 characters typed in English: Warming up for 3.0000 s
+Benchmarking convert 1,000 characters typed in English: Collecting 100 samples in estimated 5.1976 s (81k iterations)
+Benchmarking convert 1,000 characters typed in English: Analyzing
+convert 1,000 characters typed in English
+                        time:   [81.937 µs 86.980 µs 92.095 µs]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+
+Benchmarking convert 1,000 characters typed in Arabic
+Benchmarking convert 1,000 characters typed in Arabic: Warming up for 3.0000 s
+Benchmarking convert 1,000 characters typed in Arabic: Collecting 100 samples in estimated 5.2607 s (40k iterations)
+Benchmarking convert 1,000 characters typed in Arabic: Analyzing
+convert 1,000 characters typed in Arabic
+                        time:   [131.20 µs 138.70 µs 145.55 µs]
+
+Benchmarking convert one 10,000-character word
+Benchmarking convert one 10,000-character word: Warming up for 3.0000 s
+Benchmarking convert one 10,000-character word: Collecting 100 samples in estimated 5.2007 s (1100 iterations)
+Benchmarking convert one 10,000-character word: Analyzing
+convert one 10,000-character word
+                        time:   [4.2299 ms 4.4447 ms 4.6658 ms]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+

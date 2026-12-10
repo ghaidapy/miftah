@@ -1,0 +1,16 @@
+﻿probe started 2026-12-09T23:11:33.1015770+03:00; waiting for Notepad in front
+Notepad in front
+[burst] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[burst] Space down at 0.0 ms, all keys up at 3.6 ms
+[burst]    29.5 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[burst] converted=False
+[paced] before: front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced] Space down at 83.7 ms, all keys up at 242.7 ms
+[paced]   251.3 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced] converted=False
+[paced-scan] before: front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan] Space down at 70.1 ms, all keys up at 245.3 ms
+[paced-scan]   252.3 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan] converted=False
+results: burst=[burst] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409 [burst] Space down at 0.0 ms, all keys up at 3.6 ms [burst]    29.5 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409 [burst] converted=False False paced=[paced] before: front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409 [paced] Space down at 83.7 ms, all keys up at 242.7 ms [paced]   251.3 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409 [paced] converted=False False paced-scan=[paced-scan] before: front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409 [paced-scan] Space down at 70.1 ms, all keys up at 245.3 ms [paced-scan]   252.3 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409 [paced-scan] converted=False False
+choice: paced-scan

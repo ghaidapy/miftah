@@ -1,0 +1,29 @@
+   Compiling miftah-core v0.1.1 (<repo>\crates\miftah-core)
+    Finished `bench` profile [optimized] target(s) in 40.84s
+     Running benches\lexicon.rs (%USERPROFILE%\AppData\Local\Temp/Miftah-Benchmark-bc47c19/target\release\deps\lexicon-e0858414626c6a7f.exe)
+Gnuplot not found, using plotters backend
+Benchmarking look up a listed Arabic word
+Benchmarking look up a listed Arabic word: Warming up for 3.0000 s
+Benchmarking look up a listed Arabic word: Collecting 100 samples in estimated 5.0010 s (17M iterations)
+Benchmarking look up a listed Arabic word: Analyzing
+look up a listed Arabic word
+                        time:   [255.95 ns 268.50 ns 281.33 ns]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+
+Benchmarking look up an Arabic word by its pieces
+Benchmarking look up an Arabic word by its pieces: Warming up for 3.0000 s
+Benchmarking look up an Arabic word by its pieces: Collecting 100 samples in estimated 5.0036 s (5.7M iterations)
+Benchmarking look up an Arabic word by its pieces: Analyzing
+look up an Arabic word by its pieces
+                        time:   [839.01 ns 881.83 ns 924.48 ns]
+
+Benchmarking look up an unknown Arabic word
+Benchmarking look up an unknown Arabic word: Warming up for 3.0000 s
+Benchmarking look up an unknown Arabic word: Collecting 100 samples in estimated 5.0055 s (2.7M iterations)
+Benchmarking look up an unknown Arabic word: Analyzing
+look up an unknown Arabic word
+                        time:   [1.7699 µs 1.8932 µs 2.0234 µs]
+Found 1 outliers among 100 measurements (1.00%)
+  1 (1.00%) high mild
+

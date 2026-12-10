@@ -90,6 +90,8 @@ Flows are in [flows.md](flows.md).
 
 ## F · Performance and privacy
 
+Measured results, with their method and limits: [performance.md](performance.md).
+
 | ID  | Given → When                        | Then                                                                                                                                                                                                            | By  |
 | --- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | S60 | Manual mode, window closed, idle    | Under 15 MB of private memory (Task Manager's Memory column), 0% CPU, no keyboard hook.                                                                                                                         | M   |
