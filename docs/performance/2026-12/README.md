@@ -27,5 +27,6 @@ Sanitized before publishing:
 - other apps' WebView2 processes were anonymized in `webview2-attribution.csv`;
 - `environment.txt` dropped details the results don't depend on.
 
-Nothing else was changed. The folder is excluded from Prettier and ESLint so the files stay as
-recorded.
+Nothing else was changed, apart from line endings: the repository stores text files with LF
+endings (`.gitattributes`), while the files were recorded with CRLF. The folder is excluded from
+Prettier and ESLint so the files stay as recorded.
