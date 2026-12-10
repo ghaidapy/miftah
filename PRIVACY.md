@@ -6,7 +6,8 @@ does; the last section covers Microsoft Edge WebView2, the Windows component its
 ## What Miftah does
 
 - **The text it converts** (what you select in Manual mode, the words Auto mode follows) is
-  handled in memory on your PC. Miftah never writes it to disk, logs it or sends it anywhere.
+  handled in memory on your PC. Miftah never logs it or sends it anywhere, and writes none of it to
+  disk except as "My words" (below).
 - **What it saves:** your settings and "My words" (the words you add, and words you bring back with
   the shortcut after an Auto mode fix), in `settings.json` and `my-words.json` in
   `%APPDATA%\Miftah`. A damaged file is kept beside them as `settings.bak.json` or

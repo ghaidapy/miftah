@@ -405,17 +405,17 @@ flowchart TD
 
 None of these crash Miftah or block typing.
 
-| Situation                                        | What Miftah does                                                                                                                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                                                    |
-| `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                                           |
-| A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                                       |
-| Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why.                      |
-| Shortcut taken by another app                    | Home says so (FR-5.1). FR-6 adds a tray badge and a prompt to pick another (F6).                                                |
-| Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is sent.                                                  |
-| Shortcut pressed in a terminal                   | Nothing is sent; the window explains why (S29).                                                                                 |
-| Clipboard busy (another app holds it)            | Retries briefly, then gives up and puts your clipboard back. Still busy after a second: it keeps the result.                    |
-| Internal error in a shortcut or key handler      | Caught: nothing more is sent, your clipboard is put back, and Miftah keeps running. Logged only if you turned the error log on. |
+| Situation                                        | What Miftah does                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `settings.json` damaged                          | Keeps it as `settings.bak.json`, loads defaults, and shows a notice on Home.                                 |
+| `my-words.json` damaged                          | Keeps it as `my-words.bak.json`, starts My words empty, and says so on the Words tab.                        |
+| A layout from your pair was removed from Windows | The Keyboard tab warns you and asks for a new pair. Conversion pauses until you pick one.                    |
+| Word pack missing or damaged                     | Conversion still works and لا falls back to B. Auto mode is off for that language; the Words tab says why.   |
+| Shortcut taken by another app                    | Home says so (FR-5.1). FR-6 adds a tray badge and a prompt to pick another (F6).                             |
+| Target app runs as administrator                 | "Miftah can't convert text in apps running as administrator." Nothing is sent.                               |
+| Shortcut pressed in a terminal                   | Nothing is sent; the window explains why (S29).                                                              |
+| Clipboard busy (another app holds it)            | Retries briefly, then gives up and puts your clipboard back. Still busy after a second: it keeps the result. |
+| Internal error in a shortcut or key handler      | Caught: nothing more is sent, your clipboard is put back, and Miftah keeps running. Nothing is logged.       |
 
 ## F14 Release pipeline
 

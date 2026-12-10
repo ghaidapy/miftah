@@ -109,7 +109,8 @@ Two kinds of pull request target `main` directly:
   through the steps above, and closed.
 - **A contributor's from a fork** (CONTRIBUTING → Sending a change) starts from `main` and plays the
   feature branch's part: the maintainer tries it on `dev` through a `-dev` branch that merges it
-  (steps 3–5), and merges the contributor's pull request into `main` after approval.
+  (steps 3–5), named `feature/FR-<n>[.<m>]-<name>-dev` as the hooks expect, and merges the
+  contributor's pull request into `main` after approval.
 
 ## Guardrails
 

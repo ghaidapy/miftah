@@ -13,13 +13,13 @@
   password manager's auto-type, for example). By default it changes nothing typed in a field its
   app marks as a password field: before each fix it asks Windows about the focused field
   (Convert → Pause in password fields; FR-9, ADR 0012).
-- Miftah **never writes typed or selected text to disk, logs it or sends it anywhere**
-  ([privacy](PRIVACY.md)). The only file it writes about words is "My words": words you add, and
-  words you bring back with the shortcut after an Auto mode fix.
+- Miftah **never logs typed or selected text or sends it anywhere**, and writes none of it to disk
+  except "My words": words you add, and words you bring back with the shortcut after an Auto mode
+  fix ([privacy](PRIVACY.md)).
 - Miftah's own network requests are only for updates, to GitHub Releases: a check when Miftah starts
   and when you open it if none has worked in the last day, and the download when you press Restart
-  to update. You can turn the checks off, and then Miftah makes none unless you press Check now
-  (ADR 0014). There is no telemetry. Its window runs on Microsoft Edge WebView2, whose own behaviour
+  to update. You can turn the checks off, and then Miftah makes none unless you press Check now or
+  Restart to update (ADR 0014). There is no telemetry. Its window runs on Microsoft Edge WebView2, whose own behaviour
   Microsoft's terms cover ([privacy](PRIVACY.md#microsoft-edge-webview2)).
 - Updates are signed; Miftah refuses an update whose signature doesn't verify.
 - Releases are built from this repository by its public
