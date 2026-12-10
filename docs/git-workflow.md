@@ -72,7 +72,9 @@ Miftah is developed with AI assistance. This is how the work is split.
   - such a pull request is merged only when both CI jobs are green and that review found nothing
     blocking.
 - **Release pull requests** (release-please's version bump and changelog) aren't reviewed by an
-  agent. They're merged after the maintainer's "release", once CI is green on their latest commit.
+  agent when they hold only that: the version numbers, release metadata and the generated
+  changelog entry. Anything else in one gets the standard review. They're merged after the
+  maintainer's "release", once CI is green on their latest commit.
 - **Dependabot's** dependency updates reach `main` once they pass CI and review, without a
   behaviour check (see the exceptions under Steps).
 - **Contributors** send pull requests from a fork ([CONTRIBUTING](../CONTRIBUTING.md)); the same
