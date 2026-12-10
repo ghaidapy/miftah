@@ -23,8 +23,9 @@ keep typing.
 Download `Miftah_<version>_x64-setup.exe` from the
 [latest release](https://github.com/ghaidapy/miftah/releases/latest) and run it.
 
-- You'll need an English and an Arabic keyboard in Windows (Settings → Time & language →
-  Language & region). If one is missing, Miftah shows you how to add it.
+- You'll need an English and an Arabic keyboard in Windows (on Windows 11: Settings → Time &
+  language → Language & region). If you have only one keyboard, Miftah shows you how to add
+  another.
 - It installs for your Windows account only, without administrator rights.
 - It asks whether Miftah should start with Windows (a silent install says yes). You can change
   this later in General → Start with Windows.
@@ -77,9 +78,9 @@ reads only the parts in use from disk.
 ## Privacy
 
 - No account, no telemetry, no ads.
-- Miftah converts text on your PC. Its own code never saves, logs or sends the text it converts.
-  The only words it saves are your My words list: words you add, and words you bring back with the
-  shortcut after an Auto mode fix.
+- Miftah converts text on your PC, and its own code never logs or sends that text. The only text it
+  saves is your My words list: words you add, and words you bring back with the shortcut after an
+  Auto mode fix.
 - Miftah itself connects only to GitHub, to check for and download updates, and you can turn the
   checks off.
 - Its window runs on Microsoft Edge WebView2, a Windows component that keeps its own data and is
@@ -131,7 +132,8 @@ Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaid
 It's built with substantial help from AI. Most of the code and documentation is written by
 Claude, Anthropic's AI assistant, from Ghaida's requirements and specifications. Claude works
 through Ghaida's GitHub account, so its commits and merges appear under that account; its commits
-carry a `Co-Authored-By: Claude` line. Each change is reviewed by a separate Claude agent with a
+on the `dev` branch carry a `Co-Authored-By: Claude` line (`main` gets one squashed commit per
+change). Each change is reviewed by a separate Claude agent with a
 fresh context, which posts its review on the pull request, and must pass automated checks
 (linting, type checks and tests) before it's merged. Code review is done by these agents, not line
 by line by a person.
@@ -167,7 +169,7 @@ that release
 
 **Team roles**
 
-- Committers: [ghaidapy](https://github.com/ghaidapy). Commits are written by an AI coding
+- Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI coding
   assistant working through this account, as described in
   [How Miftah is built](#how-miftah-is-built). Changes from anyone else come as pull requests and
   are reviewed before they're merged.

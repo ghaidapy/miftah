@@ -22,7 +22,7 @@ them. Quit Miftah from the tray before a build that changes `packs/`.
    ```sh
    git remote add upstream https://github.com/ghaidapy/miftah.git
    git fetch upstream
-   git switch -c my-change upstream/main
+   git switch --no-track -c my-change upstream/main
    ```
 
    Any branch name works in a fork: the git hooks only warn when it doesn't follow
@@ -32,7 +32,8 @@ them. Quit Miftah from the tray before a build that changes `packs/`.
 
 3. Make the change, following the [conventions](#conventions), and run the checks in
    [Before you push](#before-you-push).
-4. Open a pull request against **`main`**, saying what it changes and why. GitHub may hold the CI
+4. Push your branch (`git push -u origin my-change`) and open a pull request against **`main`**,
+   saying what it changes and why. GitHub may hold the CI
    checks on your first pull request until the maintainer lets them run. If `main` moves on before
    it's merged, merge the latest `main` into your branch.
 
