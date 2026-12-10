@@ -61,8 +61,8 @@ Miftah is developed with AI assistance. This is how the work is split.
     without the maintainer's explicit confirmation.
 
   The commits it writes carry a `Co-Authored-By: Claude` line; the merge commits it makes usually
+  don't. The squashed commits on `main` carry the line from FR-14.1 on; earlier ones, #79 to #90,
   don't.
-  The squashed commits on `main` carry the line from FR-14.1 on; earlier ones, #79 to #90, don't.
 
 - **Code review is done by AI**, not line by line by a person:
   - a separate Claude agent, with a fresh context, reviews each feature, fix and Dependabot pull
