@@ -43,26 +43,35 @@ Miftah is developed with AI assistance. This is how the work is split.
 
 - **The maintainer** (Ghaida, [@ghaidapy](https://github.com/ghaidapy)) owns the product. That
   covers:
-  - what Miftah does and how it behaves;
-  - the specifications ([flows](flows.md), [scenarios](scenarios.md) as acceptance criteria,
-    [ADRs](adr/));
+  - what Miftah does and how it behaves, and the requirements behind the specifications
+    ([flows](flows.md), [scenarios](scenarios.md) as acceptance criteria, [ADRs](adr/));
   - trying each change in behaviour in a test build, from a short per-feature checklist;
   - the approval that sends a pull request to `main` ("FR-x OK");
   - the approval of every release;
   - once code signing is approved, each release's signing request in SignPath, which only the
     maintainer can approve.
-- **Claude** (Anthropic's AI assistant) writes most of the code and documentation from those
-  specifications. It works through the maintainer's GitHub account: it pushes branches, opens pull
-  requests and merges them into `dev`. It merges a feature into `main` only after the maintainer's
-  approval, and a release pull request only after the maintainer's "release"; Dependabot's updates
-  are the exception below. Its commits carry a `Co-Authored-By: Claude` line. The squashed commits
-  on `main` carry it too from FR-14.1 on; earlier ones, #79 to #90, don't.
+- **Claude** (Anthropic's AI assistant) drafts the specifications from the maintainer's
+  requirements and writes most of the code and documentation. It works through the maintainer's
+  GitHub account:
+  - it pushes branches, opens pull requests and merges them into `dev`;
+  - it merges a feature into `main` only after the maintainer's approval, and a release pull
+    request only after the maintainer's "release"; Dependabot's updates are the exception below;
+  - it approves the held CI runs of bot-opened pull requests (step 7);
+  - it doesn't create repositories, change the repository's visibility or settings, or force-push
+    without the maintainer's explicit confirmation.
+
+  The commits it writes carry a `Co-Authored-By: Claude` line; the merge commits it makes don't.
+  The squashed commits on `main` carry the line from FR-14.1 on; earlier ones, #79 to #90, don't.
+
 - **Code review is done by AI**, not line by line by a person:
-  - a separate Claude agent, with a fresh context, reviews each pull request before it's merged;
+  - a separate Claude agent, with a fresh context, reviews each feature, fix and Dependabot pull
+    request before it's merged;
   - findings are fixed on the feature branch;
   - the review's summary is posted on the pull request;
-  - a pull request is merged only when both CI jobs are green and that review found nothing
+  - such a pull request is merged only when both CI jobs are green and that review found nothing
     blocking.
+- **Release pull requests** (release-please's version bump and changelog) aren't reviewed by an
+  agent. They're merged after the maintainer's "release", once CI is green on their latest commit.
 - **Dependabot's** dependency updates reach `main` once they pass CI and review, without a
   behaviour check (see the exceptions under Steps).
 - **Contributors** send pull requests from a fork ([CONTRIBUTING](../CONTRIBUTING.md)); the same
@@ -134,8 +143,8 @@ Miftah is developed with AI assistance. This is how the work is split.
 
 Two kinds of pull request target `main` directly:
 
-- **Dependabot's** must pass CI. One that needs code changes to pass is redone on a feature branch
-  through the steps above, and closed.
+- **Dependabot's** must pass CI and the review. One that needs code changes to pass is redone on a
+  feature branch through the steps above, and closed.
 - **A contributor's from a fork** (CONTRIBUTING → Sending a change) starts from `main` and plays the
   feature branch's part: the maintainer tries it on `dev` through a `-dev` branch that merges it
   (steps 3–5), named `feature/FR-<n>[.<m>]-<name>-dev` as the hooks expect, and merges the
@@ -162,10 +171,9 @@ In a real emergency, `git commit --no-verify` skips the hooks.
 ## Branch protection on GitHub
 
 The server-side rule for `main` and `dev` (pull request required, both CI jobs green, no force-push
-or deletion) is saved in [.github/rulesets/protect-main-dev.json](../.github/rulesets/protect-main-dev.json).
-GitHub enforces rulesets on private repositories only with GitHub Pro, so while the repository is
-private on the free plan, the git hooks above are the only guardrail. Once it is public (or on Pro),
-enable the rule with:
+or deletion) is saved in [.github/rulesets/protect-main-dev.json](../.github/rulesets/protect-main-dev.json)
+and active on GitHub as "Protect main and dev"; the git hooks above add the local reminders. It was
+enabled with:
 
 ```sh
 gh api --method POST repos/ghaidapy/miftah/rulesets --input .github/rulesets/protect-main-dev.json
