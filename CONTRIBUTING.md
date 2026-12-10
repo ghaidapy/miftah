@@ -38,7 +38,7 @@ them. Quit Miftah from the tray before a build that changes `packs/`.
    it's merged, merge the latest `main` into your branch.
 
 A separate AI agent reviews the code
-([who does what](docs/git-workflow.md#who-does-what)), the maintainer decides whether the change
+([Who does what](docs/git-workflow.md#who-does-what)), the maintainer decides whether the change
 fits Miftah, and you may be asked for changes. Before merging, the maintainer tries it on `dev`
 ([git workflow](docs/git-workflow.md)).
 

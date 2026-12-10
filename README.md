@@ -26,7 +26,7 @@ open source
 ## Install
 
 1. Download `Miftah_<version>_x64-setup.exe` from the
-   [Releases page](https://github.com/ghaidapy/miftah/releases/latest), the only official source.
+   [Releases page](https://github.com/ghaidapy/miftah/releases/latest), the official download.
 2. Run it. It installs for your Windows account only, without administrator rights, and asks
    whether Miftah should start with Windows.
 3. Make sure Windows has an English and an Arabic keyboard (on Windows 11: Settings → Time &
@@ -50,10 +50,10 @@ maintainers.
   <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Miftah replaces it and switches your keyboard
   to the language you meant.
 - **Fix words as you type** (Auto mode, off until you turn it on): when you press Space after a
-  word typed in the wrong layout, Miftah fixes it. Didn't want that fix? Press the shortcut right
-  away: your word comes back and Miftah leaves it alone from then on.
-- **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah leaves
-  them as you typed them.
+  word that Miftah recognizes as typed in the wrong layout, it fixes it. Didn't want that fix?
+  Press the shortcut right away: your word comes back and Miftah leaves it alone from then on.
+- **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah keeps
+  them as typed when it converts.
 
 The first time it runs, Miftah opens its window so you can check that it read your two keyboards
 correctly. After that it waits quietly in the system tray.
@@ -85,12 +85,13 @@ reads only the parts in use from disk.
 ## Privacy
 
 - **Collected:** nothing. No account, no telemetry, no ads.
-- **Sent:** Miftah's only connections are to GitHub, to check for and download updates. The text
-  you convert isn't sent anywhere.
+- **Sent:** Miftah's own connections are only to GitHub, to check for and download updates; like
+  any website, GitHub sees each request and your IP address. The text you convert isn't sent
+  anywhere.
 - **Stored on your PC:** your settings and My words, the only typed words Miftah saves (words you
-  add, and words you bring back with the shortcut after an Auto mode fix). Miftah's window runs on
-  Microsoft Edge WebView2, a Windows component that keeps its own data on your PC under
-  Microsoft's privacy terms.
+  add, and words you bring back with the shortcut after an Auto mode fix).
+- **WebView2:** Miftah's window runs on Microsoft Edge WebView2, a Windows component whose own
+  behaviour, including the data it keeps on your PC, Microsoft's privacy terms cover.
 
 Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
 
@@ -116,13 +117,13 @@ Miftah is in beta, so expect some rough edges:
 - Because Auto mode uses a keyboard hook, some antivirus tools may flag Miftah. Its source and
   release pipeline are public, so anyone can check what it does.
 
-## Coming next
+## Roadmap
 
 In no fixed order; [open an issue](https://github.com/ghaidapy/miftah/issues) to say which you'd
 use most.
 
 - A code-signed installer
-- In Manual mode, converting back with the same shortcut
+- Converted text stays selected, so pressing the shortcut again flips it back
 - In Manual mode, converting the last word you typed, with nothing selected
 - Numbers such as `1,234.5` and `30/10/2026` kept whole
 - A list of apps for Miftah to skip
@@ -134,9 +135,10 @@ use most.
 
 Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaidapy)), with AI
 assistance: Claude, Anthropic's AI assistant, writes most of the code and documentation from
-Ghaida's requirements, and AI agents review each change. Ghaida owns the product: its
-specifications and the [acceptance criteria](docs/scenarios.md) every change is checked against,
-the approval of every change to how Miftah behaves, and the approval of every release. How review,
+Ghaida's requirements, and AI agents review the code changes. Ghaida owns the product: its
+requirements, the specifications and [acceptance criteria](docs/scenarios.md) every change is
+checked against, the approval of every change to how Miftah behaves, and the approval of every
+release. How review,
 merging and commit attribution work: [Who does what](docs/git-workflow.md#who-does-what).
 
 ## Contributing
@@ -169,13 +171,14 @@ that release
 - Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI assistant
   working through this account ([Who does what](docs/git-workflow.md#who-does-what)). Changes from
   anyone else come as pull requests and are reviewed before they're merged.
-- Reviewers: an AI review agent reviews the code of each change, and
+- Reviewers: an AI review agent reviews the code of each feature and fix, and
   [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
   `main`.
 - Approvers: [ghaidapy](https://github.com/ghaidapy).
 
-**Privacy:** Miftah collects no personal data. Its own network requests are update checks and
-downloads from GitHub, which you can turn off; see the [privacy policy](PRIVACY.md).
+**Privacy:** Miftah collects no personal data. Its own network requests are update checks to
+GitHub, which you can turn off in General, and the update downloads you start yourself; see the
+[privacy policy](PRIVACY.md).
 
 ## License
 

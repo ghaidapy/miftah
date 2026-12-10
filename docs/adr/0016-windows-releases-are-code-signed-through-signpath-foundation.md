@@ -62,8 +62,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 
 ## Open question
 
-- **Does AI code review meet SignPath's review requirement?** SignPath's terms ask that changes be
-  reviewed by a team member. Here code is reviewed by an AI agent, and the maintainer approves
-  every change in behaviour and every release. Nothing assumes SignPath accepts this; it's to be
-  clarified with SignPath during the application, and this ADR and the README's team roles change
-  if they need another arrangement.
+- **Does AI code review meet SignPath's review requirement?** SignPath's terms ask that changes
+  proposed by people who aren't committers (pull requests) be reviewed by a team member. Here
+  Claude's commits go through the committer's account, and code, including contributors' pull
+  requests, is reviewed by an AI agent; the maintainer approves every change in behaviour and every
+  release. Nothing assumes SignPath accepts this; it's to be clarified with SignPath during the
+  application, and this ADR and the README's team roles change if they need another arrangement.
