@@ -4,7 +4,7 @@ The measurements behind [docs/performance.md](../../performance.md), kept as rec
 taken on 9 and 10 December 2026, on one Windows 11 laptop, from a local build of v0.2.0's source.
 
 - `environment.txt`: the machine, toolchain, build command and run notes. In it, `<bench>`
-  stands for the benchmark folder, `%TEMP%Miftah-Benchmark-bc47c19`.
+  stands for the benchmark folder, `%TEMP%\Miftah-Benchmark-bc47c19`.
 - `raw/`: the measurements.
   - `samples-*.csv`: memory and CPU of Miftah's process tree, once a second, labelled by scenario.
   - `first-launch.csv`, `normal-launch.csv`, `lifecycle.csv`, `close-after-steady.csv`: startup
