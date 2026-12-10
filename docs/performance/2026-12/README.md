@@ -12,7 +12,8 @@ taken on 9 December 2026 (UTC), on one Windows 11 laptop, from a local build of 
   - `manual-latency-run6-gentle.csv` (primary), `-run5-tightpoll.csv` and `-run7-typed.csv`: every
     Manual conversion trial, with a `*.summary.json` for runs 6 and 7.
   - `hook-overhead.csv`, `footprint-*.csv`, `webview2-attribution.csv`, `criterion/`,
-    `summary.json`, `build.log`.
+    `summary.json`. The build's log isn't included (the repository ignores `*.log` files); the
+    build command and configuration are in `environment.txt`.
   - `focus-waits.csv`: when the typing scripts waited for Notepad to be in front, before runs 5
     and 6.
   - `failed-run-*`, `interrupted-run-*`, `probe-*-hotkey.txt`: attempts that went wrong or were
