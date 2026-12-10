@@ -33,10 +33,18 @@ Follow [docs/git-workflow.md](docs/git-workflow.md): feature → `-dev` → dev 
   correct step before acting.**
 - On 2026-10-29 the maintainer delegated code review and merging to Claude (they don't read Rust),
   including pushing feature and `-dev` branches and opening and merging pull requests into `dev`
-  and `main`. Merge a pull request only when
-  both CI jobs are green (never while a check is pending) and an independent review agent with fresh
-  context found nothing blocking; fix findings on the feature branch first. Post the review summary
-  as a PR comment. The maintainer's behavioural OK, from a short "try this" list, gates PRs to `main`.
+  and `main`. Merge a pull request only when both CI jobs are green (never while a check is
+  pending) and an independent review agent with fresh context found nothing blocking; fix findings
+  on the feature branch first. Post the review summary as a PR comment. The maintainer's
+  behavioural OK, from a short "try this" list, gates PRs to `main`. Squash merges to `main` keep
+  the `Co-Authored-By: Claude` line in their body when Claude wrote the change.
+- **Release-please exception:** a release-please pull request may be merged without the agent
+  review only when it changes nothing but the routine version bump, release metadata
+  (`.release-please-manifest.json` and the version fields of `package.json`, `package-lock.json`,
+  `Cargo.toml` and `Cargo.lock`) and the generated `CHANGELOG.md` entry. Check its files and diff
+  before merging; anything else in it gets the standard review. Its required CI checks must be green
+  on its latest commit (approve the held run first, docs/git-workflow.md step 7), and it's merged
+  only after the maintainer's explicit "release".
 - Never create remote repositories, change repository visibility or settings, or force-push without
   explicit confirmation.
 
