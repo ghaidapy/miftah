@@ -158,6 +158,8 @@ each ID are in [scenarios.md](scenarios.md).
 - [ ] S61 WebView2 processes exit after closing the window
 - [ ] S62 Process Monitor: writes only to `settings.json`, `my-words.json` and WebView2's profile
 - [ ] S63 With update checks off: no network activity
+- [ ] S64 `cargo bench -p miftah-core`: converting 1,000 characters well under 5 ms, and each
+      word-pack lookup well under 50 µs
 
 ## G · Updates and delivery
 

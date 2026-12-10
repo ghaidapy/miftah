@@ -103,8 +103,14 @@ squashed commit named after its pull request; `dev` keeps every commit.
    with its signature and `latest.json`, and then publishes the release
    ([ADR 0015](adr/0015-releases-are-cut-by-release-please-and-published-once-built.md)).
 
-Dependabot pull requests are the one exception: they target `main` directly and must pass CI. One
-that needs code changes to pass is redone on a feature branch through the steps above, and closed.
+Two kinds of pull request target `main` directly:
+
+- **Dependabot's** must pass CI. One that needs code changes to pass is redone on a feature branch
+  through the steps above, and closed.
+- **A contributor's from a fork** (CONTRIBUTING → Sending a change) starts from `main` and plays the
+  feature branch's part: the maintainer tries it on `dev` through a `-dev` branch that merges it
+  (steps 3–5), named `feature/FR-<n>[.<m>]-<name>-dev` as the hooks expect, and merges the
+  contributor's pull request into `main` after approval.
 
 ## Guardrails
 

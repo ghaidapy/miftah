@@ -4,8 +4,8 @@
 
 ## Checklist
 
-- [ ] Branch is `feature/FR-<n>[.<m>]-<name>` from the latest `main` (or its `-dev` branch for a PR to `dev`)
-- [ ] For a PR to `main`: latest `origin/main` is merged into the feature branch
+- [ ] Branch starts from the latest `main` (the maintainer's are `feature/FR-<n>[.<m>]-<name>`, or its `-dev` branch for a PR to `dev`)
+- [ ] For a PR to `main`: the latest `main` is merged into the branch
 - [ ] Tests added or updated; scenario IDs in test names
 - [ ] `docs/flows.md` and `docs/scenarios.md` updated if behaviour changed
 - [ ] New UI strings in both `en.json` and `ar.json`
