@@ -6,7 +6,15 @@ import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
 
 export default defineConfig(
-  globalIgnores(["dist/", "target/", "src-tauri/target/", "src-tauri/gen/", "packs/"]),
+  // docs/performance/2026-12/: benchmark data and scripts, kept as recorded.
+  globalIgnores([
+    "dist/",
+    "target/",
+    "src-tauri/target/",
+    "src-tauri/gen/",
+    "packs/",
+    "docs/performance/2026-12/",
+  ]),
   js.configs.recommended,
   ts.configs.strict,
   svelte.configs.recommended,

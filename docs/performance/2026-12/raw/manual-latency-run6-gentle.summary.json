@@ -1,0 +1,339 @@
+{
+  "en2ar_short": {
+    "chars": 5,
+    "trials": 30,
+    "converted": 21,
+    "textAfterRelease": {
+      "n": 21,
+      "p50": 66.4,
+      "p95": 90.6,
+      "min": 2.8,
+      "max": 108.8
+    },
+    "keyboardAfterRelease": {
+      "n": 21,
+      "p50": 76.2,
+      "p95": 106.8,
+      "min": 6,
+      "max": 116.7
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 243.7,
+      "p95": 292.7,
+      "min": 214.3,
+      "max": 301.8
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 9,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 9,
+        "p50": 4762.2,
+        "p95": 4770.4,
+        "min": 4750.2,
+        "max": 4772.7
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh\""
+      ]
+    }
+  },
+  "ar2en_short": {
+    "chars": 5,
+    "trials": 30,
+    "converted": 27,
+    "textAfterRelease": {
+      "n": 27,
+      "p50": 58.6,
+      "p95": 84.5,
+      "min": 20.9,
+      "max": 87.5
+    },
+    "keyboardAfterRelease": {
+      "n": 27,
+      "p50": 66.8,
+      "p95": 90.3,
+      "min": 38,
+      "max": 93.5
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 252.8,
+      "p95": 290.1,
+      "min": 218.3,
+      "max": 314.2
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 3,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 3,
+        "p50": 4758.7,
+        "p95": 4762.4,
+        "min": 4706.2,
+        "max": 4762.8
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"اثممخ\""
+      ]
+    }
+  },
+  "ar2en_lam_alef": {
+    "chars": 5,
+    "trials": 30,
+    "converted": 28,
+    "textAfterRelease": {
+      "n": 28,
+      "p50": 59.3,
+      "p95": 87.9,
+      "min": 26.2,
+      "max": 90.1
+    },
+    "keyboardAfterRelease": {
+      "n": 28,
+      "p50": 65.5,
+      "p95": 97.1,
+      "min": 33,
+      "max": 106.8
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 237.1,
+      "p95": 254.9,
+      "min": 217.3,
+      "max": 297.2
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 2,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 2,
+        "p50": 4756.5,
+        "p95": 4765.3,
+        "min": 4746.7,
+        "max": 4766.3
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"ىهلاف\""
+      ]
+    }
+  },
+  "en2ar_numbers": {
+    "chars": 10,
+    "trials": 30,
+    "converted": 20,
+    "textAfterRelease": {
+      "n": 20,
+      "p50": 65.9,
+      "p95": 83.2,
+      "min": 50.3,
+      "max": 83.9
+    },
+    "keyboardAfterRelease": {
+      "n": 20,
+      "p50": 77.4,
+      "p95": 94.1,
+      "min": 60.7,
+      "max": 94.2
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 263.8,
+      "p95": 286.9,
+      "min": 236.8,
+      "max": 289.3
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 10,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 10,
+        "p50": 4729.3,
+        "p95": 4751.7,
+        "min": 4711.8,
+        "max": 4763.5
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh 2026\""
+      ]
+    }
+  },
+  "mixed": {
+    "chars": 11,
+    "trials": 30,
+    "converted": 24,
+    "textAfterRelease": {
+      "n": 24,
+      "p50": 58.6,
+      "p95": 79.9,
+      "min": 42.9,
+      "max": 84.3
+    },
+    "keyboardAfterRelease": {
+      "n": 0
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 272.5,
+      "p95": 291.3,
+      "min": 240.1,
+      "max": 293.8
+    },
+    "clipChangesWhenConverted": "22",
+    "failed": {
+      "count": 6,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 0
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh اثممخ\""
+      ]
+    }
+  },
+  "en2ar_medium_95": {
+    "chars": 95,
+    "trials": 30,
+    "converted": 23,
+    "textAfterRelease": {
+      "n": 23,
+      "p50": 60.8,
+      "p95": 83.9,
+      "min": 43.9,
+      "max": 107.4
+    },
+    "keyboardAfterRelease": {
+      "n": 23,
+      "p50": 107.8,
+      "p95": 126,
+      "min": 78,
+      "max": 172.6
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 279.3,
+      "p95": 306.9,
+      "min": 231.7,
+      "max": 313.8
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 7,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 7,
+        "p50": 4715.4,
+        "p95": 4729.4,
+        "min": 4686.5,
+        "max": 4732.2
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh hgsghl ugd;l lvpf"
+      ]
+    }
+  },
+  "en2ar_multiline": {
+    "chars": 18,
+    "trials": 30,
+    "converted": 26,
+    "textAfterRelease": {
+      "n": 26,
+      "p50": 59,
+      "p95": 68.4,
+      "min": 36.4,
+      "max": 73.8
+    },
+    "keyboardAfterRelease": {
+      "n": 26,
+      "p50": 67.4,
+      "p95": 78.6,
+      "min": 41,
+      "max": 79
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 269.5,
+      "p95": 288.7,
+      "min": 238.5,
+      "max": 294.8
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 4,
+      "textChangedToSomethingElse": 0,
+      "keyboardSwitchedAfterRelease": {
+        "n": 4,
+        "p50": 4738.4,
+        "p95": 4759.2,
+        "min": 4710.4,
+        "max": 4761.2
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh\\r\\nhgsghl\\r\\nugd;"
+      ]
+    }
+  },
+  "en2ar_long_1007": {
+    "chars": 1007,
+    "trials": 30,
+    "converted": 7,
+    "textAfterRelease": {
+      "n": 7,
+      "p50": 53.9,
+      "p95": 62.4,
+      "min": 38.5,
+      "max": 63.4
+    },
+    "keyboardAfterRelease": {
+      "n": 7,
+      "p50": 87.2,
+      "p95": 94.8,
+      "min": 62.8,
+      "max": 95
+    },
+    "keysHeld": {
+      "n": 30,
+      "p50": 270.6,
+      "p95": 308.4,
+      "min": 237,
+      "max": 327.5
+    },
+    "clipChangesWhenConverted": "9",
+    "failed": {
+      "count": 23,
+      "textChangedToSomethingElse": 15,
+      "keyboardSwitchedAfterRelease": {
+        "n": 23,
+        "p50": 2060.5,
+        "p95": 4757.8,
+        "min": 2010.4,
+        "max": 4762
+      },
+      "clipChanges": "23",
+      "focusLeftTextBox": 0,
+      "samples": [
+        "\"lvpfh hgsghl ugd;l lvpf",
+        "\"v\""
+      ]
+    }
+  }
+}

@@ -61,8 +61,8 @@ Miftah is developed with AI assistance. This is how the work is split.
     without the maintainer's explicit confirmation.
 
   The commits it writes carry a `Co-Authored-By: Claude` line; the merge commits it makes usually
-  don't. The squashed commits on `main` carry the line from FR-14.1 on; earlier ones, #79 to #90,
-  don't.
+  don't. On `main`, the squashed commit of a change Claude wrote carries the line from FR-14.1
+  (#94) on; earlier ones, #79 to #90, don't, and release-please's and Dependabot's never do.
 
 - **Code review is done by AI**, not line by line by a person:
   - a separate Claude agent, with a fresh context, reviews each feature, fix and Dependabot pull
@@ -139,9 +139,9 @@ Miftah is developed with AI assistance. This is how the work is split.
 7. **Release.** release-please keeps a pull request open on `main` with the next version and its
    changelog, built from the commit messages. A bot opens it, so GitHub runs its CI only once it's
    approved: before merging, approve the run on its latest commit (the run's page → Approve and run;
-   if none is waiting, close and reopen the pull request). Merging it, after the maintainer's OK,
-   creates the release as a draft; the release workflow builds and signs the installer, attaches it
-   with its signature and `latest.json`, and then publishes the release
+   if none is waiting, close and reopen the pull request). Merging it, after the maintainer's
+   "release", creates the release as a draft; the release workflow builds and signs the installer,
+   attaches it with its signature and `latest.json`, and then publishes the release
    ([ADR 0015](adr/0015-releases-are-cut-by-release-please-and-published-once-built.md)).
 
 Two kinds of pull request target `main` directly:
