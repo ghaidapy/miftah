@@ -56,7 +56,7 @@
    Compiling serde_derive v1.0.229
    Compiling zerocopy-derive v0.8.63
    Compiling tinytemplate v1.2.1
-   Compiling miftah-core v0.1.1 (%USERPROFILE%\Desktop\keyswapper\crates\miftah-core)
+   Compiling miftah-core v0.1.1 (<repo>\crates\miftah-core)
    Compiling half v2.7.1
    Compiling ciborium-ll v0.2.2
    Compiling ciborium v0.2.2

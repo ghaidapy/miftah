@@ -13,18 +13,18 @@ Raw data and scripts: [performance/2026-12/](performance/2026-12/).
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | In the tray, idle (Manual mode, default) | 1.7 MiB private working set, 2.3 MiB private bytes, 15.4 MiB working set; no CPU time recorded in 3 minutes                                                                       |
 | In the tray, idle, Auto mode on          | 1.8 MiB private working set, 2.3 MiB private bytes, 15.2 MiB working set; one 16 ms CPU tick in 3 minutes                                                                         |
-| Window open                              | 6 WebView2 processes with about 108–130 MiB private working set between them; all of them exit about 0.37 s after the window closes                                               |
+| Window open                              | 6 WebView2 processes with about 108–130 MiB private working set between them; all of them exit about 0.37 s after the window closes (856 ms once, after a long session)           |
 | Ready in the tray after launch           | 64 ms median (warm file cache)                                                                                                                                                    |
 | Window usable after opening it           | 738 ms median                                                                                                                                                                     |
-| Manual conversion in Notepad             | 176 of 240 scripted presses converted. In those, Notepad's text changed 60 ms (median) after the keys were let go. The other 64 weren't pasted ([details](#unsuccessful-presses)) |
+| Manual conversion in Notepad             | 176 of 240 scripted presses converted. In those, Notepad's text changed 60 ms (median) after the keys were let go. The other 64 didn't convert ([details](#unsuccessful-presses)) |
 | Conversion engine, 1,000 characters      | 87 µs typed in English, 139 µs typed in Arabic, without the word lists                                                                                                            |
 
 The three memory figures mean different things; see [Memory: what the numbers mean](#memory-what-the-numbers-mean).
 
 ## What was measured
 
-- **Source:** commit `bc47c19`. Its tree is v0.2.0's except for the version number, which
-  v0.2.0's release commit (`f8f755f`) bumps.
+- **Source:** commit `bc47c19`. Its tree is v0.2.0's except for the version number and the
+  changelog, which v0.2.0's release commit (`f8f755f`) updates.
 - **Build:** a local production build (`npx tauri build`) with the repository's release profile
   (`lto = true`, `opt-level = 3`, `codegen-units = 1`, `strip = true`). It is unsigned and isn't
   the published installer. The published v0.1.1 installer was measured for size only.
@@ -32,15 +32,15 @@ The three memory figures mean different things; see [Memory: what the numbers me
   lists. That variable doesn't move WebView2's data folder, so the benchmark build shared it with
   the copy installed on the machine.
 
-| Machine          |                                                                          |
-| ---------------- | ------------------------------------------------------------------------ |
-| Windows          | Windows 11 Home 26H2, build 26300.9550, 64-bit                           |
-| Processor        | Intel Core Ultra 7 155H, 16 cores, 22 logical processors                 |
-| Memory and disk  | 15.5 GB RAM, NVMe SSD                                                    |
-| WebView2 runtime | 158.0.4370.61                                                            |
-| Power            | On AC, Balanced power plan                                               |
-| Keyboards        | English (US) and Arabic (101)                                            |
-| Other load       | Everyday desktop apps left open (editor, browsers, office and chat apps) |
+| Machine          |                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Windows          | Windows 11 Home 26H2, build 26300.9550, 64-bit                                                                               |
+| Processor        | Intel Core Ultra 7 155H, 16 cores, 22 logical processors                                                                     |
+| Memory and disk  | 15.5 GB RAM, NVMe SSD                                                                                                        |
+| WebView2 runtime | 158.0.4370.61                                                                                                                |
+| Power            | On AC, Balanced power plan                                                                                                   |
+| Keyboards        | English (US) and Arabic (101)                                                                                                |
+| Other load       | Everyday desktop apps left open (editor, browsers, office and chat apps), and an idle development server for this repository |
 
 The full record is in [performance/2026-12/environment.txt](performance/2026-12/environment.txt).
 
@@ -78,11 +78,22 @@ measured.
 
 ### Memory
 
-Sampled once a second; median over each window, with the range where it moved. WebView2 processes
-count when they're in Miftah's process tree. A command-line check
-([webview2-attribution.csv](performance/2026-12/raw/webview2-attribution.csv)) confirmed the
-window's six WebView2 processes all use Miftah's own data folder, and that no other app's WebView2
-processes were counted.
+Sampled once a second; the table shows medians over each window. Most values barely moved. Where
+they did:
+
+- G2's range is in the table.
+- C's working set ranged 28.9–29.4 and its private working set 3.5–4.1.
+- B's WebView2 processes ranged 107.5–121.9 (private working set) and 178.4–197.4 (private bytes).
+- H's WebView2 processes ranged 104.5–115.5 and 176.0–234.9.
+
+WebView2 processes count when they're in Miftah's process tree. A separate command-line check on
+10 December, with the same build
+([webview2-attribution.csv](performance/2026-12/raw/webview2-attribution.csv)), found the window's
+six WebView2 processes in Miftah's tree:
+
+- five name Miftah's own data folder;
+- the sixth, a crash handler, has no folder of its own and is the browser process's child;
+- no other app's WebView2 process was in the tree.
 
 | Scenario                                      | Window | Miftah: working set | Miftah: private working set | Miftah: private bytes | WebView2: private working set / private bytes |
 | --------------------------------------------- | -----: | ------------------: | --------------------------: | --------------------: | --------------------------------------------: |
@@ -110,16 +121,16 @@ From the operating system's CPU time per process, sampled once a second. Windows
 in ticks of about 15.6 ms, so the smallest non-zero value is one tick. Percentages are of the whole
 machine (22 logical processors).
 
-| State                                 | Window | Miftah's CPU time               | With WebView2 | Highest 1 s interval |
-| ------------------------------------- | -----: | ------------------------------- | ------------: | -------------------: |
-| Manual mode, tray, idle (A)           |  179 s | 0 ms                            |          0 ms |               0.00 % |
-| Manual mode, window open, idle (B)    |  119 s | 0 ms                            |        375 ms |               0.91 % |
-| Manual mode, 240 presses (G2)         |  899 s | 2,344 ms, about 10 ms per press |      2,344 ms |               0.14 % |
-| Auto mode, tray, idle (D)             |  179 s | 16 ms (one tick)                |         16 ms |               0.07 % |
-| Auto mode, paused (D2)                |  119 s | 0 ms                            |          0 ms |               0.00 % |
-| Auto mode, window open, idle (H)      |  119 s | 0 ms                            |        813 ms |               0.99 % |
-| 664 scripted keys, Auto mode off (E0) |   94 s | 0 ms                            |          0 ms |               0.00 % |
-| 696 scripted keys, Auto mode on (E)   |   94 s | 31 ms (two ticks)               |         31 ms |               0.07 % |
+| State                                 | Window | Miftah's CPU time               | With WebView2 | Highest 1 s interval, with WebView2 |
+| ------------------------------------- | -----: | ------------------------------- | ------------: | ----------------------------------: |
+| Manual mode, tray, idle (A)           |  179 s | 0 ms                            |          0 ms |                              0.00 % |
+| Manual mode, window open, idle (B)    |  119 s | 0 ms                            |        375 ms |                              0.91 % |
+| Manual mode, 240 presses (G2)         |  899 s | 2,344 ms, about 10 ms per press |      2,344 ms |                              0.14 % |
+| Auto mode, tray, idle (D)             |  179 s | 16 ms (one tick)                |         16 ms |                              0.07 % |
+| Auto mode, paused (D2)                |  119 s | 0 ms                            |          0 ms |                              0.00 % |
+| Auto mode, window open, idle (H)      |  119 s | 0 ms                            |        813 ms |                              0.99 % |
+| 664 scripted keys, Auto mode off (E0) |   94 s | 0 ms                            |          0 ms |                              0.00 % |
+| 696 scripted keys, Auto mode on (E)   |   94 s | 31 ms (two ticks)               |         31 ms |                              0.07 % |
 
 "Idle" means no keyboard or mouse input during the window. Auto mode ignores keys that other
 programs send, so rows E0 and E show only what the keyboard hook costs for keys it skips, not word
@@ -142,6 +153,7 @@ appears in the window's accessibility tree.
 | Opening the window: visible                         |     10 | 118.2 ms |   176.1 ms | 72.3–188.5 ms    |
 | Opening the window: usable                          |     10 | 738.4 ms |   780.3 ms | 711.2–796.6 ms   |
 | Closing the window: all its WebView2 processes gone |     10 | 369.1 ms |   398.0 ms | 363.1–398.0 ms   |
+| Closing it after a long open session (all tabs)     |      1 | 856.3 ms |          – | –                |
 
 - "Ready in the tray" is when Miftah's main thread first waits for input with nothing pending
   (`WaitForInputIdle`): settings, word lists, tray icon and shortcut are set up. It's a proxy, and
@@ -179,12 +191,15 @@ with other apps open.
 
 The UI Automation path only, in Windows 11 Notepad 11.2607.14.0. Each of 8 cases was run 30 times:
 the script put the text in, selected it, set Notepad's keyboard to the side the text was typed
-on, pressed <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> with `SendInput`, then read Notepad's
-text and keyboard about once a millisecond. All the figures here are from **scripted** presses.
+on, and pressed <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> with `SendInput`. It then read
+Notepad's text about once a millisecond until it changed, for up to 5 s from the first key down,
+and only after that started watching Notepad's keyboard. All the figures here are from
+**scripted** presses.
 
 **What's timed.** "Text changed" is when Notepad's text control first returns different text; it
 isn't a pixel-checked time on screen. "Keyboard switched" is when Notepad reports the other
-keyboard. Miftah acts only once every key is up, so times are given from that moment. Run 6, the
+keyboard, watched from the moment its text changed. Miftah acts only once every key is up, so
+times are given from that moment. Run 6, the
 primary run:
 
 | Span                                                     |   n |   Median | 95th pct. | Range          |
@@ -194,8 +209,8 @@ primary run:
 | First key down → text changed (converted presses)        | 176 | 321.6 ms |  364.8 ms | 259.7–391.9 ms |
 | All keys up → keyboard switched (presses that switch)    | 152 |  77.3 ms |  109.5 ms | 6.0*–172.6 ms  |
 
-The scripted press is longer than many people's, so the "first key down" span depends on how
-someone presses. \* The 2.8 ms and 6.0 ms readings come from one press that followed a failed one;
+A person's press may be shorter or longer than the scripted one, so the "first key down" span
+depends on how someone presses. \* The 2.8 ms and 6.0 ms readings come from one press that followed a failed one;
 they're too fast to be that press's own work and don't move the median or 95th percentile.
 
 | Case                                 | Characters |   Converted | Text changed: median / 95th pct. | Keyboard switched: median / 95th pct. |
@@ -215,19 +230,24 @@ script counted any change as success; checked afterwards, all 24 and 26 successe
 expected text.
 
 When a press converted, the time after the keys were let go was flat across lengths, from 5 to
-1,007 characters. The engine's own share is well under a millisecond (see above), so most of the
+1,007 characters. The engine's own share, measured without the word lists, is well under a
+millisecond (see above), so most of the
 roughly 60 ms is likely Windows integration: reading the selection, the clipboard, the paste and
 Notepad's redraw. That split is inferred from two measurements, not measured stage by stage.
 
 #### Unsuccessful presses
 
-64 of the 240 scripted presses in run 6 left the text unchanged:
+64 of the 240 scripted presses in run 6 didn't convert:
 
-- In every one, Notepad's keyboard still switched, about 4.7 s after the keys were let go (about
-  2.1 s in the long case).
-- Focus stayed in the text box, and Miftah showed no message.
-- In the long case, 15 of the 23 failures put a single `v` in place of the text, as if Notepad
-  received the `V` of Miftah's <kbd>Ctrl</kbd>+<kbd>V</kbd> without the <kbd>Ctrl</kbd>.
+- **49 left the text as it was.** The other 15, all in the long case, replaced it with a single
+  `v`, as if Notepad received the `V` of Miftah's <kbd>Ctrl</kbd>+<kbd>V</kbd> without the
+  <kbd>Ctrl</kbd>.
+- **The keyboard switched anyway.** That held in all 58 failures that could switch keyboards; the
+  mixed case never does. For the 15 `v` presses, which the script watched as they happened, the
+  switch came 2.0–2.1 s after the keys were let go. For the rest, the script only began watching
+  the keyboard when its 5 s wait for the text ran out. The data shows the keyboard had switched by
+  then, not when it switched.
+- **No message:** focus stayed in the text box, and Miftah showed no message.
 
 Two variations gave similar results:
 
@@ -239,7 +259,7 @@ though, so an effect of either isn't ruled out, and the cause wasn't determined.
 
 **Not part of these figures:** after the benchmark, the maintainer pressed the shortcut by hand 10
 times. 9 converted, and 1 left the word unchanged while the keyboard switched, the same symptom.
-That check is informal (no timing, no recorded data) and too small to give a rate. It does show the
+That check is informal (no timing, no recorded data) and too small to give a rate. It suggests the
 problem isn't only a scripting artifact, while the scripted 27 % shouldn't be read as a real-world
 rate.
 
@@ -275,8 +295,8 @@ idle cost (D) and its cost for keys it skips (E against E0), in the tables above
 
 ## Limitations
 
-- **Scope:** one machine and one session, a laptop on the Balanced plan with other apps open. The
-  results aren't a general claim about other hardware.
+- **Scope:** one machine, in three sittings on 9 and 10 December, a laptop on the Balanced plan
+  with other apps open. The results aren't a general claim about other hardware.
 - **Build:** a local unsigned build of v0.2.0's source, not the published installer.
 - **Cache:** warm file cache only.
 - **Manual mode coverage:** one app, Notepad, and the UI Automation path only. Totals only, with
@@ -304,8 +324,7 @@ idle cost (D) and its cost for keys it skips (E against E0), in the tables above
 
 ## Data and scripts
 
-[performance/2026-12/](performance/2026-12/) holds everything this page is based on, as
-recorded:
+[performance/2026-12/](performance/2026-12/) holds the data this page is based on, as recorded:
 
 - `environment.txt`: the machine and build record.
 - `raw/`: every measurement as CSV or JSON. That covers memory and CPU samples, startup and window
@@ -316,8 +335,17 @@ recorded:
   `%TEMP%` and a local build. They send keys only to their own Notepad tab, and change settings
   only in a scratch profile.
 
-Before publishing, user-profile paths were replaced with `%USERPROFILE%`, other apps' WebView2
-processes were anonymized, and environment details the results don't depend on were removed.
+Not included: Criterion's HTML report folder (its estimates are in `raw/criterion/stats.json`,
+which `scripts/criterion-stats.js` produced from it), and two small diagnostic scripts used while
+finding how the shortcut had to be pressed.
+
+Before publishing:
+
+- user-profile paths were replaced with `%USERPROFILE%`, and the repository's local folder with
+  `<repo>`;
+- other apps' WebView2 processes were anonymized;
+- environment details the results don't depend on were removed or generalized.
+
 Nothing else in the data was changed, apart from line endings, which the repository stores as LF.
 
 Before publication, the report behind this page was checked by an independent AI reviewer. It
