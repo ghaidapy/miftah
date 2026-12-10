@@ -318,7 +318,7 @@ recorded:
 
 Before publishing, user-profile paths were replaced with `%USERPROFILE%`, other apps' WebView2
 processes were anonymized, and environment details the results don't depend on were removed.
-Nothing else in the data was changed.
+Nothing else in the data was changed, apart from line endings, which the repository stores as LF.
 
 Before publication, the report behind this page was checked by an independent AI reviewer. It
 recomputed the headline figures from the raw data and found no arithmetic errors; its points on
