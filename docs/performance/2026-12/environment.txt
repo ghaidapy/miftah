@@ -1,4 +1,4 @@
-﻿Collected: 2026-12-09T13:42:23.6561111+03:00
+﻿Collected: 2026-12-09T10:42:23.6561111Z
 Windows: Microsoft Windows 11 Home 26H2 build 26300.9550 (64-bit)
 CPU: Intel(R) Core(TM) Ultra 7 155H | cores 16 | logical processors 22 | max clock 3800 MHz
 RAM: 15.5 GB installed (visible to Windows)
@@ -19,9 +19,9 @@ Release profile (Cargo.toml): codegen-units=1, lto=true, opt-level=3, strip=true
 tauri.conf.json: bundle targets nsis, installMode currentUser, resources ../packs/ -> packs/, createUpdaterArtifacts not set (only tauri.release.conf.json sets it)
 Build command: CARGO_TARGET_DIR=<bench>/target npx tauri build (default tauri.conf.json; no --config tauri.release.conf.json, so no updater signature; unsigned)
 
-Added at the end of the measurements (2026-12-10):
+Added at the end of the measurements:
 Notepad used for Manual mode: Microsoft.WindowsNotepad 11.2607.14.0 (scratch file notepad-test.txt in its own tab)
 Shortcut presses: SendInput, Alt down, Ctrl down, Space (held 80 ms), released Space, Ctrl, Alt; 30 ms gaps; real scan codes
 Other load during all runs: the maintainer's usual desktop apps (a code editor, web browsers, office and chat apps) and an idle Vite dev server for this repository
 Installed Miftah: quit for the runs, restarted afterwards from %LOCALAPPDATA%\Miftah\miftah.exe (holds Ctrl+Alt+Space again)
-Runs: steady state and startup 2026-12-09 13:50-14:25; Notepad runs 23:17 to 00:02 the next day (run 5 tight polling, run 6 gentle polling = primary, run 7 typed text; failed, stopped and probe attempts 14:37-15:01 and from 23:04); WebView2 attribution 2026-12-10
+Runs (UTC, 2026-12-09): steady state and startup 10:50-11:25; Notepad runs 20:17-21:02 (run 5 tight polling, run 6 gentle polling = primary, run 7 typed text; failed, stopped and probe attempts 11:37-12:01 and from 20:03); WebView2 attribution right after run 7

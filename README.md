@@ -82,6 +82,8 @@ your keyboard at all: it waits for your shortcut. Auto mode follows the keys you
 it's on. Conversion runs on your PC, in Rust, and the word lists are memory-mapped, so Windows
 reads only the parts in use from disk.
 
+Measurements, with their method and limits: [Performance](docs/performance.md).
+
 ## Privacy
 
 - **Collected:** nothing. No account, no telemetry, no ads.
@@ -113,7 +115,8 @@ Miftah is in beta, so expect some rough edges:
   message when that's the case.
 - Auto mode can't yet be turned off for particular apps, and it may not recognize password fields
   that an app draws itself.
-- Occasionally a conversion isn't pasted, although the keyboard still switches. We're
+- Occasionally a conversion isn't pasted, although the keyboard still switches. In scripted tests
+  with long text, the selection was sometimes replaced by a stray character instead. We're
   investigating.
 - Because Auto mode uses a keyboard hook, some antivirus tools may flag Miftah. Its source and
   release pipeline are public, so anyone can check what it does.
