@@ -9,7 +9,8 @@ does; the last section covers Microsoft Edge WebView2, the Windows component its
   handled in memory on your PC. Miftah never writes it to disk, logs it or sends it anywhere.
 - **What it saves:** your settings and "My words" (the words you add, and words you bring back with
   the shortcut after an Auto mode fix), in `settings.json` and `my-words.json` in
-  `%APPDATA%\Miftah`.
+  `%APPDATA%\Miftah`. A damaged file is kept beside them as `settings.bak.json` or
+  `my-words.bak.json`.
 - **Its only network requests are for updates**, to GitHub, where its releases are published:
   - a check for a newer version when Miftah starts, and when you open its window if no check has
     worked in the last day;

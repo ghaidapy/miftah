@@ -14,8 +14,8 @@
   app marks as a password field: before each fix it asks Windows about the focused field
   (Convert → Pause in password fields; FR-9, ADR 0012).
 - Miftah **never writes typed or selected text to disk, logs it or sends it anywhere**
-  ([privacy](PRIVACY.md)). The only file it writes about words is "My words", the list you add to
-  yourself.
+  ([privacy](PRIVACY.md)). The only file it writes about words is "My words": words you add, and
+  words you bring back with the shortcut after an Auto mode fix.
 - Miftah's own network requests are only for updates, to GitHub Releases: a check when Miftah starts
   and when you open it if none has worked in the last day, and the download when you press Restart
   to update. You can turn the checks off, and then Miftah makes none unless you press Check now
