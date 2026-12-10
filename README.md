@@ -1,11 +1,13 @@
+<img src="src-tauri/icons/128x128@2x.png" width="96"
+  alt="Miftah's icon: a purple pixel-art keycap with a lime-green keyhole">
+
 # Miftah · مفتاح
 
-**Wrong keyboard. Right words.**
-
-[![CI](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ghaidapy/miftah)](https://github.com/ghaidapy/miftah/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Status: public beta](https://img.shields.io/badge/status-public%20beta-9A42F9)](#known-limitations)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)](#compatibility)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml)
 
 Typed a whole sentence before noticing the keyboard was on the wrong language? Select it, press
 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>, and Miftah rewrites it in the language you meant,
@@ -22,6 +24,33 @@ open source
 > **Public beta.** Miftah is new and has been tested on Windows 11 so far (see
 > [Compatibility](#compatibility)). If something doesn't work as you expect,
 > [open an issue](https://github.com/ghaidapy/miftah/issues).
+
+## How to use it
+
+### Manual mode: fix text you already typed
+
+Manual mode is the default. Select the text and press
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Miftah replaces it and switches your keyboard to
+the language you meant.
+
+![Manual mode: an email address typed on the Arabic keyboard by mistake is selected, then
+Ctrl+Alt+Space turns it into hello@example.com and the keyboard switches to
+English](docs/assets/miftah-manual-mode.gif)
+
+### Auto mode: fix words as you type
+
+Auto mode is off until you turn it on. When you press Space after a word that Miftah recognizes as
+typed in the wrong layout, it fixes it. Didn't want that fix? Press the shortcut right away: your
+word comes back and Miftah leaves it alone from then on.
+
+![Auto mode: jpdm, typed on the English keyboard, becomes تحية as soon as Space is pressed, and
+the keyboard switches to Arabic](docs/assets/miftah-auto-mode.gif)
+
+**Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah keeps them
+as typed when it converts.
+
+The first time it runs, Miftah opens its window so you can check that it read your two keyboards
+correctly. After that it waits quietly in the system tray.
 
 ## Install
 
@@ -43,20 +72,6 @@ version from the Releases page yourself.
 
 `winget install Miftah.Miftah` is coming: the package is waiting for review by the winget
 maintainers.
-
-## How to use it
-
-- **Fix text you already typed** (Manual mode, the default): select it and press
-  <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Miftah replaces it and switches your keyboard
-  to the language you meant.
-- **Fix words as you type** (Auto mode, off until you turn it on): when you press Space after a
-  word that Miftah recognizes as typed in the wrong layout, it fixes it. Didn't want that fix?
-  Press the shortcut right away: your word comes back and Miftah leaves it alone from then on.
-- **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah keeps
-  them as typed when it converts.
-
-The first time it runs, Miftah opens its window so you can check that it read your two keyboards
-correctly. After that it waits quietly in the system tray.
 
 ## Features
 
