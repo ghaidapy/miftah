@@ -90,8 +90,9 @@ reads only the parts in use from disk.
   anywhere.
 - **Stored on your PC:** your settings and My words, the only typed words Miftah saves (words you
   add, and words you bring back with the shortcut after an Auto mode fix).
-- **WebView2:** Miftah's window runs on Microsoft Edge WebView2, a Windows component whose own
-  behaviour, including the data it keeps on your PC, Microsoft's privacy terms cover.
+- **WebView2:** Miftah's window runs on Microsoft Edge WebView2, a Windows component. What it does
+  on its own, including the data it keeps on your PC, is covered by Microsoft's privacy terms. On a
+  PC without it, the installer downloads it from Microsoft.
 
 Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
 
@@ -138,8 +139,8 @@ assistance: Claude, Anthropic's AI assistant, writes most of the code and docume
 Ghaida's requirements, and AI agents review the code changes. Ghaida owns the product: its
 requirements, the specifications and [acceptance criteria](docs/scenarios.md) every change is
 checked against, the approval of every change to how Miftah behaves, and the approval of every
-release. How review,
-merging and commit attribution work: [Who does what](docs/git-workflow.md#who-does-what).
+release. How review, merging and commit attribution work:
+[Who does what](docs/git-workflow.md#who-does-what).
 
 ## Contributing
 
@@ -170,15 +171,15 @@ that release
 
 - Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI assistant
   working through this account ([Who does what](docs/git-workflow.md#who-does-what)). Changes from
-  anyone else come as pull requests and are reviewed before they're merged.
+  other people come as pull requests and are reviewed before they're merged.
 - Reviewers: an AI review agent reviews the code of each feature and fix, and
   [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
   `main`.
 - Approvers: [ghaidapy](https://github.com/ghaidapy).
 
-**Privacy:** Miftah collects no personal data. Its own network requests are update checks to
-GitHub, which you can turn off in General, and the update downloads you start yourself; see the
-[privacy policy](PRIVACY.md).
+**Privacy:** Miftah collects no personal data. Its own network requests go to GitHub: automatic
+update checks, which you can turn off in General, and the checks and downloads you start yourself;
+see the [privacy policy](PRIVACY.md).
 
 ## License
 
