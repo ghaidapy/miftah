@@ -19,7 +19,8 @@ Raw data and scripts: [performance/2026-12/](performance/2026-12/).
 | Manual conversion in Notepad             | 176 of 240 scripted presses converted. In those, Notepad's text changed 60 ms (median) after the keys were let go. The other 64 didn't convert ([details](#unsuccessful-presses)) |
 | Conversion engine, 1,000 characters      | 87 µs typed in English, 139 µs typed in Arabic, without the word lists                                                                                                            |
 
-The three memory figures mean different things; see [Memory: what the numbers mean](#memory-what-the-numbers-mean).
+The three memory figures mean different things; see
+[Memory: what the numbers mean](#memory-what-the-numbers-mean).
 
 ## What was measured
 
@@ -83,7 +84,8 @@ they did:
 
 - G2's range is in the table.
 - C's working set ranged 28.9–29.4 and its private working set 3.5–4.1.
-- B's WebView2 processes ranged 107.5–121.9 (private working set) and 178.4–197.4 (private bytes).
+- B's WebView2 processes ranged 107.5–121.9 (private working set) and 178.4–197.4 (private
+  bytes).
 - H's WebView2 processes ranged 104.5–115.5 and 176.0–234.9.
 
 WebView2 processes count when they're in Miftah's process tree. A separate command-line check on
@@ -180,9 +182,9 @@ The benchmarks' own targets ([S64](scenarios.md)) are **targets, not results**:
 
 - _Converting 1,000 characters well under 5 ms:_ measured at 87–139 µs, but these benchmarks skip
   the word lists, so choosing between readings with the lists isn't included.
-- _Auto mode's word decision well under 50 µs:_ one word-list lookup takes 0.27–1.9 µs. That's one
-  part of the decision, not all of it, and the benchmark reads the list into memory where the app
-  memory-maps it.
+- _Auto mode's word decision well under 50 µs:_ one word-list lookup takes 0.27–1.9 µs. That's
+  one part of the decision, not all of it, and the benchmark reads the list into memory where the
+  app memory-maps it.
 
 The spread (standard deviation about a quarter of the mean) reflects a laptop on the Balanced plan
 with other apps open.
@@ -199,19 +201,19 @@ and only after that started watching Notepad's keyboard. All the figures here ar
 **What's timed.** "Text changed" is when Notepad's text control first returns different text; it
 isn't a pixel-checked time on screen. "Keyboard switched" is when Notepad reports the other
 keyboard, watched from the moment its text changed. Miftah acts only once every key is up, so
-times are given from that moment. Run 6, the
-primary run:
+times are given from that moment. Run 6, the primary run:
 
 | Span                                                     |   n |   Median | 95th pct. | Range          |
 | -------------------------------------------------------- | --: | -------: | --------: | -------------- |
 | First key down → all keys up (the scripted press itself) | 240 | 257.9 ms |  297.3 ms | 214.3–327.5 ms |
 | All keys up → text changed (converted presses)           | 176 |  60.0 ms |   85.4 ms | 2.8*–108.8 ms  |
 | First key down → text changed (converted presses)        | 176 | 321.6 ms |  364.8 ms | 259.7–391.9 ms |
-| All keys up → keyboard switched (presses that switch)    | 152 |  77.3 ms |  109.5 ms | 6.0*–172.6 ms  |
+| All keys up → keyboard switched (converted, switching)   | 152 |  77.3 ms |  109.5 ms | 6.0*–172.6 ms  |
 
 A person's press may be shorter or longer than the scripted one, so the "first key down" span
-depends on how someone presses. \* The 2.8 ms and 6.0 ms readings come from one press that followed a failed one;
-they're too fast to be that press's own work and don't move the median or 95th percentile.
+depends on how someone presses. \* The 2.8 ms and 6.0 ms readings come from one press that
+followed a failed one; they're too fast to be that press's own work and don't move the median or
+95th percentile.
 
 | Case                                 | Characters |   Converted | Text changed: median / 95th pct. | Keyboard switched: median / 95th pct. |
 | ------------------------------------ | ---------: | ----------: | -------------------------------- | ------------------------------------- |
@@ -231,17 +233,17 @@ expected text.
 
 When a press converted, the time after the keys were let go was flat across lengths, from 5 to
 1,007 characters. The engine's own share, measured without the word lists, is well under a
-millisecond (see above), so most of the
-roughly 60 ms is likely Windows integration: reading the selection, the clipboard, the paste and
-Notepad's redraw. That split is inferred from two measurements, not measured stage by stage.
+millisecond (see above), so most of the roughly 60 ms is likely Windows integration: reading the
+selection, the clipboard, the paste and Notepad's redraw. That split is inferred from two
+measurements, not measured stage by stage.
 
 #### Unsuccessful presses
 
 64 of the 240 scripted presses in run 6 didn't convert:
 
-- **49 left the text as it was.** The other 15, all in the long case, replaced it with a single
-  `v`, as if Notepad received the `V` of Miftah's <kbd>Ctrl</kbd>+<kbd>V</kbd> without the
-  <kbd>Ctrl</kbd>.
+- **49 left the text as it was** for the 5 s the script watched. The other 15, all in the long
+  case, replaced it with a single `v`, as if Notepad received the `V` of Miftah's
+  <kbd>Ctrl</kbd>+<kbd>V</kbd> without the <kbd>Ctrl</kbd>.
 - **The keyboard switched anyway.** That held in all 58 failures that could switch keyboards; the
   mixed case never does. For the 15 `v` presses, which the script watched as they happened, the
   switch came 2.0–2.1 s after the keys were let go. For the rest, the script only began watching
@@ -327,10 +329,10 @@ idle cost (D) and its cost for keys it skips (E against E0), in the tables above
 [performance/2026-12/](performance/2026-12/) holds the data this page is based on, as recorded:
 
 - `environment.txt`: the machine and build record.
-- `raw/`: every measurement as CSV or JSON. That covers memory and CPU samples, startup and window
-  timings, each Manual conversion trial with its result, Criterion's output, and the WebView2
-  attribution. Failed and stopped attempts are kept under `failed-run-*`, `interrupted-run-*` and
-  `probe-*`.
+- `raw/`: the measurements, as CSV, JSON and text logs. That covers memory and CPU samples, startup
+  and window timings, each Manual conversion trial with its result, Criterion's estimates and
+  output, and the WebView2 attribution. Failed and stopped attempts are kept under `failed-run-*`,
+  `interrupted-run-*` and `probe-*`.
 - `scripts/`: the scripts that collected and analysed them. They expect the benchmark folder in
   `%TEMP%` and a local build. They send keys only to their own Notepad tab, and change settings
   only in a scratch profile.

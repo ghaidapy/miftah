@@ -3,13 +3,14 @@
 The measurements behind [docs/performance.md](../../performance.md), kept as recorded. They were
 taken on 9 and 10 December 2026, on one Windows 11 laptop, from a local build of v0.2.0's source.
 
-- `environment.txt`: the machine, toolchain, build command and run notes.
+- `environment.txt`: the machine, toolchain, build command and run notes. In it, `<bench>`
+  stands for the benchmark folder, `%TEMP%Miftah-Benchmark-bc47c19`.
 - `raw/`: the measurements.
   - `samples-*.csv`: memory and CPU of Miftah's process tree, once a second, labelled by scenario.
   - `first-launch.csv`, `normal-launch.csv`, `lifecycle.csv`, `close-after-steady.csv`: startup
     and window timings.
   - `manual-latency-run6-gentle.csv` (primary), `-run5-tightpoll.csv` and `-run7-typed.csv`: every
-    Manual conversion trial, with a `*.summary.json` per run.
+    Manual conversion trial, with a `*.summary.json` for runs 6 and 7.
   - `hook-overhead.csv`, `footprint-*.csv`, `webview2-attribution.csv`, `criterion/`,
     `summary.json`, `build.log`.
   - `focus-waits.csv`: when the typing scripts waited for Notepad to be in front, before runs 5
