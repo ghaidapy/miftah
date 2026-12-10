@@ -1,7 +1,7 @@
 {
   "name": "miftah",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Convert text typed in the wrong keyboard layout, English ⇄ Arabic.",
   "license": "MIT",
   "type": "module",
