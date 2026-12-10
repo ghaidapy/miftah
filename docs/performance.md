@@ -1,6 +1,6 @@
 # Performance
 
-A first benchmark of Miftah, run on 9 and 10 December 2026 on one Windows 11 laptop. It measured
+A first benchmark of Miftah, run on 9 December 2026 (UTC) on one Windows 11 laptop. It measured
 memory, CPU, startup, the conversion engine and Manual conversion in Notepad. It did **not** measure
 Auto mode while typing, cold starts or other machines; see [Not measured](#not-measured). The
 numbers describe this build on this machine. They're measurements, not guarantees.
@@ -88,8 +88,8 @@ they did:
   bytes).
 - H's WebView2 processes ranged 104.5–115.5 and 176.0–234.9.
 
-WebView2 processes count when they're in Miftah's process tree. A separate command-line check on
-10 December, with the same build
+WebView2 processes count when they're in Miftah's process tree. A separate command-line check, run
+after the Notepad runs with the same build
 ([webview2-attribution.csv](performance/2026-12/raw/webview2-attribution.csv)), found the window's
 six WebView2 processes in Miftah's tree:
 
@@ -134,11 +134,11 @@ machine (22 logical processors).
 | 664 scripted keys, Auto mode off (E0) |   94 s | 0 ms                            |          0 ms |                              0.00 % |
 | 696 scripted keys, Auto mode on (E)   |   94 s | 31 ms (two ticks)               |         31 ms |                              0.07 % |
 
-"Idle" means no keyboard or mouse input during the window. Auto mode ignores keys that other
-programs send, so rows E0 and E show only what the keyboard hook costs for keys it skips, not word
-tracking or fixes. CPU totals count a process only between two samples it appears in, so very
-short-lived WebView2 processes could be undercounted; in the tray rows, Miftah's single process is
-the whole tree.
+"Idle" means no keyboard or mouse input during the window. Auto mode skips keys that Windows marks
+as injected, which the benchmark's `SendInput` keys are, so rows E0 and E show only what the
+keyboard hook costs for keys it skips, not word tracking or fixes. CPU totals count a process only
+between two samples it appears in, so very short-lived WebView2 processes could be undercounted; in
+the tray rows, Miftah's single process is the whole tree.
 
 ### Startup and the window
 
@@ -272,9 +272,10 @@ order. Whether a person's presses do the same wasn't tested.
 
 ### Auto mode
 
-**Not measured.** Auto mode follows only keys a person types: keys a program sends are skipped by
-design, so no script can make it track, decide on or fix a word. What was measured is the hook's
-idle cost (D) and its cost for keys it skips (E against E0), in the tables above.
+**Not measured.** Auto mode skips keyboard events that Windows marks as injected, by design. The
+benchmark's scripts typed with `SendInput`, whose events are marked that way, so they couldn't make
+Auto mode track, decide on or fix a word. What was measured is the hook's idle cost (D) and its
+cost for keys it skips (E against E0), in the tables above.
 
 ## Methodology
 
@@ -297,8 +298,8 @@ idle cost (D) and its cost for keys it skips (E against E0), in the tables above
 
 ## Limitations
 
-- **Scope:** one machine, in three sittings on 9 and 10 December, a laptop on the Balanced plan
-  with other apps open. The results aren't a general claim about other hardware.
+- **Scope:** one machine, in two sittings on 9 December (UTC), a laptop on the Balanced plan with
+  other apps open. The results aren't a general claim about other hardware.
 - **Build:** a local unsigned build of v0.2.0's source, not the published installer.
 - **Cache:** warm file cache only.
 - **Manual mode coverage:** one app, Notepad, and the UI Automation path only. Totals only, with
@@ -346,7 +347,9 @@ Before publishing:
 - user-profile paths were replaced with `%USERPROFILE%`, and the repository's local folder with
   `<repo>`;
 - other apps' WebView2 processes were anonymized;
-- environment details the results don't depend on were removed or generalized.
+- environment details the results don't depend on were removed or generalized;
+- timestamps were converted from local time to UTC, at the same precision; elapsed times and
+  measurements are unchanged.
 
 Nothing else in the data was changed, apart from line endings, which the repository stores as LF.
 

@@ -1,7 +1,7 @@
 # Benchmark data, December 2026
 
 The measurements behind [docs/performance.md](../../performance.md), kept as recorded. They were
-taken on 9 and 10 December 2026, on one Windows 11 laptop, from a local build of v0.2.0's source.
+taken on 9 December 2026 (UTC), on one Windows 11 laptop, from a local build of v0.2.0's source.
 
 - `environment.txt`: the machine, toolchain, build command and run notes. In it, `<bench>`
   stands for the benchmark folder, `%TEMP%\Miftah-Benchmark-bc47c19`.
@@ -33,7 +33,9 @@ Sanitized before publishing:
 - user-profile paths became `%USERPROFILE%`, and the repository's local folder `<repo>`;
 - other apps' WebView2 processes were anonymized in `webview2-attribution.csv`;
 - `environment.txt` dropped or generalized details the results don't depend on (power status,
-  extra display adapters, the storage model, the apps left open).
+  extra display adapters, the storage model, the apps left open);
+- timestamps were converted from local time to UTC (`Z`), keeping all their digits; elapsed times
+  (`elapsed_s`) and every measurement are unchanged.
 
 Nothing else was changed, apart from line endings: the repository stores text files with LF
 endings (`.gitattributes`), while the files were recorded with CRLF. The folder is excluded from

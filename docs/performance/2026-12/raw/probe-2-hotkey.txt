@@ -1,4 +1,4 @@
-﻿probe 2 started 2026-12-09T23:14:39.4737429+03:00; waiting for Notepad in front
+﻿probe 2 started 2026-12-09T20:14:39.4737429Z; waiting for Notepad in front
 Notepad in front
 [paced-scan #1] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
 [paced-scan #1] Space down at 100.6 ms, all keys up at 257.7 ms
