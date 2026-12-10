@@ -4,10 +4,6 @@ Every change goes **feature → `-dev` → dev → main**. `main` is production;
 tested together before it ships. There are no separate test or prod branches: releases are cut
 from `main`.
 
-**Roles.** Claude reviews the code: it merges a pull request only when both CI jobs are green and an
-independent review agent found nothing blocking. The maintainer tests the app's behaviour from a
-short per-feature checklist; that approval gates the pull request to `main`.
-
 ```mermaid
 gitGraph
   commit id: "init"
@@ -40,6 +36,37 @@ gitGraph
 The chart drops the `feature/` prefix to save space. The `-dev` branch absorbs dev's other
 unfinished work, so that work never leaks into `main`. Each feature lands on `main` as one
 squashed commit named after its pull request; `dev` keeps every commit.
+
+## Who does what
+
+Miftah is developed with AI assistance. This is how the work is split.
+
+- **The maintainer** (Ghaida, [@ghaidapy](https://github.com/ghaidapy)) owns the product. That
+  covers:
+  - what Miftah does and how it behaves;
+  - the specifications ([flows](flows.md), [scenarios](scenarios.md) as acceptance criteria,
+    [ADRs](adr/));
+  - trying each change in behaviour in a test build, from a short per-feature checklist;
+  - the approval that sends a pull request to `main` ("FR-x OK");
+  - the approval of every release;
+  - once code signing is approved, each release's signing request in SignPath, which only the
+    maintainer can approve.
+- **Claude** (Anthropic's AI assistant) writes most of the code and documentation from those
+  specifications. It works through the maintainer's GitHub account: it pushes branches, opens pull
+  requests and merges them into `dev`. It merges a feature into `main` only after the maintainer's
+  approval, and a release pull request only after the maintainer's "release"; Dependabot's updates
+  are the exception below. Its commits carry a `Co-Authored-By: Claude` line. The squashed commits
+  on `main` carry it too from FR-14.1 on; earlier ones, #79 to #90, don't.
+- **Code review is done by AI**, not line by line by a person:
+  - a separate Claude agent, with a fresh context, reviews each pull request before it's merged;
+  - findings are fixed on the feature branch;
+  - the review's summary is posted on the pull request;
+  - a pull request is merged only when both CI jobs are green and that review found nothing
+    blocking.
+- **Dependabot's** dependency updates reach `main` once they pass CI and review, without a
+  behaviour check (see the exceptions under Steps).
+- **Contributors** send pull requests from a fork ([CONTRIBUTING](../CONTRIBUTING.md)); the same
+  review and the maintainer's approval apply.
 
 ## Steps
 
@@ -89,10 +116,12 @@ squashed commit named after its pull request; `dev` keeps every commit.
    ```
 
    Squash it into `main`: one commit with the pull request's conventional title, which becomes its
-   line in the release notes (ADR 0015). `dev` keeps every commit.
+   line in the release notes (ADR 0015). `dev` keeps every commit. When Claude wrote the change,
+   the body keeps its co-author line; otherwise it's empty.
 
    ```sh
-   gh pr merge <n> --squash --subject "<the pull request's title> (#<n>)" --body ""
+   gh pr merge <n> --squash --subject "<the pull request's title> (#<n>)" \
+     --body "Co-Authored-By: Claude <noreply@anthropic.com>"
    ```
 
 7. **Release.** release-please keeps a pull request open on `main` with the next version and its
