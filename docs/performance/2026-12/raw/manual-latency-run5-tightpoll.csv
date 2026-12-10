@@ -1,0 +1,301 @@
+﻿"case","chars","trial","chord","focus_reset_before","focus_after","keys_released_ms","text_after_release_ms","keyboard_after_release_ms","text_changed_ms","keyboard_switched_ms","result_ok","layout_before","layout_after","result_sample"
+"en2ar_short","5","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","262.24","84.1","94.52","346.34","356.76","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","224.64","103.07","111.7","327.71","336.33","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.36","65.71","78.27","317.07","329.63","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.6","51.75","56.42","292.35","297.02","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.75","65.84","83.82","300.59","318.57","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","246.49","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.08","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","239.85","81.25","96.06","321.1","335.92","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","257.3","63.3","76.14","320.6","333.44","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","246.54","60.87","73.84","307.42","320.38","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","248.15","68.08","82.23","316.23","330.38","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.08","30.13","62.9","283.21","315.98","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","249.95","71.36","84.17","321.32","334.12","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","219.63","57.91","70.62","277.54","290.25","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","230.64","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","264.33","48.5","64.31","312.83","328.64","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.16","58.65","65.15","292.8","299.3","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","250.93","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","244.78","57.71","60.85","302.49","305.63","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","241.25","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","241.64","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"en2ar_short","5","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","245.45","51.58","57.17","297.02","302.62","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.44","62.36","83.29","296.81","317.73","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","227.89","76.65","93.28","304.55","321.17","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.36","56.79","63.81","308.15","315.17","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","262.65","28.16","32","290.81","294.65","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","215.9","66.82","79.71","282.72","295.61","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","231.82","54.14","66.12","285.96","297.94","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.34","86.81","95.96","361.15","370.3","True","0x4090409","0x4010C01","مرحبا"
+"en2ar_short","5","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","218.03","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh"
+"ar2en_short","5","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","223.03","57.67","71.38","280.7","294.41","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","232.18","81.55","99.98","313.73","332.16","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","227.96","64.49","77.93","292.45","305.9","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","218.18","73.52","80.96","291.69","299.14","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","236.9","55.46","62.69","292.36","299.59","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","242.14","63.62","64.68","305.76","306.82","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","255.47","51.71","53.07","307.17","308.53","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","246.78","69.05","84.96","315.84","331.75","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","238.1","62.59","77.29","300.69","315.39","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","232.24","68.71","82.02","300.95","314.26","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","233.55","70.35","80.04","303.9","313.59","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","258.65","69.5","90.87","328.15","349.52","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.57","82.86","96.19","317.43","330.76","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.03","-1","-1","-1","-1","False","0x4010C01","0x4090409","اثممخ"
+"ar2en_short","5","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","276.1","36.94","54.41","313.04","330.51","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","359.39","77.79","83.42","437.18","442.81","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","235.94","146.18","154.25","382.12","390.18","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","238.88","35.63","37.34","274.52","276.22","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","257.61","47.07","58.05","304.67","315.66","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","249.96","50.3","51.64","300.26","301.61","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","213","76.42","99.22","289.43","312.22","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.36","-1","-1","-1","-1","False","0x4010C01","0x4090409","اثممخ"
+"ar2en_short","5","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","277.15","58.71","73.08","335.86","350.23","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","247.88","161.99","182.49","409.87","430.37","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","245.14","96.07","114.63","341.21","359.77","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","216.01","71.56","80.49","287.57","296.5","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","215.45","63.22","82.21","278.68","297.66","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","233.38","64.43","71.37","297.81","304.75","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.04","57.94","65.74","310.99","318.78","True","0x4010C01","0x4090409","hello"
+"ar2en_short","5","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","233.85","-1","-1","-1","-1","False","0x4010C01","0x4090409","اثممخ"
+"ar2en_lam_alef","5","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","277.78","70.67","73.8","348.45","351.58","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","249.21","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","220.38","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","296.05","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","225.05","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.68","49.61","60.24","339.29","349.92","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.03","46.89","59.96","318.93","331.99","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.48","52.53","58.68","342.02","348.16","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.28","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.07","41.87","62.52","295.94","316.59","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","300.51","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","316.2","64.92","78.6","381.12","394.8","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","255.5","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.46","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","310.74","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.26","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","273.07","63.98","78.17","337.05","351.24","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.4","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","285.14","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.39","50.68","62.42","318.07","329.81","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","237.46","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","257.65","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.08","27.63","44.59","299.72","316.68","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","287.51","57.06","58.01","344.58","345.53","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.18","53.36","66.8","287.55","300.98","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","242.83","52.89","53.09","295.71","295.92","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.65","54.83","55.19","329.48","329.85","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","284.06","72.05","76.71","356.11","360.77","True","0x4010C01","0x4090409","night"
+"ar2en_lam_alef","5","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","244.41","-1","-1","-1","-1","False","0x4010C01","0x4090409","ىهلاف"
+"ar2en_lam_alef","5","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.69","64.5","78.74","318.19","332.43","True","0x4010C01","0x4090409","night"
+"en2ar_numbers","10","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","241.92","72.75","73.56","314.67","315.48","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","223.64","58.36","77.59","282","301.24","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","229.93","71.92","93.95","301.86","323.88","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","314.99","71.01","77.15","386.01","392.15","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","239.14","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.39","64.22","75.85","338.62","350.25","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","273.4","63.42","78.67","336.82","352.07","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.68","55.42","61.6","330.09","336.28","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","288.37","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.66","75.18","79.63","326.84","331.29","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","269.56","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.24","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","264.18","71.86","78.33","336.04","342.51","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","258.98","36.72","44.36","295.7","303.34","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.56","54.95","74.55","326.51","346.11","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.25","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","276","64.01","75.23","340.02","351.24","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.12","78.1","93.84","345.22","360.96","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.48","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.41","68.01","77.56","321.41","330.97","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.95","59.98","77.02","314.93","331.96","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.58","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","250.99","63.23","77.6","314.22","328.59","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","264.81","69.9","76.62","334.71","341.43","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","286.24","56.31","62.5","342.55","348.74","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.11","53.47","60.35","325.57","332.46","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.12","58.07","62.3","311.18","315.41","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.82","61.54","63.27","333.35","335.08","True","0x4090409","0x4010C01","مرحبا 2026"
+"en2ar_numbers","10","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.64","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh 2026"
+"en2ar_numbers","10","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.76","54.88","61.4","322.64","329.15","True","0x4090409","0x4010C01","مرحبا 2026"
+"mixed","11","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.04","48.74","-1","302.78","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","299","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","318.7","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","247.4","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","266.65","77.81","-1","344.46","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.37","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.27","62.35","-1","315.62","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","302.86","62.68","-1","365.54","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","331.6","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","239.35","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.2","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","258.04","50.13","-1","308.16","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","275.07","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","284.24","65.76","-1","350","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.32","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.83","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","258.54","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.85","55.73","-1","328.58","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","255.96","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","256.56","-1","-1","-1","-1","False","0x4090409","0x4090409","lvpfh اثممخ"
+"mixed","11","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","258.38","58.72","-1","317.1","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.91","63.52","-1","332.43","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.33","58.26","-1","332.58","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","270.57","63.37","-1","333.94","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.72","68.37","-1","321.09","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","239.64","62.16","-1","301.8","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.6","54.3","-1","328.9","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","285.74","56.62","-1","342.35","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","250.76","68.68","-1","319.44","-1","True","0x4090409","0x4090409","مرحبا hello"
+"mixed","11","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","237.79","57.44","-1","295.23","-1","True","0x4090409","0x4090409","مرحبا hello"
+"en2ar_medium_95","95","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","236.45","60.87","124.37","297.32","360.82","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","386.87","85.85","133.99","472.73","520.87","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","292.22","78.41","139.62","370.63","431.84","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","284.77","62.14","109.05","346.91","393.82","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.87","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.91","43.92","92.6","316.83","365.51","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.12","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.35","43.72","86.84","318.08","361.19","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","274.26","58.43","124.06","332.69","398.32","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","256.33","57.03","108.27","313.36","364.6","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","263.63","49.18","86.01","312.81","349.64","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.4","53.93","92.72","343.33","382.12","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","273.9","58.97","124.59","332.87","398.49","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","261.57","63.83","123.94","325.4","385.51","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.93","61.49","109.45","316.41","364.37","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.81","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","262.31","63.96","124.16","326.27","386.47","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.48","60.57","108.26","329.04","376.74","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","313.39","19.65","66.92","333.04","380.31","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","287.43","61.75","124.79","349.18","412.22","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","295.25","62.18","109.64","357.43","404.89","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.16","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","286.12","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.94","44.26","92.96","285.19","333.89","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","257.85","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","270.56","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.18","56.31","92","308.49","344.19","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_medium_95","95","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.62","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.2","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_medium_95","95","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.81","54.05","91.69","306.85","344.49","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_multiline","18","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.66","75.31","91.42","327.97","344.08","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","235.45","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.23","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.5","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.08","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.33","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","290.11","39.13","54.96","329.24","345.07","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","270.01","51.46","61.17","321.47","331.18","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","275.73","56.29","56.6","332.02","332.33","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.16","41.13","46.93","292.29","298.09","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","269.69","61.53","77.57","331.22","347.26","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","269.81","69.07","77.56","338.88","347.37","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.1","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.52","49.74","60.78","290.26","301.3","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","270.57","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.87","49.93","65.57","339.8","355.44","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","344.55","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.91","57.84","77.13","325.75","345.04","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","252.91","63.95","78.9","316.86","331.81","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.79","83.92","94.76","351.71","362.55","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","256.07","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.53","59.09","78.1","327.62","346.63","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","266.72","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","286.74","60.63","75.98","347.37","362.72","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","240.58","38.25","46.11","278.83","286.68","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.3","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh
+hgsghl
+ugd;l"
+"en2ar_multiline","18","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","294.64","40.74","41.42","335.38","336.05","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","289.35","55.47","61.33","344.82","350.68","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","257.01","62.44","77.26","319.45","334.26","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_multiline","18","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","286.57","56.35","74.38","342.93","360.95","True","0x4090409","0x4010C01","مرحبا
+السلام
+عليكم"
+"en2ar_long_1007","1007","1","paced-scan-alt-first","False","Text editor (ControlType.Document)","238.02","53.06","78.44","291.08","316.46","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","2","paced-scan-alt-first","False","Text editor (ControlType.Document)","272.25","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_long_1007","1007","3","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.67","55.2","92.44","326.86","364.11","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","4","paced-scan-alt-first","False","Text editor (ControlType.Document)","296.24","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_long_1007","1007","5","paced-scan-alt-first","False","Text editor (ControlType.Document)","251.21","148.57","2082.7","399.78","2333.91","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","6","paced-scan-alt-first","False","Text editor (ControlType.Document)","234.8","83.48","131.91","318.28","366.71","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","7","paced-scan-alt-first","False","Text editor (ControlType.Document)","233.13","79.7","120.75","312.83","353.88","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","8","paced-scan-alt-first","False","Text editor (ControlType.Document)","215.97","75.99","100.14","291.96","316.11","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","9","paced-scan-alt-first","False","Text editor (ControlType.Document)","217.03","65.55","86.44","282.58","303.48","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","10","paced-scan-alt-first","False","Text editor (ControlType.Document)","283.34","131.3","2069.92","414.64","2353.27","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","11","paced-scan-alt-first","False","Text editor (ControlType.Document)","267.65","72.06","109.74","339.71","377.4","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","12","paced-scan-alt-first","False","Text editor (ControlType.Document)","270.79","127.6","2038.48","398.39","2309.28","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","13","paced-scan-alt-first","False","Text editor (ControlType.Document)","256.08","56.1","91.8","312.17","347.88","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","14","paced-scan-alt-first","False","Text editor (ControlType.Document)","273.31","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_long_1007","1007","15","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.4","74.76","109.34","329.16","363.74","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","16","paced-scan-alt-first","False","Text editor (ControlType.Document)","237.72","53.44","93.46","291.16","331.18","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","17","paced-scan-alt-first","False","Text editor (ControlType.Document)","285.73","115.91","2043.36","401.64","2329.09","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","18","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.13","59.07","92.25","312.2","345.39","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","19","paced-scan-alt-first","False","Text editor (ControlType.Document)","281.63","137.35","2074.87","418.98","2356.49","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","20","paced-scan-alt-first","False","Text editor (ControlType.Document)","256.56","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"
+"en2ar_long_1007","1007","21","paced-scan-alt-first","False","Text editor (ControlType.Document)","237.09","67.74","94.05","304.83","331.15","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","22","paced-scan-alt-first","False","Text editor (ControlType.Document)","253.5","62.17","93.31","315.67","346.81","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","23","paced-scan-alt-first","False","Text editor (ControlType.Document)","254.1","99.14","2060.56","353.24","2314.66","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","24","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.98","117.53","2052.37","386.51","2321.35","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","25","paced-scan-alt-first","False","Text editor (ControlType.Document)","269.87","159","187.92","428.87","457.79","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","26","paced-scan-alt-first","False","Text editor (ControlType.Document)","254","156.35","2059.41","410.35","2313.41","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","27","paced-scan-alt-first","False","Text editor (ControlType.Document)","273.2","103.22","2054.26","376.42","2327.46","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","28","paced-scan-alt-first","False","Text editor (ControlType.Document)","255.75","49.79","78.84","305.54","334.59","True","0x4090409","0x4010C01","مرحبا السلام عليكم مرحبا السلام عليكم مر…"
+"en2ar_long_1007","1007","29","paced-scan-alt-first","False","Text editor (ControlType.Document)","271.47","115.06","2069.13","386.53","2340.59","False","0x4090409","0x4010C01","v"
+"en2ar_long_1007","1007","30","paced-scan-alt-first","False","Text editor (ControlType.Document)","268.27","-1","-1","-1","-1","False","0x4090409","0x4010C01","lvpfh hgsghl ugd;l lvpfh hgsghl ugd;l lv…"

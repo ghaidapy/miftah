@@ -1,0 +1,43 @@
+﻿probe 2 started 2026-12-09T20:14:39.4737429Z; waiting for Notepad in front
+Notepad in front
+[paced-scan #1] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan #1] Space down at 100.6 ms, all keys up at 257.7 ms
+[paced-scan #1]   360.3 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan #1] converted=False
+[paced-scan #2] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan #2] Space down at 101.6 ms, all keys up at 269.7 ms
+[paced-scan #2]   357.2 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan #2] converted=False
+[paced #1] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced #1] Space down at 79.4 ms, all keys up at 254.3 ms
+[paced #1]   321.4 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced #1] converted=False
+[paced #2] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced #2] Space down at 70.2 ms, all keys up at 254.9 ms
+[paced #2]   341.6 ms  front=notepad focused='File' (ControlType.MenuItem) sel=(no TextPattern) text='lvpfh' clip=16227 kb=0x4090409
+[paced #2] converted=False
+[paced-scan-alt-first #1] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan-alt-first #1] Space down at 77.1 ms, all keys up at 252.5 ms
+[paced-scan-alt-first #1]   272.8 ms  front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16227 kb=0x4090409
+[paced-scan-alt-first #1]   432.1 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16236 kb=0x4010C01
+[paced-scan-alt-first #1]   636.4 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16247 kb=0x4010C01
+[paced-scan-alt-first #1] converted=False
+[paced-scan-alt-first #2] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16247 kb=0x4090409
+[paced-scan-alt-first #2] Space down at 72.8 ms, all keys up at 225.1 ms
+[paced-scan-alt-first #2]   239.9 ms  front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16247 kb=0x4090409
+[paced-scan-alt-first #2]   366.7 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16256 kb=0x4010C01
+[paced-scan-alt-first #2]   600.3 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16269 kb=0x4010C01
+[paced-scan-alt-first #2] converted=False
+[burst #1] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16269 kb=0x4090409
+[burst #1] Space down at 0.0 ms, all keys up at 3.3 ms
+[burst #1]   133.6 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16278 kb=0x4010C01
+[burst #1]   358.2 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16291 kb=0x4010C01
+[burst #1] converted=False
+[burst #2] before: front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16291 kb=0x4090409
+[burst #2] Space down at 0.0 ms, all keys up at 2.1 ms
+[burst #2]    23.0 ms  front=notepad focused='Text editor' (ControlType.Document) sel='lvpfh' text='lvpfh' clip=16300 kb=0x4090409
+[burst #2]   152.3 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16300 kb=0x4010C01
+[burst #2]   377.1 ms  front=notepad focused='Text editor' (ControlType.Document) sel='' text='مرحبا' clip=16313 kb=0x4010C01
+[burst #2] converted=False
+results: paced-scan=0/2 paced=0/2 paced-scan-alt-first=0/2 burst=0/2
+no paced style converted both times

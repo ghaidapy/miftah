@@ -1,0 +1,8 @@
+﻿"item","bytes"
+"local build: miftah.exe","12465664"
+"local build: NSIS installer","4484763"
+"packs\ar\words.fst","1491486"
+"packs\en\words.fst","384129"
+"packs (all files)","1881047"
+"WebView2 runtime folder (shared system component, NOT Miftah)","1207204862"
+"local build exe ProductName/ProductVersion","Miftah 0.1.1"
