@@ -1,13 +1,18 @@
 # Miftah · مفتاح
 
+**Wrong keyboard. Right words.**
+
 [![CI](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ghaidapy/miftah/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ghaidapy/miftah)](https://github.com/ghaidapy/miftah/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)](#compatibility)
 
-Typed a sentence in the wrong keyboard layout? Select it, press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>,
-and Miftah turns it into what you meant, English ⇄ Arabic, and switches your keyboard so you can
-keep typing.
+Typed a whole sentence before noticing the keyboard was on the wrong language? Select it, press
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>, and Miftah rewrites it in the language you meant,
+English ⇄ Arabic, and switches your keyboard so you can keep typing.
+
+**[Download Miftah for Windows](https://github.com/ghaidapy/miftah/releases/latest)** · free and
+open source
 
 | You typed (wrong layout) | Miftah gives you   |
 | ------------------------ | ------------------ |
@@ -20,21 +25,23 @@ keep typing.
 
 ## Install
 
-Download `Miftah_<version>_x64-setup.exe` from the
-[latest release](https://github.com/ghaidapy/miftah/releases/latest) and run it.
+1. Download `Miftah_<version>_x64-setup.exe` from the
+   [Releases page](https://github.com/ghaidapy/miftah/releases/latest), the official download.
+2. Run it. It installs for your Windows account only, without administrator rights, and asks
+   whether Miftah should start with Windows.
+3. Make sure Windows has an English and an Arabic keyboard (on Windows 11: Settings → Time &
+   language → Language & region). If you have only one, Miftah shows you how to add another.
 
-- You'll need an English and an Arabic keyboard in Windows (on Windows 11: Settings → Time &
-  language → Language & region). If you have only one keyboard, Miftah shows you how to add
-  another.
-- It installs for your Windows account only, without administrator rights.
-- It asks whether Miftah should start with Windows (a silent install says yes). You can change
-  this later in General → Start with Windows.
-- The installer isn't code-signed yet (see the [code signing policy](#code-signing-policy)), so
-  Windows SmartScreen may say it protected your PC: choose **More info** → **Run anyway**.
-- After that, Miftah keeps itself up to date: when a new version is out, choose **Restart to
-  update** (General → Check for updates automatically turns the checks off).
+**About the security warning:** the installer isn't code-signed yet (that's in progress, see the
+[code signing policy](#code-signing-policy)), so Windows SmartScreen may show a warning. Run it
+only if you downloaded it from this repository's Releases page; then choose **More info** →
+**Run anyway**. The source code and the workflow that builds each release are public.
 
-`winget install Miftah.Miftah` is on its way: the package is waiting for review by the winget
+**Updates:** Miftah checks GitHub for new versions and offers **Restart to update**. You can turn
+the automatic checks off in General; you can still check with **Check now**, or download a new
+version from the Releases page yourself.
+
+`winget install Miftah.Miftah` is coming: the package is waiting for review by the winget
 maintainers.
 
 ## How to use it
@@ -43,10 +50,10 @@ maintainers.
   <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Miftah replaces it and switches your keyboard
   to the language you meant.
 - **Fix words as you type** (Auto mode, off until you turn it on): when you press Space after a
-  word typed in the wrong layout, Miftah fixes it. Didn't want that fix? Press the shortcut right
-  away: your word comes back and Miftah leaves it alone from then on.
-- **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah never
-  converts them.
+  word that Miftah recognizes as typed in the wrong layout, it fixes it. Didn't want that fix?
+  Press the shortcut right away: your word comes back and Miftah leaves it alone from then on.
+- **Keep some words as they are:** add names, acronyms or code to **My words**, and Miftah keeps
+  them as typed when it converts.
 
 The first time it runs, Miftah opens its window so you can check that it read your two keyboards
 correctly. After that it waits quietly in the system tray.
@@ -56,8 +63,8 @@ correctly. After that it waits quietly in the system tray.
 - **Both directions, mixed text too:** English → Arabic, Arabic → English, and sentences that mix
   them, word by word.
 - **Smart about ambiguous text:** Arabic's لا comes from one key (B) or from two (G, then H), so
-  `ىهلاف` could be `nibt` or `night`. Miftah picks the reading that makes a real word, using
-  English and Arabic word lists.
+  `ىهلاف` could be `nibt` or `night`. Miftah uses English and Arabic word lists to pick the
+  reading that's most likely a real word.
 - **Your own keyboards:** Miftah reads your layouts from Windows and shows them on a key template
   you can check and correct.
 - **Your choice of shortcut**, switching the keyboard after converting (on by default), and
@@ -77,71 +84,63 @@ reads only the parts in use from disk.
 
 ## Privacy
 
-- No account, no telemetry, no ads.
-- Miftah converts text on your PC, and its own code never logs or sends that text. The only text it
-  saves is your My words list: words you add, and words you bring back with the shortcut after an
-  Auto mode fix.
-- Miftah itself connects only to GitHub, to check for and download updates, and you can turn the
-  checks off.
-- Its window runs on Microsoft Edge WebView2, a Windows component that keeps its own data and is
-  covered by Microsoft's privacy terms.
+- **Collected:** nothing. No account, no telemetry, no ads.
+- **Sent:** Miftah's own connections are only to GitHub, to check for and download updates; like
+  any website, GitHub sees each request and your IP address. The text you convert isn't sent
+  anywhere.
+- **Stored on your PC:** your settings and My words, the only typed words Miftah saves (words you
+  add, and words you bring back with the shortcut after an Auto mode fix).
+- **WebView2:** Miftah's window runs on Microsoft Edge WebView2, a Windows component. What it does
+  on its own, including the data it keeps on your PC, is covered by Microsoft's privacy terms. On a
+  PC without it, the installer downloads it from Microsoft.
 
 Details: [privacy policy](PRIVACY.md) and [security](SECURITY.md).
 
 ## Compatibility
 
-| Status                          | What                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tested**                      | Windows 11 (64-bit), with the English (US) and Arabic (101) keyboards, in everyday apps such as Notepad, Word and Microsoft Edge                       |
-| **Should work, not yet tested** | Windows 10 (64-bit, version 1607 or later); other English and Arabic keyboard layouts (Miftah reads them from Windows and shows them for you to check) |
-| **Not tested**                  | Windows on Arm (the installer is for 64-bit Intel and AMD PCs)                                                                                         |
+| Status               | What                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tested**           | Windows 11 (64-bit), with the English (US) and Arabic (101) keyboards, in everyday apps such as Notepad, Word and Microsoft Edge                       |
+| **Not yet verified** | Windows 10 (64-bit, version 1607 or later); other English and Arabic keyboard layouts (Miftah reads them from Windows and shows them for you to check) |
+| **Not tested**       | Windows on Arm (the installer is for 64-bit Intel and AMD PCs)                                                                                         |
 
 ## Known limitations
 
+Miftah is in beta, so expect some rough edges:
+
 - English ⇄ Arabic only, for now.
-- The shortcut doesn't convert in terminals or in apps running as administrator; Miftah tells you
-  when that's the case.
-- Auto mode can't yet be turned off for particular apps (this is planned), and it may not
-  recognize password fields that an app draws itself.
-- In testing in Notepad, the shortcut occasionally didn't paste its result although the keyboard
-  switched. We're looking into it.
+- The shortcut doesn't convert in terminals or in apps running as administrator; Miftah shows a
+  message when that's the case.
+- Auto mode can't yet be turned off for particular apps, and it may not recognize password fields
+  that an app draws itself.
+- Occasionally a conversion isn't pasted, although the keyboard still switches. We're
+  investigating.
 - Because Auto mode uses a keyboard hook, some antivirus tools may flag Miftah. Its source and
   release pipeline are public, so anyone can check what it does.
 
-## Coming next
+## Roadmap
 
 In no fixed order; [open an issue](https://github.com/ghaidapy/miftah/issues) to say which you'd
 use most.
 
-- **A code-signed installer,** through the SignPath Foundation, so Windows shows who published it
-  and SmartScreen warns less.
-- **Flip it back:** the converted text stays selected, so pressing the shortcut again converts it
-  back.
-- **The last word:** in Manual mode, with nothing selected, the shortcut converts the word you just
-  typed.
-- **Numbers stay whole:** `1,234.5` and `30/10/2026` stay one number instead of turning `,` `.`
-  and `/` into letters; with number conversion on, Arabic gets ١٬٢٣٤٫٥.
-- **Apps to skip:** a list of apps Miftah leaves alone, such as games and terminals.
-- **Franco / عربيزي** (Arabic typed in Latin letters and numbers): `7abibi` → حبيبي.
-- **Microsoft Store** listing.
+- A code-signed installer
+- Converted text stays selected, so pressing the shortcut again flips it back
+- In Manual mode, converting the last word you typed, with nothing selected
+- Numbers such as `1,234.5` and `30/10/2026` kept whole
+- A list of apps for Miftah to skip
+- Franco / عربيزي (`7abibi` → حبيبي)
+- A Microsoft Store listing
+- macOS, as a future platform (no timeline yet)
 
 ## How Miftah is built
 
-Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaidapy)).
-
-It's built with substantial help from AI. Most of the code and documentation is written by
-Claude, Anthropic's AI assistant, from Ghaida's requirements and specifications. Claude works
-through Ghaida's GitHub account, so its commits and merges appear under that account; its commits
-on the `dev` branch carry a `Co-Authored-By: Claude` line (`main` gets one squashed commit per
-change). Each change is reviewed by a separate Claude agent with a
-fresh context, which posts its review on the pull request, and must pass automated checks
-(linting, type checks and tests) before it's merged. Code review is done by these agents, not line
-by line by a person.
-
-Ghaida decides what Miftah does and how it behaves, tries each change in behaviour in a test
-build before approving it for `main`, and approves every release. Routine dependency updates from
-Dependabot reach `main` once they pass the checks. The specifications that the code is checked
-against are in [docs](#documentation).
+Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaidapy)), with AI
+assistance: Claude, Anthropic's AI assistant, writes most of the code and documentation from
+Ghaida's requirements, and AI agents review the code changes. Ghaida owns the product: its
+requirements, the specifications and [acceptance criteria](docs/scenarios.md) every change is
+checked against, the approval of every change to how Miftah behaves, and the approval of every
+release. How review, merging and commit attribution work:
+[Who does what](docs/git-workflow.md#who-does-what).
 
 ## Contributing
 
@@ -153,6 +152,7 @@ to build Miftah and send a change.
 - [Flows](docs/flows.md): every behaviour as a diagram
 - [User scenarios](docs/scenarios.md): the acceptance criteria
 - [Architecture decisions](docs/adr/)
+- [Git workflow](docs/git-workflow.md): how changes are made, reviewed and released
 - [Manual test checklist](docs/manual-test-checklist.md)
 - [Word packs](packs/README.md)
 
@@ -169,17 +169,17 @@ that release
 
 **Team roles**
 
-- Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI coding
-  assistant working through this account, as described in
-  [How Miftah is built](#how-miftah-is-built). Changes from anyone else come as pull requests and
-  are reviewed before they're merged.
-- Reviewers: a separate AI agent reviews the code of each change, and
+- Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI assistant
+  working through this account ([Who does what](docs/git-workflow.md#who-does-what)). Changes from
+  other people come as pull requests and are reviewed before they're merged.
+- Reviewers: an AI review agent reviews the code of each feature and fix, and
   [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
   `main`.
 - Approvers: [ghaidapy](https://github.com/ghaidapy).
 
-**Privacy:** Miftah collects no personal data. Its own network requests are update checks and
-downloads from GitHub, which you can turn off; see the [privacy policy](PRIVACY.md).
+**Privacy:** Miftah collects no personal data. Its own network requests go to GitHub: automatic
+update checks, which you can turn off in General, and the checks and downloads you start yourself;
+see the [privacy policy](PRIVACY.md).
 
 ## License
 
