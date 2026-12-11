@@ -19,14 +19,14 @@
 - Miftah's own network requests are only for updates, to GitHub Releases: a check when Miftah starts
   and when you open it if none has worked in the last day, and the download when you press Restart
   to update. You can turn the checks off, and then Miftah makes none unless you press Check now or
-  Restart to update (ADR 0014). There is no telemetry. Its window runs on Microsoft Edge WebView2, whose own behaviour
-  Microsoft's terms cover ([privacy](PRIVACY.md#microsoft-edge-webview2)).
+  Restart to update (ADR 0014). There is no telemetry. Its window runs on Microsoft Edge WebView2,
+  whose own behaviour Microsoft's terms cover ([privacy](PRIVACY.md#microsoft-edge-webview2)).
 - Updates are signed; Miftah refuses an update whose signature doesn't verify.
 - Releases are built from this repository by its public
   [release workflow](.github/workflows/release.yml), which signs each installer with Miftah's
   update key (ADR 0015). The installer isn't signed with a Windows code-signing certificate yet,
   so SmartScreen may warn the first time you run it. Code signing through the SignPath
-  Foundation's free program for open-source projects is planned once Miftah is more widely used
+  Foundation's free program for open-source projects is planned for when Miftah is better known
   (README → Code signing policy, ADR 0016).
 
 Because keyboard hooks resemble keyloggers, some antivirus tools may flag Miftah. The source and

@@ -180,11 +180,12 @@ to build Miftah and send a change.
 
 Windows releases aren't code-signed yet. Code signing through the
 [SignPath Foundation](https://signpath.org), which signs open-source projects for free, is planned
-once Miftah is more widely used, as that program requires
+for when Miftah is better known, as that program requires
 ([ADR 0016](docs/adr/0016-windows-releases-are-code-signed-through-signpath-foundation.md)).
-Until then, each installer is built from this repository by its public
-[release workflow](.github/workflows/release.yml), and Miftah checks the update signature of every
-update before installing it.
+
+Each installer is built from this repository by its public
+[release workflow](.github/workflows/release.yml), and Miftah checks the signature of every update
+it downloads before installing it.
 
 **Team roles**
 

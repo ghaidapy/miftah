@@ -1,7 +1,7 @@
 # 16. Windows releases are code-signed through the SignPath Foundation
 
-- Status: proposed (declined for now on 2026-12-11; to apply again once Miftah is more widely
-  used, see [Application](#application))
+- Status: proposed (SignPath declined the application for now on 2026-12-11; to apply again once
+  Miftah is better known, see [Application](#application))
 - Date: 2026-12-09
 - Next phase, backlog B-4 (FR-13)
 
@@ -31,7 +31,8 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 
 **Apply to the SignPath Foundation, and sign each Windows release through it once approved.**
 
-- **The code signing policy** is in the README: SignPath's credit, the team's roles, and a link to
+- **The code signing policy** is in the README: SignPath's credit (from the next application on;
+  see [Application](#application)), the team's roles, and a link to
   the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are for updates, which the policy describes: automatic
   checks, which General can turn off, and the checks and downloads the user starts. On a first
@@ -70,8 +71,8 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   invited a new application once Miftah is more widely known, and offered its paid subscription
   as another route.
 - Until a new application succeeds, releases stay unsigned, and the README no longer carries
-  SignPath's credit line; it goes back with the next application, whose download page must
-  mention SignPath. A paid route would be a new decision.
+  SignPath's credit line; it goes back with the next application, since SignPath requires the
+  download page to credit it. A paid route would be a new decision.
 
 ## Open question
 
