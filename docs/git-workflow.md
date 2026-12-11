@@ -48,8 +48,8 @@ Miftah is developed with AI assistance. This is how the work is split.
   - trying each change in behaviour in a test build, from a short per-feature checklist;
   - the approval that sends a pull request to `main` ("FR-x OK");
   - the approval of every release;
-  - once code signing is approved, each release's signing request in SignPath, which only the
-    maintainer can approve.
+  - if code signing through SignPath is set up later (ADR 0016), each release's signing request
+    in SignPath, which only the maintainer can approve.
 - **Claude** (Anthropic's AI assistant) drafts the specifications from the maintainer's
   requirements and writes most of the code and documentation. It works through the maintainer's
   GitHub account:

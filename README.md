@@ -63,7 +63,7 @@ correctly. After that it waits quietly in the system tray.
 3. Make sure Windows has an English and an Arabic keyboard (on Windows 11: Settings → Time &
    language → Language & region). If you have only one, Miftah shows you how to add another.
 
-**About the security warning:** the installer isn't code-signed yet (that's in progress, see the
+**About the security warning:** the installer isn't code-signed yet (see the
 [code signing policy](#code-signing-policy)), so Windows SmartScreen may show a warning. Run it
 only if you downloaded it from this repository's Releases page; then choose **More info** →
 **Run anyway**. The source code and the workflow that builds each release are public.
@@ -178,14 +178,14 @@ to build Miftah and send a change.
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-Miftah is applying for this; until it's approved, Windows releases are unsigned. Once approved,
-each installer is built from this repository by its public
-[release workflow](.github/workflows/release.yml) and signed only after an approver has approved
-that release
+Windows releases aren't code-signed yet. Code signing through the
+[SignPath Foundation](https://signpath.org), which signs open-source projects for free, is planned
+for when Miftah is better known, as that program requires
 ([ADR 0016](docs/adr/0016-windows-releases-are-code-signed-through-signpath-foundation.md)).
+
+Each installer is built from this repository by its public
+[release workflow](.github/workflows/release.yml), and Miftah checks the signature of every update
+it downloads before installing it.
 
 **Team roles**
 
