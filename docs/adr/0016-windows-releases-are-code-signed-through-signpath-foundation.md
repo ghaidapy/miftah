@@ -1,6 +1,7 @@
 # 16. Windows releases are code-signed through the SignPath Foundation
 
-- Status: proposed (applying; accepted once SignPath approves the project)
+- Status: proposed (SignPath declined the application for now on 2026-12-11; to apply again once
+  Miftah is better known, see [Application](#application))
 - Date: 2026-12-09
 - Next phase, backlog B-4 (FR-13)
 
@@ -30,7 +31,8 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 
 **Apply to the SignPath Foundation, and sign each Windows release through it once approved.**
 
-- **The code signing policy** is in the README: SignPath's credit, the team's roles, and a link to
+- **The code signing policy** is in the README: SignPath's credit (from the next application on;
+  see [Application](#application)), the team's roles, and a link to
   the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are for updates, which the policy describes: automatic
   checks, which General can turn off, and the checks and downloads the user starts. On a first
@@ -60,11 +62,23 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - The installer is signed first. The app inside it (`miftah.exe`) can be signed in a later step,
   which would help with antivirus tools that flag keyboard hooks.
 
+## Application
+
+- **2026-12-11:** the maintainer applied. SignPath declined the same day, not over the code: the
+  Foundation signs in its own name only for projects that already show public trust and
+  visibility, such as stars, forks and contributors, outside articles or discussions, institutional
+  backing, and sustained activity. Miftah's public beta had come out three days earlier. SignPath
+  invited a new application once Miftah is more widely known, and offered its paid subscription
+  as another route.
+- Until a new application succeeds, releases stay unsigned, and the README no longer carries
+  SignPath's credit line; it goes back with the next application, since SignPath requires the
+  download page to credit it. A paid route would be a new decision.
+
 ## Open question
 
 - **Does AI code review meet SignPath's review requirement?** SignPath's terms ask that changes
   proposed by people who aren't committers (pull requests) be reviewed by a team member. Here
   Claude's commits go through the committer's account, and code, including contributors' pull
   requests, is reviewed by an AI agent; the maintainer approves every change in behaviour and every
-  release. Nothing assumes SignPath accepts this; it's to be clarified with SignPath during the
+  release. Nothing assumes SignPath accepts this; it's to be clarified with SignPath in the next
   application, and this ADR and the README's team roles change if they need another arrangement.
