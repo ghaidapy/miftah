@@ -152,15 +152,19 @@ use most.
 - A Microsoft Store listing
 - macOS, as a future platform (no timeline yet)
 
-## How Miftah is built
+## About the creator
 
-Miftah is created and maintained by Ghaida ([@ghaidapy](https://github.com/ghaidapy)), with AI
-assistance: Claude, Anthropic's AI assistant, writes most of the code and documentation from
-Ghaida's requirements, and AI agents review the code changes. Ghaida owns the product: its
-requirements, the specifications and [acceptance criteria](docs/scenarios.md) every change is
-checked against, the approval of every change to how Miftah behaves, and the approval of every
-release. How review, merging and commit attribution work:
-[Who does what](docs/git-workflow.md#who-does-what).
+I'm Ghaida ([@ghaidapy](https://github.com/ghaidapy)), the creator and maintainer of Miftah.
+
+As someone who switches between Arabic and English every day, typing in the wrong keyboard layout
+has always been one of those small but incredibly frustrating interruptions.
+
+I decided to solve it by building a simple, lightweight utility that quietly works in the
+background. I chose Rust for its performance, memory safety, and reliability — qualities that
+matter for a tool designed to run throughout the day.
+
+Miftah started as a solution to my own everyday frustration. I'm sharing it as a free, open-source
+project in the hope that it makes someone else's day a little easier.
 
 ## Contributing
 
@@ -186,16 +190,6 @@ for when Miftah is better known, as that program requires
 Each installer is built from this repository by its public
 [release workflow](.github/workflows/release.yml), and Miftah checks the signature of every update
 it downloads before installing it.
-
-**Team roles**
-
-- Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI assistant
-  working through this account ([Who does what](docs/git-workflow.md#who-does-what)). Changes from
-  other people come as pull requests and are reviewed before they're merged.
-- Reviewers: an AI review agent reviews the code of each feature and fix, and
-  [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
-  `main`.
-- Approvers: [ghaidapy](https://github.com/ghaidapy).
 
 **Privacy:** Miftah collects no personal data. Its own network requests go to GitHub: automatic
 update checks, which you can turn off in General, and the checks and downloads you start yourself;

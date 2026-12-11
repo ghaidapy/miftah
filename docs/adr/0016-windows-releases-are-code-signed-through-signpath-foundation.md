@@ -31,9 +31,9 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 
 **Apply to the SignPath Foundation, and sign each Windows release through it once approved.**
 
-- **The code signing policy** is in the README: SignPath's credit (from the next application on;
-  see [Application](#application)), the team's roles, and a link to
-  the [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
+- **The code signing policy** is in the README: SignPath's credit and the team's roles (both from
+  the next application on; see [Application](#application)), and a link to the
+  [privacy policy](../../PRIVACY.md). Every release page links to it. Miftah collects no
   personal data; its only network requests are for updates, which the policy describes: automatic
   checks, which General can turn off, and the checks and downloads the user starts. On a first
   install, the installer asks whether Miftah should start with Windows, and the same question says
@@ -73,6 +73,11 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
 - Until a new application succeeds, releases stay unsigned, and the README no longer carries
   SignPath's credit line; it goes back with the next application, since SignPath requires the
   download page to credit it. A paid route would be a new decision.
+- **2026-12-12:** the maintainer took the team roles out of the README's code signing policy, to
+  keep the README about the product and its creator. They go back, as the Roles bullet above
+  describes them, with the next application, whose policy must list committers, reviewers and
+  approvers. Until then they're documented in
+  [git workflow → Who does what](../git-workflow.md#who-does-what).
 
 ## Open question
 
@@ -81,4 +86,5 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   Claude's commits go through the committer's account, and code, including contributors' pull
   requests, is reviewed by an AI agent; the maintainer approves every change in behaviour and every
   release. Nothing assumes SignPath accepts this; it's to be clarified with SignPath in the next
-  application, and this ADR and the README's team roles change if they need another arrangement.
+  application, and if SignPath needs another arrangement, this ADR and the roles the README then
+  lists change with it.
