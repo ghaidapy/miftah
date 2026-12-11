@@ -53,5 +53,14 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      # --locked: build exactly what Cargo.lock pins, and fail if it's out of date instead of
+      # quietly updating it.
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # The oldest Rust that Cargo.toml's rust-version promises must still build everything.
+      - name: cargo check on the workspace's rust-version
+        run: |
+          $msrv = (Select-String -Path Cargo.toml -Pattern '^rust-version = "(.+)"').Matches[0].Groups[1].Value
+          if (-not $msrv) { throw "No rust-version found in Cargo.toml" }
+          rustup toolchain install $msrv --profile minimal
+          cargo "+$msrv" check --workspace --all-targets --locked

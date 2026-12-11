@@ -59,9 +59,12 @@ The maintainer's own changes follow [docs/git-workflow.md](docs/git-workflow.md)
 ```sh
 npm run lint && npm run check && npm test
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
+
+CI also checks that the workspace builds on the oldest Rust it supports, the `rust-version` in
+`Cargo.toml`.
 
 ## Conventions
 
