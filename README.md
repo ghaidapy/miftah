@@ -191,16 +191,6 @@ Each installer is built from this repository by its public
 [release workflow](.github/workflows/release.yml), and Miftah checks the signature of every update
 it downloads before installing it.
 
-**Team roles**
-
-- Committers: [ghaidapy](https://github.com/ghaidapy). Most commits are written by an AI assistant
-  working through this account ([Who does what](docs/git-workflow.md#who-does-what)). Changes from
-  other people come as pull requests and are reviewed before they're merged.
-- Reviewers: an AI review agent reviews the code of each feature and fix, and
-  [ghaidapy](https://github.com/ghaidapy) approves every change in behaviour before it reaches
-  `main`.
-- Approvers: [ghaidapy](https://github.com/ghaidapy).
-
 **Privacy:** Miftah collects no personal data. Its own network requests go to GitHub: automatic
 update checks, which you can turn off in General, and the checks and downloads you start yourself;
 see the [privacy policy](PRIVACY.md).
