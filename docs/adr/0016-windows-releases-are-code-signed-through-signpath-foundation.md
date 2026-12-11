@@ -86,5 +86,5 @@ A code-signing certificate is the way to SmartScreen's trust. The options:
   Claude's commits go through the committer's account, and code, including contributors' pull
   requests, is reviewed by an AI agent; the maintainer approves every change in behaviour and every
   release. Nothing assumes SignPath accepts this; it's to be clarified with SignPath in the next
-  application, and this ADR and the team roles the README will list then change if they need
-  another arrangement.
+  application, and if SignPath needs another arrangement, this ADR and the roles the README then
+  lists change with it.
