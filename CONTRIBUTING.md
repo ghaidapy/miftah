@@ -63,7 +63,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-CI also checks that the workspace builds on the oldest Rust it supports, the `rust-version` in
+CI also checks that the workspace compiles on the oldest Rust it supports, the `rust-version` in
 `Cargo.toml`.
 
 ## Conventions
