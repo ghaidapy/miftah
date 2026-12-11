@@ -57,10 +57,14 @@ jobs:
       # quietly updating it.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      # The oldest Rust that Cargo.toml's rust-version promises must still build everything.
+      # Everything must still compile on the oldest Rust that Cargo.toml's rust-version promises.
+      # Its output goes outside target/, so the shared cache doesn't grow by a second toolchain.
       - name: cargo check on the workspace's rust-version
         run: |
-          $msrv = (Select-String -Path Cargo.toml -Pattern '^rust-version = "(.+)"').Matches[0].Groups[1].Value
-          if (-not $msrv) { throw "No rust-version found in Cargo.toml" }
-          rustup toolchain install $msrv --profile minimal
-          cargo "+$msrv" check --workspace --all-targets --locked
+          $line = Select-String -Path Cargo.toml -Pattern '^rust-version = "(.+)"'
+          if (-not $line) { throw "No rust-version found in Cargo.toml" }
+          $msrv = $line.Matches[0].Groups[1].Value
+          rustup toolchain install $msrv --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't install Rust $msrv" }
+          $out = Join-Path $env:RUNNER_TEMP msrv-target
+          cargo "+$msrv" check --workspace --all-targets --locked --target-dir $out
