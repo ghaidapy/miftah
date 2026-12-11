@@ -80,7 +80,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal; rustup default stable
       # Builds the installer with the release config, which turns on the updater's files (ADR
       # 0014), signs them with the key, and uploads the installer, its .sig and latest.json to the
-      # draft release.
+      # draft release. Arguments after `--` go to cargo: --locked builds exactly what Cargo.lock
+      # pins, the versions CI tested, and fails rather than update it.
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -90,7 +91,7 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseDraft: true
           updaterJsonPreferNsis: true
-          args: --config src-tauri/tauri.release.conf.json
+          args: --config src-tauri/tauri.release.conf.json -- --locked
       # tauri-action points latest.json at the API (api.github.com/.../releases/assets/<id>),
       # which allows 60 requests an hour per address without a token. Point it at the release's
       # own download link instead, as the update check's URL already is.
