@@ -25,9 +25,9 @@
 - Releases are built from this repository by its public
   [release workflow](.github/workflows/release.yml), which signs each installer with Miftah's
   update key (ADR 0015). The installer isn't signed with a Windows code-signing certificate yet,
-  so SmartScreen may warn the first time you run it. Miftah is applying for the SignPath
-  Foundation's free code signing for open-source projects (README → Code signing policy,
-  ADR 0016).
+  so SmartScreen may warn the first time you run it. Code signing through the SignPath
+  Foundation's free program for open-source projects is planned once Miftah is more widely used
+  (README → Code signing policy, ADR 0016).
 
 Because keyboard hooks resemble keyloggers, some antivirus tools may flag Miftah. The source and
 the release build pipeline are public so anyone can verify what it does.
