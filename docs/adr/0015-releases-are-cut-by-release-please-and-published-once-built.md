@@ -44,9 +44,11 @@ newest first by date, and stops at the last release.
 - **Merging the release pull request** goes through the maintainer's OK, like every pull request
   into `main` ([git workflow](../git-workflow.md)). release-please then creates the release as a
   **draft** with its tag. The same workflow's build job (tauri-action v1) builds with
-  `tauri.release.conf.json`, signs, and attaches the installer, its `.sig` and `latest.json`; only
-  then does it publish the release and mark it latest. A failed build leaves a draft that no user
-  or updater sees; running the workflow by hand with its tag finishes it.
+  `tauri.release.conf.json` and cargo's `--locked`, so the installer holds exactly the dependency
+  versions in `Cargo.lock` that CI tested (FR-0.3), signs, and attaches the installer, its `.sig`
+  and `latest.json`; only then does it publish the release and mark it latest. A failed build
+  leaves a draft that no user or updater sees; running the workflow by hand with its tag
+  finishes it.
 - **The key lives in a `release` environment** that only `main` may use, so a workflow edited
   on another branch can't reach it. The job that holds it pins its actions by commit, restores no
   cache, keeps no git credentials, installs Rust with the runner's own rustup, and builds only a tag
