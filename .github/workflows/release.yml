@@ -82,7 +82,7 @@ jobs:
       # 0014), signs them with the key, and uploads the installer, its .sig and latest.json to the
       # draft release. Arguments after `--` go to cargo: --locked builds exactly what Cargo.lock
       # pins, the versions CI tested, and fails rather than update it.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
